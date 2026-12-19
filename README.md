@@ -95,9 +95,14 @@ gets a "Did you mean Frankfurt?" note. The answer leads with the
 direct answer sentence plus at most a couple more — no walls of
 text — with a source link. Short follow-ups ("the place", "the
 other one", "tell me more") reuse the last research topic. If
-Wikipedia has nothing, DuckDuckGo's instant answer is the fallback.
-Requests time out after ~6 seconds; offline, Nova says so honestly
-instead of guessing.
+Wikipedia has nothing relevant, DuckDuckGo's instant answer is the
+fallback. If neither has a good match — common for small or new
+apps, which often are not on Wikipedia yet — Nova says so honestly
+("I searched Wikipedia and DuckDuckGo for ... but couldn't find a
+good match") instead of handing the query to the tiny phone model
+to invent an answer. Explicit search requests ("Can you search
+trace v4 app", "find information about X") always research, even
+with Nova v2 loaded.
 
 ### The router
 
@@ -157,6 +162,15 @@ v2 with conversation history the moment it is ready.
   everything else — chat, explanations, advice, coding, creative
   writing — goes to v2 once loaded, with the last ~8 turns as
   context. If v2 fails, Nova falls back to Classic.
+- **Tiny-model guardrails:** the 135M phone model gets a two-sentence
+  system prompt (long personas derail it into role-confused
+  gibberish), temperature clamped to 0.65 max with a repetition
+  penalty, and truncated history. Every v2 reply is sanity-checked;
+  incoherent output gets one cooler retry with a bare prompt, then
+  an honest Classic fallback — gibberish is never shown as an
+  answer. Staying on 135M for phones is deliberate: the 360M model
+  already OOM-crashed iPhone Safari once, and no crash-risk
+  regression is worth a slightly smarter phone brain.
 - **Honest limits vs Gemini:** 0.135–0.5B parameters vs Gemini's far
   larger scale. Text only, English-first — **Hebrew is much
   weaker**, especially on the phone model — slower, shallower

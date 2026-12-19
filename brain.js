@@ -1302,10 +1302,14 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  // "search for Marie Curie" / "google black holes" / "look up X" -> "X"
+  // "search for Marie Curie" / "google black holes" / "look up X" /
+  // "Can you search trace v4 app" / "find information about X" -> "X".
+  // Explicit search ALWAYS researches, even with v2 loaded — the tiny
+  // phone model must never be handed a search request to hallucinate.
   function parseResearchIntent(input) {
     var text = String(input || '').trim();
-    var m = text.match(/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s*[:\-]?\s+(.+)$/i);
+    var m = text.match(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:do\s+a\s+)?(?:search|research|look\s+up|google|find)(?:\s+(?:the\s+web|online|on\s+the\s+internet|on\s+google|on\s+wikipedia))?(?:\s+(?:for|about|information\s+(?:about|on)|info\s+(?:about|on)))?\s*[:\-]?\s+(.+)$/i) ||
+      text.match(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?look\s+(.+?)\s+up[?.!]?$/i);
     if (!m) return null;
     var query = cleanResearchQuery(m[1]);
     return query || null;
@@ -1314,7 +1318,8 @@
   // Turn a question into a search topic: strip question words and filler.
   function cleanResearchQuery(input) {
     var q = String(input || '').trim().replace(/[?.!]+$/g, '');
-    q = q.replace(/^(?:please\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s+/i, '');
+    q = q.replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:do\s+a\s+)?(?:search|research|look\s+up|google|find)(?:\s+(?:the\s+web|online|on\s+the\s+internet|on\s+google|on\s+wikipedia))?(?:\s+(?:for|about|information\s+(?:about|on)|info\s+(?:about|on)))?\s+/i, '');
+    q = q.replace(/^(?:information|info)\s+(?:about|on)\s+/i, '');
     q = q.replace(/^(?:what|who|when|where|why|how|which)\s+(?:is|are|was|were|does|do|did|can|could|would)\s+/i, '');
     q = q.replace(/^(?:tell me about|explain|describe|define)\s+/i, '');
     q = q.replace(/^(?:a|an|the)\s+/i, '');
@@ -1768,12 +1773,17 @@
     };
   };
 
+  // Honest not-found: research ran (or was attempted) and produced
+  // nothing relevant. Never hand the query to the tiny model to
+  // invent an answer — small/new apps and people often simply are
+  // not on Wikipedia yet.
   NovaBrain.prototype._researchFailedReply = function (topic) {
     return {
-      text: 'I tried to research "' + topic + '" on Wikipedia and ' +
-        'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
-        'answer. Check your connection and try again, ask me something from my built-in ' +
-        'knowledge, like "what is gravity?".',
+      text: 'I searched Wikipedia and DuckDuckGo for "' + topic +
+        '", but I couldn\'t find a good match. It may not be listed ' +
+        'there — small or new apps and websites often aren\'t. ' +
+        'Check the spelling, try the exact name, or paste me a link ' +
+        'and I\'ll help from there. I won\'t guess an answer.',
       source: 'research',
       sources: []
     };
@@ -1783,22 +1793,59 @@
     return !!(this.v2 && this.v2.isLoaded && this.v2.isLoaded());
   };
 
-  // Ask the v2 model. Falls back to Classic behaviour on any error.
+  // Ask the v2 model. Output is sanity-checked: tiny phone models
+  // occasionally emit role-confused gibberish, so an incoherent
+  // reply gets ONE cooler retry with a bare prompt (no history),
+  // then falls back to Classic/honest behaviour. Gibberish is
+  // never shown as an answer.
   NovaBrain.prototype._v2Reply = function (text, onToken) {
     var self = this;
-    var messages = [{ role: 'system', content:
-      (this.v2.systemPromptFor ? this.v2.systemPromptFor(this.v2.getPlan && this.v2.getPlan() && this.v2.getPlan().modelName) : (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.')) }];
-    this.chatHistory.slice(-16).forEach(function (m) { messages.push(m); });
+    var plan = (this.v2.getPlan && this.v2.getPlan()) || null;
+    var system = this.v2.systemPromptFor
+      ? this.v2.systemPromptFor(plan && plan.modelName)
+      : (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.');
+    var keep = (plan && plan.historyMessages) || 16;
+    var mobile = !!(plan && plan.mobile);
+    var messages = [{ role: 'system', content: system }];
+    this.chatHistory
+      .filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant');
+      })
+      .slice(-keep).forEach(function (m) {
+        var content = String(m.content || '');
+        if (mobile && content.length > 300) {
+          content = content.slice(0, 300).replace(/\s+\S*$/, '') + '...';
+        }
+        messages.push({ role: m.role, content: content });
+      });
     messages.push({ role: 'user', content: text });
-    return this.v2.generate(messages, {
-      temperature: this.temperature, onToken: onToken
-    }).then(function (result) {
-      var answer = String((result && result.text) || '').trim();
-      if (!answer) throw new Error('empty v2 reply');
+    var coherent = this.v2.isCoherentReply ||
+      function (t) { return !!String(t || '').trim(); };
+    var accept = function (answer) {
       self.v2History.push({ role: 'user', content: text });
       self.v2History.push({ role: 'assistant', content: answer });
       // chatHistory is recorded by replyAsync for every route.
       return { text: answer, source: 'v2', sources: [] };
+    };
+    return this.v2.generate(messages, {
+      temperature: this.temperature, onToken: onToken
+    }).then(function (result) {
+      var answer = String((result && result.text) || '').trim();
+      if (answer && coherent(answer, text)) return accept(answer);
+      // Incoherent: retry once, cooler and with no history to
+      // derail it. Streamed retry text replaces the gibberish in
+      // the UI bubble (app.js sets textContent from the stream).
+      return self.v2.generate([
+        { role: 'system', content: system },
+        { role: 'user', content: text }
+      ], { temperature: 0.25, onToken: onToken })
+        .then(function (retry) {
+          var retryAnswer = String((retry && retry.text) || '').trim();
+          if (retryAnswer && coherent(retryAnswer, text)) {
+            return accept(retryAnswer);
+          }
+          return self.reply(text);
+        });
     }).catch(function () {
       return self.reply(text);
     });
@@ -1850,11 +1897,8 @@
               prefix: expand ? 'More about ' + topic + ':\n' : ''
             });
           }
-          if (self._v2Loaded()) {
-            return self._v2Reply(
-              (expand ? 'Tell me more about ' : 'Where is ') + topic +
-              (placeIntent && !expand ? ' (the place)?' : ''), onToken);
-          }
+          // Research found nothing: say so honestly. Never hand a
+          // factual follow-up to the tiny model to invent.
           return self._researchFailedReply(topic);
         });
     }
@@ -1868,7 +1912,11 @@
       });
     }
 
-    // 1. Explicit research always researches, even if Nova knows it.
+    // 1. Explicit research always researches, even if Nova knows it
+    //    and even with v2 loaded. If nothing relevant is found, the
+    //    answer is an honest not-found — NEVER the tiny model
+    //    hallucinating (that is how "Can you search trace v4 app"
+    //    produced gibberish on iPhone).
     var explicit = parseResearchIntent(text);
     if (explicit) {
       var explicitPlace = isPlaceQuestion(text) || isPlaceQuestion(explicit);
@@ -1878,7 +1926,6 @@
             return self._researchReply(result,
               { topic: cleanResearchQuery(explicit), place: explicitPlace });
           }
-          if (self._v2Loaded()) return self._v2Reply(text, onToken);
           return self._researchFailedReply(explicit);
         });
     }
@@ -1920,16 +1967,9 @@
             return self._researchReply(result,
               { topic: topic2, place: placeQuestion });
           }
-          if (self._v2Loaded()) return self._v2Reply(text, onToken);
-          return {
-            text: 'I don\'t know that yet, and I couldn\'t find a ' +
-              'reliable answer on Wikipedia or DuckDuckGo either ' +
-              '(you may be offline). Try "search for ..." with a ' +
-              'specific name, ask me maths or a joke, or download ' +
-              'Nova v2 once my real brain finishes loading.',
-            source: 'chat',
-            sources: []
-          };
+          // Sourced lookup found nothing: honest not-found, not a
+          // tiny-model guess.
+          return self._researchFailedReply(topic2);
         });
     }
 

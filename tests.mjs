@@ -250,11 +250,14 @@ check('explicit research works even for known topics, note only once',
 
 const offlineBrain = new NovaBrain({ fetch: deadFetch });
 const offlineReply = await offlineBrain.replyAsync('search for Marie Curie');
-check('explicit research offline gives graceful message',
-  /couldn.t reach the web/i.test(offlineReply.text));
+check('explicit research offline gives honest not-found message',
+  offlineReply.source === 'research' &&
+  /couldn.t find a good match/i.test(offlineReply.text) &&
+  /won.t guess/i.test(offlineReply.text));
 const offlineUnknown = await offlineBrain.replyAsync('Who was Marie Curie?');
 check('unknown question offline admits limits honestly',
-  /don.t know/i.test(offlineUnknown.text));
+  offlineUnknown.source === 'research' &&
+  /couldn.t find a good match/i.test(offlineUnknown.text));
 
 
 
@@ -368,10 +371,10 @@ check('follow-up with no context asks for a topic, not neural',
 
 const guardBrain = new NovaBrain({ fetch: deadFetch });
 const guardReply = await guardBrain.replyAsync('Where is Atlantis?');
-check('factual unknown + research failure -> honest, suggests v2',
-  guardReply.source !== 'neural' &&
-  /don.t know/i.test(guardReply.text) &&
-  /Nova v2/.test(guardReply.text));
+check('factual unknown + research failure -> honest not-found',
+  guardReply.source === 'research' &&
+  /couldn.t find a good match/i.test(guardReply.text) &&
+  /won.t guess/i.test(guardReply.text));
 check('sync clarification never uses neural net',
   guardBrain.reply('the place').source === 'knowledge');
 check('sync random fragment never uses neural net',
@@ -916,6 +919,174 @@ console.log('Actual-AI routing: conversation first, research last');
     indexHtml.includes('id="v2Strip"') &&
     indexHtml.includes('id="v2StripBar"') &&
     indexHtml.includes('id="v2StripCancel"'));
+}
+
+console.log('Search routing + v2 gibberish guard (screenshot regression)');
+{
+  // Polite/explicit search variants extract a clean query.
+  check('"Can you search trace v4 app" -> "trace v4 app"',
+    parseResearchIntent('Can you search trace v4 app') === 'trace v4 app');
+  check('"could you look up Marie Curie" -> query',
+    parseResearchIntent('could you look up Marie Curie') === 'Marie Curie');
+  check('"find information about black holes" -> query',
+    parseResearchIntent('find information about black holes') ===
+      'black holes');
+  check('"please google the Eiffel Tower" -> query',
+    parseResearchIntent('please google the Eiffel Tower') ===
+      'Eiffel Tower');
+  check('"look Marie Curie up" -> query',
+    parseResearchIntent('look Marie Curie up') === 'Marie Curie');
+  check('cleanResearchQuery strips polite search prefix',
+    cleanResearchQuery('Can you search for trace v4 app?') ===
+      'trace v4 app');
+  check('normal chat is not a search intent',
+    parseResearchIntent("What's up") === null &&
+    parseResearchIntent('explain gravity') === null);
+
+  // Explicit search with v2 LOADED still researches; v2 never called.
+  // Fetch returns only irrelevant Wikipedia hits (like the real
+  // "trace v4 app" search: DeepSeek/Telegram/HTTP) + empty DDG.
+  let searchV2Calls = 0;
+  const gibberishV2 = {
+    SYSTEM_PROMPT: V2.SYSTEM_PROMPT,
+    systemPromptFor: V2.systemPromptFor,
+    isCoherentReply: V2.isCoherentReply,
+    getPlan: () => ({ mobile: true, ios: true,
+      modelName: 'SmolLM2-135M-Instruct', historyMessages: 8 }),
+    isLoaded: () => true,
+    generate: async () => {
+      searchV2Calls++;
+      return { text: "I'm running 4479, I'm so ready for a chat. " +
+        "You're my assistant, and I'm here to help you.",
+        tokens: 20, seconds: 0.1, tokensPerSecond: 200 };
+    }
+  };
+  const irrelevantFetch = async (url) => {
+    if (url.includes('list=search')) {
+      return mockResponse({ query: { search: [
+        { title: 'DeepSeek (AI)' }, { title: 'Telegram (software)' },
+        { title: 'HTTP' }] } });
+    }
+    if (url.includes('/page/summary/')) {
+      return mockResponse({ type: 'standard', title: 'DeepSeek (AI)',
+        description: 'AI company',
+        extract: 'DeepSeek released V4 in 2026.',
+        content_urls: { desktop: {
+          page: 'https://en.wikipedia.org/wiki/DeepSeek_(AI)' } } });
+    }
+    return mockResponse({ Heading: '', AbstractText: '' });
+  };
+  const searchBrain = new NovaBrain(
+    { fetch: irrelevantFetch, v2: gibberishV2 });
+  const traceReply = await searchBrain.replyAsync(
+    'Can you search trace v4 app');
+  check('explicit search + v2 loaded -> research, v2 NOT called',
+    searchV2Calls === 0 && traceReply.source === 'research',
+    JSON.stringify(traceReply));
+  check('not-found answer is honest, no gibberish shown',
+    /couldn.t find a good match/i.test(traceReply.text) &&
+    /trace v4 app/.test(traceReply.text) &&
+    !/4479|my assistant/.test(traceReply.text));
+  const factualBrain = new NovaBrain(
+    { fetch: irrelevantFetch, v2: gibberishV2 });
+  const factualReply = await factualBrain.replyAsync(
+    'Who was Zxqwv Unexistium?');
+  check('factual lookup not-found -> honest, v2 not handed the query',
+    factualReply.source === 'research' && searchV2Calls === 0 &&
+    /couldn.t find/i.test(factualReply.text));
+
+  // Phone prompt is drastically shorter than desktop prompt.
+  const phonePrompt = V2.systemPromptFor('SmolLM2-135M-Instruct');
+  check('phone system prompt is short and names the model',
+    phonePrompt.length < 220 &&
+    /SmolLM2-135M/.test(phonePrompt) &&
+    /never invent facts/i.test(phonePrompt),
+    phonePrompt);
+  check('desktop system prompt stays detailed',
+    V2.systemPromptFor('Qwen2.5-0.5B-Instruct').length > 300);
+
+  // Sampling: phones clamped even if creativity slider is wild.
+  const phoneParams = V2.generationParams({ mobile: true }, 1.2);
+  check('phone sampling clamped: temp<=0.65, top_p 0.85, rep penalty',
+    phoneParams.temperature <= 0.65 && phoneParams.top_p === 0.85 &&
+    phoneParams.repetition_penalty >= 1.1 &&
+    phoneParams.top_k === 40);
+  const desktopParams = V2.generationParams({ mobile: false }, 0.7);
+  check('desktop sampling: temp 0.7, top_p 0.9, rep penalty',
+    desktopParams.temperature === 0.7 &&
+    desktopParams.top_p === 0.9 &&
+    desktopParams.repetition_penalty >= 1.1);
+
+  // Sanity guard: screenshot gibberish rejected, normal replies pass.
+  check('guard rejects screenshot gibberish',
+    !V2.isCoherentReply(
+      "I'm running 4479, I'm so ready for a chat. You're my " +
+      "assistant, and I'm here to help you with whatever you have " +
+      "to say or do.", 'Can you search trace v4 app'));
+  check('guard rejects role confusion and leaked tokens',
+    !V2.isCoherentReply('You are my assistant, tell me your problem.',
+      'hi') &&
+    !V2.isCoherentReply('<|im_start|>assistant\nHello there friend.',
+      'hi') &&
+    !V2.isCoherentReply('assistant: Hello there, how can I help?',
+      'hi'));
+  check('guard rejects repetition loops',
+    !V2.isCoherentReply(
+      'The cat sat. The cat sat. The cat sat. The cat sat.', 'story'));
+  check('guard accepts normal, short and creative replies',
+    V2.isCoherentReply(
+      'Gravity is the force that pulls objects toward each other.',
+      'explain gravity') &&
+    V2.isCoherentReply('Yes.', 'is the sky blue?') &&
+    V2.isCoherentReply(
+      'Once there was a small boat that sailed across the sea ' +
+      'toward a lighthouse made of moonlight and shells.',
+      'write a story'));
+
+  // Retry: first reply gibberish, cooler retry coherent -> shown.
+  let retryCalls = 0;
+  const retryTemps = [];
+  const retryV2 = {
+    systemPromptFor: V2.systemPromptFor,
+    isCoherentReply: V2.isCoherentReply,
+    getPlan: () => ({ mobile: true, ios: true,
+      modelName: 'SmolLM2-135M-Instruct', historyMessages: 8 }),
+    isLoaded: () => true,
+    generate: async (messages, opts) => {
+      retryCalls++;
+      retryTemps.push(opts && opts.temperature);
+      return { text: retryCalls === 1
+        ? "I'm running 4479. You're my assistant."
+        : 'Photosynthesis is how plants turn sunlight, water and ' +
+          'air into food and oxygen.',
+        tokens: 10, seconds: 0.1, tokensPerSecond: 100 };
+    }
+  };
+  const retryBrain = new NovaBrain({ fetch: deadFetch, v2: retryV2 });
+  const retryReply = await retryBrain.replyAsync(
+    'Explain photosynthesis simply');
+  check('gibberish triggers one cooler retry, coherent answer shown',
+    retryReply.source === 'v2' &&
+    /Photosynthesis/.test(retryReply.text) &&
+    retryCalls === 2 && retryTemps[1] === 0.25);
+
+  // Still gibberish after retry -> honest Classic fallback, no salad.
+  const alwaysBadV2 = {
+    systemPromptFor: V2.systemPromptFor,
+    isCoherentReply: V2.isCoherentReply,
+    getPlan: () => ({ mobile: true, ios: true,
+      modelName: 'SmolLM2-135M-Instruct', historyMessages: 8 }),
+    isLoaded: () => true,
+    generate: async () => ({ text: "I'm running 4479. " +
+      "You're my assistant, tell me your problem.",
+      tokens: 10, seconds: 0.1, tokensPerSecond: 100 })
+  };
+  const badBrain = new NovaBrain({ fetch: deadFetch, v2: alwaysBadV2 });
+  const badReply = await badBrain.replyAsync(
+    'Explain quantum entanglement');
+  check('persistent gibberish -> honest fallback, never shown',
+    badReply.source !== 'v2' && !/4479/.test(badReply.text) &&
+    badReply.text.length > 10);
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

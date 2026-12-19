@@ -2189,10 +2189,14 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  // "search for Marie Curie" / "google black holes" / "look up X" -> "X"
+  // "search for Marie Curie" / "google black holes" / "look up X" /
+  // "Can you search trace v4 app" / "find information about X" -> "X".
+  // Explicit search ALWAYS researches, even with v2 loaded — the tiny
+  // phone model must never be handed a search request to hallucinate.
   function parseResearchIntent(input) {
     var text = String(input || '').trim();
-    var m = text.match(/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s*[:\-]?\s+(.+)$/i);
+    var m = text.match(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:do\s+a\s+)?(?:search|research|look\s+up|google|find)(?:\s+(?:the\s+web|online|on\s+the\s+internet|on\s+google|on\s+wikipedia))?(?:\s+(?:for|about|information\s+(?:about|on)|info\s+(?:about|on)))?\s*[:\-]?\s+(.+)$/i) ||
+      text.match(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?look\s+(.+?)\s+up[?.!]?$/i);
     if (!m) return null;
     var query = cleanResearchQuery(m[1]);
     return query || null;
@@ -2201,7 +2205,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   // Turn a question into a search topic: strip question words and filler.
   function cleanResearchQuery(input) {
     var q = String(input || '').trim().replace(/[?.!]+$/g, '');
-    q = q.replace(/^(?:please\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s+/i, '');
+    q = q.replace(/^(?:please\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?)?(?:do\s+a\s+)?(?:search|research|look\s+up|google|find)(?:\s+(?:the\s+web|online|on\s+the\s+internet|on\s+google|on\s+wikipedia))?(?:\s+(?:for|about|information\s+(?:about|on)|info\s+(?:about|on)))?\s+/i, '');
+    q = q.replace(/^(?:information|info)\s+(?:about|on)\s+/i, '');
     q = q.replace(/^(?:what|who|when|where|why|how|which)\s+(?:is|are|was|were|does|do|did|can|could|would)\s+/i, '');
     q = q.replace(/^(?:tell me about|explain|describe|define)\s+/i, '');
     q = q.replace(/^(?:a|an|the)\s+/i, '');
@@ -2655,12 +2660,17 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     };
   };
 
+  // Honest not-found: research ran (or was attempted) and produced
+  // nothing relevant. Never hand the query to the tiny model to
+  // invent an answer — small/new apps and people often simply are
+  // not on Wikipedia yet.
   NovaBrain.prototype._researchFailedReply = function (topic) {
     return {
-      text: 'I tried to research "' + topic + '" on Wikipedia and ' +
-        'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
-        'answer. Check your connection and try again, ask me something from my built-in ' +
-        'knowledge, like "what is gravity?".',
+      text: 'I searched Wikipedia and DuckDuckGo for "' + topic +
+        '", but I couldn\'t find a good match. It may not be listed ' +
+        'there — small or new apps and websites often aren\'t. ' +
+        'Check the spelling, try the exact name, or paste me a link ' +
+        'and I\'ll help from there. I won\'t guess an answer.',
       source: 'research',
       sources: []
     };
@@ -2670,22 +2680,59 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     return !!(this.v2 && this.v2.isLoaded && this.v2.isLoaded());
   };
 
-  // Ask the v2 model. Falls back to Classic behaviour on any error.
+  // Ask the v2 model. Output is sanity-checked: tiny phone models
+  // occasionally emit role-confused gibberish, so an incoherent
+  // reply gets ONE cooler retry with a bare prompt (no history),
+  // then falls back to Classic/honest behaviour. Gibberish is
+  // never shown as an answer.
   NovaBrain.prototype._v2Reply = function (text, onToken) {
     var self = this;
-    var messages = [{ role: 'system', content:
-      (this.v2.systemPromptFor ? this.v2.systemPromptFor(this.v2.getPlan && this.v2.getPlan() && this.v2.getPlan().modelName) : (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.')) }];
-    this.chatHistory.slice(-16).forEach(function (m) { messages.push(m); });
+    var plan = (this.v2.getPlan && this.v2.getPlan()) || null;
+    var system = this.v2.systemPromptFor
+      ? this.v2.systemPromptFor(plan && plan.modelName)
+      : (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.');
+    var keep = (plan && plan.historyMessages) || 16;
+    var mobile = !!(plan && plan.mobile);
+    var messages = [{ role: 'system', content: system }];
+    this.chatHistory
+      .filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant');
+      })
+      .slice(-keep).forEach(function (m) {
+        var content = String(m.content || '');
+        if (mobile && content.length > 300) {
+          content = content.slice(0, 300).replace(/\s+\S*$/, '') + '...';
+        }
+        messages.push({ role: m.role, content: content });
+      });
     messages.push({ role: 'user', content: text });
-    return this.v2.generate(messages, {
-      temperature: this.temperature, onToken: onToken
-    }).then(function (result) {
-      var answer = String((result && result.text) || '').trim();
-      if (!answer) throw new Error('empty v2 reply');
+    var coherent = this.v2.isCoherentReply ||
+      function (t) { return !!String(t || '').trim(); };
+    var accept = function (answer) {
       self.v2History.push({ role: 'user', content: text });
       self.v2History.push({ role: 'assistant', content: answer });
       // chatHistory is recorded by replyAsync for every route.
       return { text: answer, source: 'v2', sources: [] };
+    };
+    return this.v2.generate(messages, {
+      temperature: this.temperature, onToken: onToken
+    }).then(function (result) {
+      var answer = String((result && result.text) || '').trim();
+      if (answer && coherent(answer, text)) return accept(answer);
+      // Incoherent: retry once, cooler and with no history to
+      // derail it. Streamed retry text replaces the gibberish in
+      // the UI bubble (app.js sets textContent from the stream).
+      return self.v2.generate([
+        { role: 'system', content: system },
+        { role: 'user', content: text }
+      ], { temperature: 0.25, onToken: onToken })
+        .then(function (retry) {
+          var retryAnswer = String((retry && retry.text) || '').trim();
+          if (retryAnswer && coherent(retryAnswer, text)) {
+            return accept(retryAnswer);
+          }
+          return self.reply(text);
+        });
     }).catch(function () {
       return self.reply(text);
     });
@@ -2737,11 +2784,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
               prefix: expand ? 'More about ' + topic + ':\n' : ''
             });
           }
-          if (self._v2Loaded()) {
-            return self._v2Reply(
-              (expand ? 'Tell me more about ' : 'Where is ') + topic +
-              (placeIntent && !expand ? ' (the place)?' : ''), onToken);
-          }
+          // Research found nothing: say so honestly. Never hand a
+          // factual follow-up to the tiny model to invent.
           return self._researchFailedReply(topic);
         });
     }
@@ -2755,7 +2799,11 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       });
     }
 
-    // 1. Explicit research always researches, even if Nova knows it.
+    // 1. Explicit research always researches, even if Nova knows it
+    //    and even with v2 loaded. If nothing relevant is found, the
+    //    answer is an honest not-found — NEVER the tiny model
+    //    hallucinating (that is how "Can you search trace v4 app"
+    //    produced gibberish on iPhone).
     var explicit = parseResearchIntent(text);
     if (explicit) {
       var explicitPlace = isPlaceQuestion(text) || isPlaceQuestion(explicit);
@@ -2765,7 +2813,6 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
             return self._researchReply(result,
               { topic: cleanResearchQuery(explicit), place: explicitPlace });
           }
-          if (self._v2Loaded()) return self._v2Reply(text, onToken);
           return self._researchFailedReply(explicit);
         });
     }
@@ -2807,16 +2854,9 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
             return self._researchReply(result,
               { topic: topic2, place: placeQuestion });
           }
-          if (self._v2Loaded()) return self._v2Reply(text, onToken);
-          return {
-            text: 'I don\'t know that yet, and I couldn\'t find a ' +
-              'reliable answer on Wikipedia or DuckDuckGo either ' +
-              '(you may be offline). Try "search for ..." with a ' +
-              'specific name, ask me maths or a joke, or download ' +
-              'Nova v2 once my real brain finishes loading.',
-            source: 'chat',
-            sources: []
-          };
+          // Sourced lookup found nothing: honest not-found, not a
+          // tiny-model guess.
+          return self._researchFailedReply(topic2);
         });
     }
 
@@ -3001,6 +3041,15 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
   var DOWNLOAD_MB = MODELS.desktop.downloadMB;
   function systemPromptFor(modelName) {
+    // Tiny phone models (SmolLM2-135M) choke on long system prompts:
+    // a 110-word persona eats their attention and produces
+    // role-confused gibberish ("You're my assistant..."). Keep the
+    // phone prompt to two short sentences.
+    if (modelName && /SmolLM2-135M/i.test(modelName)) {
+      return 'You are Nova, a friendly AI assistant (' + modelName +
+        '). Answer the user directly, briefly and clearly. ' +
+        'If you do not know, say so. Never invent facts.';
+    }
     return 'You are Nova, a friendly AI assistant running entirely ' +
       'inside the user\'s browser (your model is the open-weight ' +
       (modelName || MODEL_NAME) + '). Chat like a person: warm, ' +
@@ -3306,6 +3355,66 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     clearLoadAttempt(state.storage || defaultStorage());
   }
 
+  /* Sampling settings. A 135M model sampled at temperature 0.7-1.2
+   * (the creativity slider goes to 1.2) derails into gibberish, so
+   * phones are clamped hard regardless of the slider. Repetition
+   * penalty stops the loop-forever failure mode tiny models love. */
+  function generationParams(plan, temperature) {
+    var mobile = !!(plan && plan.mobile);
+    var temp = temperature == null ? (mobile ? 0.6 : 0.7) : temperature;
+    if (mobile) temp = Math.min(temp, 0.65);
+    return {
+      temperature: Math.max(0.05, temp),
+      top_p: mobile ? 0.85 : 0.9,
+      top_k: mobile ? 40 : 50,
+      repetition_penalty: mobile ? 1.15 : 1.1,
+      do_sample: temp > 0.05
+    };
+  }
+
+  /* Output sanity guard. Tiny models sometimes emit role-confused
+   * gibberish (real example from an iPhone: "I'm running 4479, I'm
+   * so ready for a chat. You're my assistant, and I'm here to help
+   * you..."). Detect the clear failure shapes so the caller can
+   * retry once cooler, then fall back honestly instead of showing
+   * nonsense. Deliberately conservative: normal short or creative
+   * replies pass. */
+  function isCoherentReply(text, userText) {
+    var body = String(text || '').trim();
+    if (body.length < 2) return false;
+    var words = body.split(/\s+/).filter(Boolean);
+    if (words.length < 2 && !/^(yes|no|ok|okay|sure)[.!]?$/i.test(body)) {
+      return false;
+    }
+    // Leaked chat-template / special tokens.
+    if (/<\|(?:im_start|im_end|endoftext)\|>/.test(body)) return false;
+    // Role confusion: the model thinks the user is the assistant.
+    if (/\byou(?:'re| are) my assistant\b/i.test(body)) return false;
+    if (/\bi(?:'m| am) (?:the )?user\b/i.test(body)) return false;
+    if (/^(?:user|assistant|system)\s*:/i.test(body)) return false;
+    // Random-number derailment at the start ("I'm running 4479, ...").
+    if (/^(?:i'?m|i am|it'?s|this is)\s+\w*\s*\d{3,}\b/i.test(body) &&
+        !/\d/.test(String(userText || ''))) return false;
+    if (/^\d{4,}\b/.test(body) && !/\d/.test(String(userText || ''))) {
+      return false;
+    }
+    // Repetition loop: same sentence 3+ times, or very low word
+    // variety over a long reply.
+    var sentences = body.toLowerCase().split(/[.!?]+/)
+      .map(function (s) { return s.trim(); }).filter(Boolean);
+    var counts = {};
+    for (var i = 0; i < sentences.length; i++) {
+      counts[sentences[i]] = (counts[sentences[i]] || 0) + 1;
+      if (counts[sentences[i]] >= 3) return false;
+    }
+    if (words.length >= 40) {
+      var unique = {};
+      words.forEach(function (w) { unique[w.toLowerCase()] = 1; });
+      if (Object.keys(unique).length / words.length < 0.3) return false;
+    }
+    return true;
+  }
+
   // generate(messages, {temperature, maxNewTokens, onToken})
   //   -> Promise<{text, tokens, seconds, tokensPerSecond}>
   function generate(messages, options) {
@@ -3327,16 +3436,22 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         }
       });
     }
-    var temperature = options.temperature == null ? 0.7 : options.temperature;
     // Phone memory cap wins over whatever the caller asked for.
     var cap = state.plan && state.plan.maxNewTokens;
     var maxNew = options.maxNewTokens || cap || 320;
     if (cap) maxNew = Math.min(maxNew, cap);
+    var sampling = generationParams(state.plan, options.temperature);
+    // Messages array => Transformers.js applies the tokenizer's
+    // chat template (ChatML <|im_start|>role ... <|im_end|> for
+    // both SmolLM2 and Qwen2.5, verified against the HF
+    // tokenizer_config). Roles must be system/user/assistant only.
     return state.generator(messages, {
       max_new_tokens: maxNew,
-      temperature: Math.max(0.05, temperature),
-      top_p: 0.9,
-      do_sample: temperature > 0.05,
+      temperature: sampling.temperature,
+      top_p: sampling.top_p,
+      top_k: sampling.top_k,
+      repetition_penalty: sampling.repetition_penalty,
+      do_sample: sampling.do_sample,
       streamer: streamer || undefined
     }).then(function (output) {
       var text = streamed.trim();
@@ -3348,6 +3463,11 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           text = gt.trim();
         }
       }
+      // Cut anything after an end-of-turn / next-turn marker the
+      // model may have generated past its reply.
+      text = text.split(/<\|(?:im_end|im_start|endoftext)\|>/)[0]
+        .replace(/\n\s*(?:user|assistant|system)\s*:[\s\S]*$/i, '')
+        .trim();
       var seconds = Math.max(0.001, (Date.now() - started) / 1000);
       // Streamer chunks are close to tokens; fall back to word count.
       var tokens = chunks || text.split(/\s+/).filter(Boolean).length;
@@ -3363,9 +3483,21 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   function chatMessages(history, userText) {
     var messages = [{ role: 'system', content: systemPromptFor(state.plan && state.plan.modelName) }];
     var keep = (state.plan && state.plan.historyMessages) || 16;
-    (history || []).slice(-keep).forEach(function (m) {
-      messages.push({ role: m.role, content: m.content });
-    });
+    var mobile = !!(state.plan && state.plan.mobile);
+    (history || [])
+      .filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string' && m.content.trim();
+      })
+      .slice(-keep).forEach(function (m) {
+        var content = m.content;
+        // Long research dumps in history swamp a tiny model's
+        // context and derail it; keep only the gist on phones.
+        if (mobile && content.length > 300) {
+          content = content.slice(0, 300).replace(/\s+\S*$/, '') + '...';
+        }
+        messages.push({ role: m.role, content: content });
+      });
     messages.push({ role: 'user', content: userText });
     return messages;
   }
@@ -3666,6 +3798,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     loadModel: loadModel,
     cancelLoad: cancelLoad,
     generate: generate,
+    generationParams: generationParams,
+    isCoherentReply: isCoherentReply,
     chatMessages: chatMessages,
     PREF_KEY: PREF_KEY,
     shouldAutoLoad: shouldAutoLoad,

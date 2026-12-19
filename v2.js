@@ -52,6 +52,15 @@
     'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
   var DOWNLOAD_MB = MODELS.desktop.downloadMB;
   function systemPromptFor(modelName) {
+    // Tiny phone models (SmolLM2-135M) choke on long system prompts:
+    // a 110-word persona eats their attention and produces
+    // role-confused gibberish ("You're my assistant..."). Keep the
+    // phone prompt to two short sentences.
+    if (modelName && /SmolLM2-135M/i.test(modelName)) {
+      return 'You are Nova, a friendly AI assistant (' + modelName +
+        '). Answer the user directly, briefly and clearly. ' +
+        'If you do not know, say so. Never invent facts.';
+    }
     return 'You are Nova, a friendly AI assistant running entirely ' +
       'inside the user\'s browser (your model is the open-weight ' +
       (modelName || MODEL_NAME) + '). Chat like a person: warm, ' +
@@ -357,6 +366,66 @@
     clearLoadAttempt(state.storage || defaultStorage());
   }
 
+  /* Sampling settings. A 135M model sampled at temperature 0.7-1.2
+   * (the creativity slider goes to 1.2) derails into gibberish, so
+   * phones are clamped hard regardless of the slider. Repetition
+   * penalty stops the loop-forever failure mode tiny models love. */
+  function generationParams(plan, temperature) {
+    var mobile = !!(plan && plan.mobile);
+    var temp = temperature == null ? (mobile ? 0.6 : 0.7) : temperature;
+    if (mobile) temp = Math.min(temp, 0.65);
+    return {
+      temperature: Math.max(0.05, temp),
+      top_p: mobile ? 0.85 : 0.9,
+      top_k: mobile ? 40 : 50,
+      repetition_penalty: mobile ? 1.15 : 1.1,
+      do_sample: temp > 0.05
+    };
+  }
+
+  /* Output sanity guard. Tiny models sometimes emit role-confused
+   * gibberish (real example from an iPhone: "I'm running 4479, I'm
+   * so ready for a chat. You're my assistant, and I'm here to help
+   * you..."). Detect the clear failure shapes so the caller can
+   * retry once cooler, then fall back honestly instead of showing
+   * nonsense. Deliberately conservative: normal short or creative
+   * replies pass. */
+  function isCoherentReply(text, userText) {
+    var body = String(text || '').trim();
+    if (body.length < 2) return false;
+    var words = body.split(/\s+/).filter(Boolean);
+    if (words.length < 2 && !/^(yes|no|ok|okay|sure)[.!]?$/i.test(body)) {
+      return false;
+    }
+    // Leaked chat-template / special tokens.
+    if (/<\|(?:im_start|im_end|endoftext)\|>/.test(body)) return false;
+    // Role confusion: the model thinks the user is the assistant.
+    if (/\byou(?:'re| are) my assistant\b/i.test(body)) return false;
+    if (/\bi(?:'m| am) (?:the )?user\b/i.test(body)) return false;
+    if (/^(?:user|assistant|system)\s*:/i.test(body)) return false;
+    // Random-number derailment at the start ("I'm running 4479, ...").
+    if (/^(?:i'?m|i am|it'?s|this is)\s+\w*\s*\d{3,}\b/i.test(body) &&
+        !/\d/.test(String(userText || ''))) return false;
+    if (/^\d{4,}\b/.test(body) && !/\d/.test(String(userText || ''))) {
+      return false;
+    }
+    // Repetition loop: same sentence 3+ times, or very low word
+    // variety over a long reply.
+    var sentences = body.toLowerCase().split(/[.!?]+/)
+      .map(function (s) { return s.trim(); }).filter(Boolean);
+    var counts = {};
+    for (var i = 0; i < sentences.length; i++) {
+      counts[sentences[i]] = (counts[sentences[i]] || 0) + 1;
+      if (counts[sentences[i]] >= 3) return false;
+    }
+    if (words.length >= 40) {
+      var unique = {};
+      words.forEach(function (w) { unique[w.toLowerCase()] = 1; });
+      if (Object.keys(unique).length / words.length < 0.3) return false;
+    }
+    return true;
+  }
+
   // generate(messages, {temperature, maxNewTokens, onToken})
   //   -> Promise<{text, tokens, seconds, tokensPerSecond}>
   function generate(messages, options) {
@@ -378,16 +447,22 @@
         }
       });
     }
-    var temperature = options.temperature == null ? 0.7 : options.temperature;
     // Phone memory cap wins over whatever the caller asked for.
     var cap = state.plan && state.plan.maxNewTokens;
     var maxNew = options.maxNewTokens || cap || 320;
     if (cap) maxNew = Math.min(maxNew, cap);
+    var sampling = generationParams(state.plan, options.temperature);
+    // Messages array => Transformers.js applies the tokenizer's
+    // chat template (ChatML <|im_start|>role ... <|im_end|> for
+    // both SmolLM2 and Qwen2.5, verified against the HF
+    // tokenizer_config). Roles must be system/user/assistant only.
     return state.generator(messages, {
       max_new_tokens: maxNew,
-      temperature: Math.max(0.05, temperature),
-      top_p: 0.9,
-      do_sample: temperature > 0.05,
+      temperature: sampling.temperature,
+      top_p: sampling.top_p,
+      top_k: sampling.top_k,
+      repetition_penalty: sampling.repetition_penalty,
+      do_sample: sampling.do_sample,
       streamer: streamer || undefined
     }).then(function (output) {
       var text = streamed.trim();
@@ -399,6 +474,11 @@
           text = gt.trim();
         }
       }
+      // Cut anything after an end-of-turn / next-turn marker the
+      // model may have generated past its reply.
+      text = text.split(/<\|(?:im_end|im_start|endoftext)\|>/)[0]
+        .replace(/\n\s*(?:user|assistant|system)\s*:[\s\S]*$/i, '')
+        .trim();
       var seconds = Math.max(0.001, (Date.now() - started) / 1000);
       // Streamer chunks are close to tokens; fall back to word count.
       var tokens = chunks || text.split(/\s+/).filter(Boolean).length;
@@ -414,9 +494,21 @@
   function chatMessages(history, userText) {
     var messages = [{ role: 'system', content: systemPromptFor(state.plan && state.plan.modelName) }];
     var keep = (state.plan && state.plan.historyMessages) || 16;
-    (history || []).slice(-keep).forEach(function (m) {
-      messages.push({ role: m.role, content: m.content });
-    });
+    var mobile = !!(state.plan && state.plan.mobile);
+    (history || [])
+      .filter(function (m) {
+        return m && (m.role === 'user' || m.role === 'assistant') &&
+          typeof m.content === 'string' && m.content.trim();
+      })
+      .slice(-keep).forEach(function (m) {
+        var content = m.content;
+        // Long research dumps in history swamp a tiny model's
+        // context and derail it; keep only the gist on phones.
+        if (mobile && content.length > 300) {
+          content = content.slice(0, 300).replace(/\s+\S*$/, '') + '...';
+        }
+        messages.push({ role: m.role, content: content });
+      });
     messages.push({ role: 'user', content: userText });
     return messages;
   }
@@ -717,6 +809,8 @@
     loadModel: loadModel,
     cancelLoad: cancelLoad,
     generate: generate,
+    generationParams: generationParams,
+    isCoherentReply: isCoherentReply,
     chatMessages: chatMessages,
     PREF_KEY: PREF_KEY,
     shouldAutoLoad: shouldAutoLoad,
