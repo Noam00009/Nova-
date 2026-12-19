@@ -1,10 +1,13 @@
 # Nova ✦ — a tiny AI that lives entirely in your browser
 
-**No keys, no servers.** Nova is an AI chat app written completely from
-scratch. There are no API keys, no AI services, and no network calls —
-everything runs locally in your browser, and it even works offline.
+**No keys, no servers of its own.** Nova is an AI chat app written
+completely from scratch. There are no API keys and no AI services: its
+brain (a neural network + hand-written knowledge) runs locally in your
+browser and works offline. For questions it doesn't know, Nova can
+research the web through free, no-key sources — Wikipedia and
+DuckDuckGo — and answers with a source link.
 
-> Live version: _(added after deployment)_
+> Live version: https://nova-ai-h7bb.onrender.com
 
 ## The honest bit first
 
@@ -57,11 +60,34 @@ This is what makes Nova feel useful day to day:
 - Conversation memory: "my name is …", "my favourite colour is …",
   "remember that my dog is Rex"
 
+### 3. Web research (Wikipedia + DuckDuckGo)
+
+Ask `search for Marie Curie`, `google black holes`, `look up the
+Eiffel Tower` — or just ask a factual question Nova doesn't know, like
+`Who was Nikola Tesla?` — and Nova looks it up and answers with a
+🌐 label and a clickable source link.
+
+**Why not Google itself?** Real Google Search results require Google's
+Programmable Search API, which needs an API key and costs money beyond
+a small free quota. Scraping Google's result pages breaks their terms
+and gets blocked. Wikipedia's API and DuckDuckGo's Instant Answer API
+are free, need no key, and allow browser requests — so Nova researches
+there instead. Still $0, still no keys.
+
+How it works: the question is cleaned into a topic ("Who was Marie
+Curie?" → "Marie Curie"), Wikipedia search finds the best article, and
+Nova quotes a short extract from its summary. If Wikipedia has
+nothing, DuckDuckGo's instant answer is the fallback. Requests time
+out after ~6 seconds; offline, Nova says so honestly instead of
+guessing.
+
 ### The router
 
-Knowledge first (exact and honest) → creative requests go to the neural
-network (clearly labelled) → unknown questions get an honest "I don't
-know yet" with suggestions, never a hallucinated answer.
+Explicit research requests always research → built-in knowledge next
+(exact, fast, offline) → creative requests go to the neural network
+(clearly labelled) → unknown factual questions are researched online →
+anything else gets an honest admission of limits, never a hallucinated
+answer.
 
 ## Try asking
 
@@ -72,6 +98,7 @@ know yet" with suggestions, never a hallucinated answer.
 - `My name is …` then `What is my name?`
 - `Tell me a joke`
 - `Write a story about the sea`
+- `Search for Marie Curie` · `Who was Nikola Tesla?` (web research)
 
 ## Run it
 
@@ -102,7 +129,7 @@ know yet" with suggestions, never a hallucinated answer.
 | `app.js` | Chat interface, streaming effect, brain-status display |
 | `nova-standalone.html` | Everything inlined into one shareable file |
 | `build-standalone.mjs` | Regenerates the standalone file |
-| `tests.mjs` | Headless tests (maths, knowledge, memory, training, no-network scan) |
+| `tests.mjs` | Headless tests (maths, knowledge, memory, training, mocked research, allowed-hosts scan) |
 | `render.yaml` | Render static-site config for free deployment |
 
 ## Deploy free
@@ -116,9 +143,13 @@ folder. Done.
 
 ## Privacy
 
-Nothing you type leaves your device. There is no analytics, no tracking,
-and no server to send anything to. Conversation memory lives only in the
-page and disappears on reload.
+Nova's brain runs entirely on your device: no analytics, no tracking,
+no server of ours. The one exception is web research — when you ask
+Nova to search, or ask a factual question it doesn't know, the cleaned-up
+topic is sent to Wikipedia (and possibly DuckDuckGo) so it can look
+the answer up. Nova tells you the first time this happens. Everything
+else you type stays on your device, and conversation memory disappears
+on reload.
 
 ## Ideas to grow Nova next
 

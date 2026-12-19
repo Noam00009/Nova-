@@ -2,7 +2,8 @@
  * Nova — app.js
  * The chat interface. All intelligence lives in brain.js; this file only
  * handles the screen: messages, streaming effect, suggestions, and the
- * "brain status" training display. No network calls anywhere.
+ * "brain status" training display. The only network calls are Nova's
+ * web research (Wikipedia/DuckDuckGo, no API keys) inside brain.js.
  */
 (function () {
   'use strict';
@@ -20,6 +21,7 @@
     'What is gravity?',
     'Capital of Japan',
     'What is 15% of 240?',
+    'Search for Marie Curie',
     'Tell me a joke',
     'Write a story about the sea',
     '10 km in miles',
@@ -34,8 +36,9 @@
     welcome.innerHTML =
       '<div class="star" aria-hidden="true">✦</div>' +
       '<h1>Hello, I’m Nova.</h1>' +
-      '<p>A tiny AI that lives entirely in your browser — no keys, no servers. ' +
-      'My little neural network is training on your device right now. ' +
+      '<p>A tiny AI whose brain lives in your browser — no keys, no servers. ' +
+      'My little neural network is training on your device right now, and ' +
+      'for questions I don\'t know I can research Wikipedia and DuckDuckGo. ' +
       'Ask me something, or tap a suggestion below.</p>';
     chatEl.appendChild(welcome);
     renderSuggestions();
@@ -62,7 +65,7 @@
   }
 
   /* ---------------- Messages ---------------- */
-  function addMessage(role, text, source) {
+  function addMessage(role, text, source, sources) {
     var welcome = chatEl.querySelector('.welcome');
     if (welcome) welcome.remove();
 
@@ -82,10 +85,33 @@
       tag.className = 'source-tag';
       tag.textContent = source === 'neural'
         ? '🧠 neural network'
-        : '📚 built-in knowledge';
+        : source === 'research'
+          ? '🌐 researched on the web'
+          : '📚 built-in knowledge';
       bubble.appendChild(document.createElement('br'));
       bubble.appendChild(tag);
     }
+    // Source links for research answers. Built with DOM APIs and
+    // textContent (never innerHTML with remote data), and only
+    // http/https URLs from our research sources are allowed.
+    var linksEl = null;
+    if (sources && sources.length) {
+      linksEl = document.createElement('div');
+      linksEl.className = 'source-links';
+      linksEl.hidden = true;
+      sources.forEach(function (src) {
+        if (!src || !/^https?:\/\//i.test(String(src.url || ''))) return;
+        var a = document.createElement('a');
+        a.href = src.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = '🔗 ' + (src.title || src.url);
+        linksEl.appendChild(a);
+      });
+      if (linksEl.childNodes.length) bubble.appendChild(linksEl);
+      else linksEl = null;
+    }
+    body._showSources = function () { if (linksEl) linksEl.hidden = false; };
     row.appendChild(avatar);
     row.appendChild(bubble);
     chatEl.appendChild(row);
@@ -93,12 +119,15 @@
     return body;
   }
 
-  function addTyping() {
+  function addTyping(label) {
     var row = document.createElement('div');
     row.className = 'msg nova';
     row.innerHTML =
       '<div class="avatar" aria-hidden="true">✦</div>' +
-      '<div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>';
+      '<div class="bubble">' +
+      (label ? '<span class="typing-label"></span> ' : '') +
+      '<span class="typing"><span></span><span></span><span></span></span></div>';
+    if (label) row.querySelector('.typing-label').textContent = label;
     chatEl.appendChild(row);
     scrollToBottom();
     return row;
@@ -134,27 +163,31 @@
     inputEl.value = '';
     autoGrow();
 
-    var typing = addTyping();
-    // A short "thinking" pause feels natural; the reply itself is instant
-    // because everything is computed locally.
-    setTimeout(function () {
-      var reply;
-      try {
-        reply = brain.reply(message);
-      } catch (err) {
-        reply = {
-          text: 'Oops — something in my little brain hiccuped. Try asking in a different way.',
-          source: 'knowledge'
-        };
-      }
+    var researching = !!window.NovaBrainLib.parseResearchIntent(message);
+    var typing = addTyping(researching ? '🌐 Researching…' : null);
+    // A short "thinking" pause feels natural for local replies; research
+    // replies wait for Wikipedia/DuckDuckGo with the typing indicator up.
+    var minDelay = new Promise(function (resolve) {
+      setTimeout(resolve, 450 + Math.random() * 400);
+    });
+    var replyPromise = brain.replyAsync(message).catch(function () {
+      return {
+        text: 'Oops — something in my little brain hiccuped. Try asking in a different way.',
+        source: 'knowledge'
+      };
+    });
+    Promise.all([minDelay, replyPromise]).then(function (results) {
+      var reply = results[1];
       typing.remove();
-      var body = addMessage('nova', '', reply.source);
+      var body = addMessage('nova', '', reply.source, reply.sources);
       streamText(body, reply.text, function () {
+        if (body._showSources) body._showSources();
+        scrollToBottom();
         busy = false;
         sendBtn.disabled = false;
         inputEl.focus();
       });
-    }, 450 + Math.random() * 400);
+    });
   }
 
   /* ---------------- Composer ---------------- */

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — a tiny AI that lives entirely in your browser. No keys, no servers. A hand-written neural network plus a knowledge layer, 100% offline.">
+<meta name="description" content="Nova — a tiny AI whose brain lives in your browser. No keys, no servers. A hand-written neural network plus knowledge, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#0b0e1a">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23b18cff'/%3E%3C/svg%3E">
@@ -47,8 +47,10 @@
     <div class="side-section side-foot">
       <p><strong>No keys. No servers.</strong><br>
       My brain is code written from scratch — a small neural network that
-      trains on your device, plus hand-written knowledge. Nothing you type
-      leaves this page.</p>
+      trains on your device, plus hand-written knowledge. For questions I
+      don’t know, I research Wikipedia and DuckDuckGo (free sources; real
+      Google Search needs a paid key). Only research questions leave
+      this page.</p>
       <p class="honest">Honest note: I’m a tiny learning project, not a
       Gemini-class AI. I’ll tell you when I don’t know something.</p>
     </div>
@@ -58,7 +60,7 @@
   <main class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
-      <div class="topbar-title">Nova <span class="pill">offline · no API keys</span></div>
+      <div class="topbar-title">Nova <span class="pill">local brain · web research · no API keys</span></div>
       <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
     </header>
 
@@ -70,7 +72,7 @@
         <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send"></textarea>
         <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="composer-note">Nova runs 100% on your device. It can be wrong — check important facts.</p>
+      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. It can be wrong — check important facts.</p>
     </div>
   </main>
 </div>

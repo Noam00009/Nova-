@@ -1,8 +1,10 @@
 /*
  * Nova — brain.js
  * ===============
- * The entire "brain" of Nova, written from scratch. No API keys, no servers,
- * no network calls. Everything in this file runs locally (browser or Node).
+ * The entire "brain" of Nova, written from scratch. No API keys, no servers
+ * of our own. The neural network and knowledge layer run locally (browser
+ * or Node); the only network calls are optional web research to free,
+ * no-key sources (Wikipedia and DuckDuckGo) when a question needs them.
  *
  * Nova has two parts that work together:
  *
@@ -21,9 +23,18 @@
  *     unit conversions and conversation memory (like remembering your name).
  *     This is what makes Nova feel useful day to day.
  *
- * The router (class NovaBrain) asks the knowledge layer first; if it is not
- * confident, the language model generates a reply, clearly labelled as the
- * little model "dreaming", or Nova honestly admits its limits.
+ * 3. Web research (research() below): for explicit "search…" requests and
+ *    factual questions the knowledge layer cannot answer, Nova looks the
+ *    topic up on Wikipedia (falling back to DuckDuckGo's instant answers)
+ *    and answers with a source link. Real Google Search needs a paid API
+ *    key, and scraping Google breaks their terms, so Nova uses these free
+ *    sources instead — still $0, still no keys. Only the research query
+ *    leaves the device, and only when researching.
+ *
+ * The router (class NovaBrain) asks the knowledge layer first; creative
+ * requests go to the language model (labelled as the little model
+ * "dreaming"); unknown factual questions go to web research; anything
+ * else gets an honest admission of limits.
  */
 (function (global) {
   'use strict';
@@ -863,7 +874,7 @@
       return this._say('Goodbye' + (this.memory.name ? ', ' + this.memory.name : '') + '! Come back any time — I\'ll be right here in your browser.');
     }
     if (/(who|what) are you/.test(lower) || /your name/.test(lower)) {
-      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. I run 100% in your browser: no servers, no API keys, and I even work offline. I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
+      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. My brain runs 100% in your browser: no servers, no API keys. For questions I don\'t know, I can research on Wikipedia and DuckDuckGo (free sources — real Google Search needs a paid key). I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
     }
     if (/what can you do|your (abilities|features|skills)|^help$/.test(lower)) {
       return this._say('Here\'s what I can do:\n• Answer questions from my built-in knowledge (try "what is gravity?" or "capital of Japan")\n• Maths (try "what is 15% of 240" or "sqrt(144) + 3^2")\n• Date and time, unit conversions (try "10 km in miles")\n• Remember things about you (try "my name is ..." or "remember that my dog is Rex")\n• Tell jokes\n• Write little stories and poems with my neural network (try "write a story about the sea")\nEverything runs locally — no internet needed.');
@@ -900,7 +911,7 @@
         this.lastTopic = country;
         return this._say('The capital of ' + capitalize(country) + ' is ' + CAPITALS[country] + '.');
       }
-      return this._say('I don\'t know the capital of ' + capitalize(country) + ' yet — my knowledge is hand-written and still small. Try France, Japan, Israel or Brazil.');
+      return null; // Unknown capital — let the router research it online.
     }
 
     // --- Percentage maths: "15% of 240" ---
@@ -1009,15 +1020,247 @@
     return { text: text, source: 'knowledge' };
   };
 
+
   /* ------------------------------------------------------------------ *
-   * 7. The router: NovaBrain
+   * 7. Web research: Wikipedia + DuckDuckGo (free, no API keys)
+   * ------------------------------------------------------------------ *
+   * Why not Google? Google's Programmable Search API needs an API key
+   * (and costs money beyond a small quota), and scraping Google's result
+   * pages breaks their terms and gets blocked. Wikipedia's API and
+   * DuckDuckGo's Instant Answer API are free, need no key, and allow
+   * browser requests (CORS), so Nova researches there instead.
+   * Only the cleaned-up query is sent, only when researching.
+   */
+  var WIKIPEDIA_API = 'https://en.wikipedia.org/w/api.php';
+  var WIKIPEDIA_SUMMARY = 'https://en.wikipedia.org/api/rest_v1/page/summary/';
+  var DUCKDUCKGO_API = 'https://api.duckduckgo.com/';
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // "search for Marie Curie" / "google black holes" / "look up X" -> "X"
+  function parseResearchIntent(input) {
+    var text = String(input || '').trim();
+    var m = text.match(/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s*[:\-]?\s+(.+)$/i);
+    if (!m) return null;
+    var query = cleanResearchQuery(m[1]);
+    return query || null;
+  }
+
+  // Turn a question into a search topic: strip question words and filler.
+  function cleanResearchQuery(input) {
+    var q = String(input || '').trim().replace(/[?.!]+$/g, '');
+    q = q.replace(/^(?:please\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s+/i, '');
+    q = q.replace(/^(?:what|who|when|where|why|how|which)\s+(?:is|are|was|were|does|do|did|can|could|would)\s+/i, '');
+    q = q.replace(/^(?:tell me about|explain|describe|define)\s+/i, '');
+    q = q.replace(/^(?:a|an|the)\s+/i, '');
+    return q.trim();
+  }
+
+  function isFactualQuestion(input) {
+    var text = String(input || '').trim();
+    return /\?$/.test(text) ||
+      /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/i.test(text);
+  }
+
+  // Keep answers short: first ~3 sentences, at most ~500 characters.
+  function trimExtract(text, maxChars) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return '';
+    var sentences = clean.match(/[^.!?]+[.!?]+/g) || [clean];
+    var out = '';
+    for (var i = 0; i < sentences.length && i < 3; i++) {
+      if (out && (out + sentences[i]).length > (maxChars || 500)) break;
+      out += sentences[i];
+    }
+    out = out.trim();
+    if (out.length > (maxChars || 500)) {
+      out = out.slice(0, maxChars || 500).replace(/\s+\S*$/, '') + '…';
+    }
+    return out;
+  }
+
+  function fetchJson(url, fetchImpl, timeoutMs) {
+    var impl = fetchImpl ||
+      (typeof fetch !== 'undefined' ? fetch : null);
+    if (!impl) return Promise.reject(new Error('no fetch available'));
+    var controller = (typeof AbortController !== 'undefined')
+      ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () { controller.abort(); }, timeoutMs || 6000)
+      : null;
+    var options = controller ? { signal: controller.signal } : {};
+    return Promise.resolve(impl(url, options)).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res || (res.ok === false)) {
+        throw new Error('HTTP ' + (res && res.status));
+      }
+      return res.json();
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function wikipediaResearch(query, fetchImpl) {
+    var searchUrl = WIKIPEDIA_API + '?action=query&list=search&format=json' +
+      '&origin=*&srlimit=3&srsearch=' + encodeURIComponent(query);
+    return fetchJson(searchUrl, fetchImpl).then(function (data) {
+      var hits = (data && data.query && data.query.search) || [];
+      if (!hits.length) return null;
+      // Try hits in order, skipping disambiguation pages.
+      var attempt = function (index) {
+        if (index >= hits.length) return null;
+        var title = hits[index].title;
+        var url = WIKIPEDIA_SUMMARY +
+          encodeURIComponent(title.replace(/ /g, '_'));
+        return fetchJson(url, fetchImpl).then(function (page) {
+          if (!page || page.type === 'disambiguation' || !page.extract) {
+            return attempt(index + 1);
+          }
+          var pageUrl = (page.content_urls && page.content_urls.desktop &&
+            page.content_urls.desktop.page) ||
+            ('https://en.wikipedia.org/wiki/' +
+              encodeURIComponent(title.replace(/ /g, '_')));
+          return {
+            answer: trimExtract(page.extract),
+            sources: [{ title: page.title || title, url: pageUrl }],
+            sourceName: 'Wikipedia'
+          };
+        }, function () { return attempt(index + 1); });
+      };
+      return attempt(0);
+    });
+  }
+
+  function duckDuckGoResearch(query, fetchImpl) {
+    var url = DUCKDUCKGO_API + '?format=json&no_html=1&skip_disambig=1&q=' +
+      encodeURIComponent(query);
+    return fetchJson(url, fetchImpl).then(function (data) {
+      if (!data) return null;
+      var text = data.AbstractText || data.Answer || data.Definition || '';
+      var sourceUrl = data.AbstractURL || data.DefinitionURL || '';
+      if (!text) return null;
+      return {
+        answer: trimExtract(text),
+        sources: sourceUrl
+          ? [{ title: data.Heading || query, url: sourceUrl }] : [],
+        sourceName: 'DuckDuckGo'
+      };
+    });
+  }
+
+  // research(query, fetchImpl?) -> Promise<{answer, sources, sourceName}|null>
+  // Never throws: network problems simply resolve to null.
+  function research(query, fetchImpl) {
+    var topic = cleanResearchQuery(query);
+    if (!topic) return Promise.resolve(null);
+    return wikipediaResearch(topic, fetchImpl)
+      .catch(function () { return null; })
+      .then(function (result) {
+        if (result && result.answer) return result;
+        return duckDuckGoResearch(topic, fetchImpl)
+          .catch(function () { return null; });
+      })
+      .then(function (result) {
+        return (result && result.answer) ? result : null;
+      });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 8. The router: NovaBrain
    * ------------------------------------------------------------------ */
   function NovaBrain(options) {
     options = options || {};
     this.model = new TinyLanguageModel(options);
     this.knowledge = new KnowledgeLayer();
     this.temperature = options.temperature == null ? 0.7 : options.temperature;
+    this.fetchImpl = options.fetch || null; // injectable for tests
+    this.hasResearched = false;
   }
+
+  NovaBrain.prototype.research = function (query) {
+    return research(query, this.fetchImpl);
+  };
+
+  // Wrap a research result as a chat reply, with a one-time privacy note.
+  NovaBrain.prototype._researchReply = function (result) {
+    var text = '🌐 From ' + result.sourceName + ':\n' + result.answer;
+    if (!this.hasResearched) {
+      this.hasResearched = true;
+      text += '\n\n(I looked this up on ' + result.sourceName +
+        ' — your question was sent there. My own brain still runs ' +
+        'locally, with no API keys.)';
+    }
+    return {
+      text: text,
+      source: 'research',
+      sourceName: result.sourceName,
+      sources: result.sources || []
+    };
+  };
+
+  NovaBrain.prototype._researchFailedReply = function (topic) {
+    return {
+      text: 'I tried to research "' + topic + '" on Wikipedia and ' +
+        'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
+        'answer. Check your connection and try again — or ask me ' +
+        'something from my built-in knowledge, like "what is gravity?".',
+      source: 'research',
+      sources: []
+    };
+  };
+
+  // Async reply: explicit research + unknown factual questions go online.
+  NovaBrain.prototype.replyAsync = function (input) {
+    var text = String(input || '').trim();
+    var self = this;
+    if (!text) return Promise.resolve(this.reply(text));
+
+    // 1. Explicit research always researches, even if Nova knows it.
+    var explicit = parseResearchIntent(text);
+    if (explicit) {
+      return this.research(explicit).then(function (result) {
+        return result ? self._researchReply(result)
+                      : self._researchFailedReply(explicit);
+      });
+    }
+
+    // 2. Built-in knowledge first — fast, offline, exact.
+    var known = this.knowledge.answer(text);
+    if (known) return Promise.resolve(known);
+
+    // 3. Creative requests stay with the neural network (via reply()).
+    var lower = text.toLowerCase();
+    if (/(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
+        /^(continue|finish)( this| the sentence)?:?\s+/.test(lower)) {
+      return Promise.resolve(this.reply(text));
+    }
+
+    // 4. Unknown factual questions: research instead of "I don't know".
+    if (isFactualQuestion(text)) {
+      var topic = cleanResearchQuery(text);
+      return this.research(topic).then(function (result) {
+        if (result) return self._researchReply(result);
+        return {
+          text: 'I don\'t know that yet, and I couldn\'t find it on ' +
+            'Wikipedia or DuckDuckGo either (you may be offline). ' +
+            'I\'m good at: capitals, science basics (gravity, atoms, ' +
+            'the solar system), maths, conversions, jokes, little ' +
+            'stories — and researching topics like "search for ' +
+            'Marie Curie".',
+          source: 'knowledge',
+          sources: []
+        };
+      });
+    }
+
+    // 5. Everything else: the original local behaviour.
+    return Promise.resolve(this.reply(text));
+  };
 
   NovaBrain.prototype.trainAsync = function (epochs, onProgress) {
     return this.model.trainAsync(epochs || 30, onProgress);
@@ -1057,7 +1300,7 @@
     // 3. Unknown questions: admit limits honestly, suggest known topics.
     if (/\?$/.test(text) || /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/.test(lower)) {
       return {
-        text: 'I don\'t know that yet — my knowledge is hand-written and small, and I\'d rather be honest than make something up. I\'m good at: capitals, science basics (gravity, atoms, the solar system), maths, conversions, jokes and little stories. Try "what is gravity?" or "write a story about the sea".',
+        text: 'I don\'t know that yet — my knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, or ask "what is gravity?" / "write a story about the sea".',
         source: 'knowledge'
       };
     }
@@ -1084,7 +1327,13 @@
     evaluateMath: evaluateMath,
     formatNumber: formatNumber,
     CAPITALS: CAPITALS,
-    DEFINITIONS: DEFINITIONS
+    DEFINITIONS: DEFINITIONS,
+    research: research,
+    parseResearchIntent: parseResearchIntent,
+    cleanResearchQuery: cleanResearchQuery,
+    isFactualQuestion: isFactualQuestion,
+    trimExtract: trimExtract,
+    escapeHtml: escapeHtml
   };
 
   if (typeof module !== 'undefined' && module.exports) {

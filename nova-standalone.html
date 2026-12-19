@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — a tiny AI that lives entirely in your browser. No keys, no servers. A hand-written neural network plus a knowledge layer, 100% offline.">
+<meta name="description" content="Nova — a tiny AI whose brain lives in your browser. No keys, no servers. A hand-written neural network plus knowledge, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#0b0e1a">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23b18cff'/%3E%3C/svg%3E">
@@ -234,6 +234,16 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   .chat { scroll-behavior: auto; }
 }
 
+.source-links { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+.source-links[hidden] { display: none; }
+.source-links a {
+  color: #9db8ff; text-decoration: none; font-size: 13px;
+  border: 1px solid rgba(124, 155, 255, .45); border-radius: 999px;
+  padding: 3px 10px; word-break: break-word;
+}
+.source-links a:hover { text-decoration: underline; }
+.typing-label { color: #a7b0d4; font-size: 14px; }
+
 </style>
 </head>
 <body>
@@ -274,8 +284,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     <div class="side-section side-foot">
       <p><strong>No keys. No servers.</strong><br>
       My brain is code written from scratch — a small neural network that
-      trains on your device, plus hand-written knowledge. Nothing you type
-      leaves this page.</p>
+      trains on your device, plus hand-written knowledge. For questions I
+      don’t know, I research Wikipedia and DuckDuckGo (free sources; real
+      Google Search needs a paid key). Only research questions leave
+      this page.</p>
       <p class="honest">Honest note: I’m a tiny learning project, not a
       Gemini-class AI. I’ll tell you when I don’t know something.</p>
     </div>
@@ -285,7 +297,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   <main class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
-      <div class="topbar-title">Nova <span class="pill">offline · no API keys</span></div>
+      <div class="topbar-title">Nova <span class="pill">local brain · web research · no API keys</span></div>
       <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
     </header>
 
@@ -297,7 +309,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send"></textarea>
         <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="composer-note">Nova runs 100% on your device. It can be wrong — check important facts.</p>
+      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. It can be wrong — check important facts.</p>
     </div>
   </main>
 </div>
@@ -305,8 +317,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 /*
  * Nova — brain.js
  * ===============
- * The entire "brain" of Nova, written from scratch. No API keys, no servers,
- * no network calls. Everything in this file runs locally (browser or Node).
+ * The entire "brain" of Nova, written from scratch. No API keys, no servers
+ * of our own. The neural network and knowledge layer run locally (browser
+ * or Node); the only network calls are optional web research to free,
+ * no-key sources (Wikipedia and DuckDuckGo) when a question needs them.
  *
  * Nova has two parts that work together:
  *
@@ -325,9 +339,18 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
  *     unit conversions and conversation memory (like remembering your name).
  *     This is what makes Nova feel useful day to day.
  *
- * The router (class NovaBrain) asks the knowledge layer first; if it is not
- * confident, the language model generates a reply, clearly labelled as the
- * little model "dreaming", or Nova honestly admits its limits.
+ * 3. Web research (research() below): for explicit "search…" requests and
+ *    factual questions the knowledge layer cannot answer, Nova looks the
+ *    topic up on Wikipedia (falling back to DuckDuckGo's instant answers)
+ *    and answers with a source link. Real Google Search needs a paid API
+ *    key, and scraping Google breaks their terms, so Nova uses these free
+ *    sources instead — still $0, still no keys. Only the research query
+ *    leaves the device, and only when researching.
+ *
+ * The router (class NovaBrain) asks the knowledge layer first; creative
+ * requests go to the language model (labelled as the little model
+ * "dreaming"); unknown factual questions go to web research; anything
+ * else gets an honest admission of limits.
  */
 (function (global) {
   'use strict';
@@ -1167,7 +1190,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       return this._say('Goodbye' + (this.memory.name ? ', ' + this.memory.name : '') + '! Come back any time — I\'ll be right here in your browser.');
     }
     if (/(who|what) are you/.test(lower) || /your name/.test(lower)) {
-      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. I run 100% in your browser: no servers, no API keys, and I even work offline. I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
+      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. My brain runs 100% in your browser: no servers, no API keys. For questions I don\'t know, I can research on Wikipedia and DuckDuckGo (free sources — real Google Search needs a paid key). I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
     }
     if (/what can you do|your (abilities|features|skills)|^help$/.test(lower)) {
       return this._say('Here\'s what I can do:\n• Answer questions from my built-in knowledge (try "what is gravity?" or "capital of Japan")\n• Maths (try "what is 15% of 240" or "sqrt(144) + 3^2")\n• Date and time, unit conversions (try "10 km in miles")\n• Remember things about you (try "my name is ..." or "remember that my dog is Rex")\n• Tell jokes\n• Write little stories and poems with my neural network (try "write a story about the sea")\nEverything runs locally — no internet needed.');
@@ -1204,7 +1227,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
         this.lastTopic = country;
         return this._say('The capital of ' + capitalize(country) + ' is ' + CAPITALS[country] + '.');
       }
-      return this._say('I don\'t know the capital of ' + capitalize(country) + ' yet — my knowledge is hand-written and still small. Try France, Japan, Israel or Brazil.');
+      return null; // Unknown capital — let the router research it online.
     }
 
     // --- Percentage maths: "15% of 240" ---
@@ -1313,15 +1336,247 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     return { text: text, source: 'knowledge' };
   };
 
+
   /* ------------------------------------------------------------------ *
-   * 7. The router: NovaBrain
+   * 7. Web research: Wikipedia + DuckDuckGo (free, no API keys)
+   * ------------------------------------------------------------------ *
+   * Why not Google? Google's Programmable Search API needs an API key
+   * (and costs money beyond a small quota), and scraping Google's result
+   * pages breaks their terms and gets blocked. Wikipedia's API and
+   * DuckDuckGo's Instant Answer API are free, need no key, and allow
+   * browser requests (CORS), so Nova researches there instead.
+   * Only the cleaned-up query is sent, only when researching.
+   */
+  var WIKIPEDIA_API = 'https://en.wikipedia.org/w/api.php';
+  var WIKIPEDIA_SUMMARY = 'https://en.wikipedia.org/api/rest_v1/page/summary/';
+  var DUCKDUCKGO_API = 'https://api.duckduckgo.com/';
+
+  function escapeHtml(text) {
+    return String(text == null ? '' : text)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  // "search for Marie Curie" / "google black holes" / "look up X" -> "X"
+  function parseResearchIntent(input) {
+    var text = String(input || '').trim();
+    var m = text.match(/^(?:please\s+)?(?:can you\s+|could you\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s*[:\-]?\s+(.+)$/i);
+    if (!m) return null;
+    var query = cleanResearchQuery(m[1]);
+    return query || null;
+  }
+
+  // Turn a question into a search topic: strip question words and filler.
+  function cleanResearchQuery(input) {
+    var q = String(input || '').trim().replace(/[?.!]+$/g, '');
+    q = q.replace(/^(?:please\s+)?(?:search|research|look up|google|find)(?:\s+the web)?(?:\s+for|\s+about)?\s+/i, '');
+    q = q.replace(/^(?:what|who|when|where|why|how|which)\s+(?:is|are|was|were|does|do|did|can|could|would)\s+/i, '');
+    q = q.replace(/^(?:tell me about|explain|describe|define)\s+/i, '');
+    q = q.replace(/^(?:a|an|the)\s+/i, '');
+    return q.trim();
+  }
+
+  function isFactualQuestion(input) {
+    var text = String(input || '').trim();
+    return /\?$/.test(text) ||
+      /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/i.test(text);
+  }
+
+  // Keep answers short: first ~3 sentences, at most ~500 characters.
+  function trimExtract(text, maxChars) {
+    var clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return '';
+    var sentences = clean.match(/[^.!?]+[.!?]+/g) || [clean];
+    var out = '';
+    for (var i = 0; i < sentences.length && i < 3; i++) {
+      if (out && (out + sentences[i]).length > (maxChars || 500)) break;
+      out += sentences[i];
+    }
+    out = out.trim();
+    if (out.length > (maxChars || 500)) {
+      out = out.slice(0, maxChars || 500).replace(/\s+\S*$/, '') + '…';
+    }
+    return out;
+  }
+
+  function fetchJson(url, fetchImpl, timeoutMs) {
+    var impl = fetchImpl ||
+      (typeof fetch !== 'undefined' ? fetch : null);
+    if (!impl) return Promise.reject(new Error('no fetch available'));
+    var controller = (typeof AbortController !== 'undefined')
+      ? new AbortController() : null;
+    var timer = controller
+      ? setTimeout(function () { controller.abort(); }, timeoutMs || 6000)
+      : null;
+    var options = controller ? { signal: controller.signal } : {};
+    return Promise.resolve(impl(url, options)).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res || (res.ok === false)) {
+        throw new Error('HTTP ' + (res && res.status));
+      }
+      return res.json();
+    }, function (err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+  }
+
+  function wikipediaResearch(query, fetchImpl) {
+    var searchUrl = WIKIPEDIA_API + '?action=query&list=search&format=json' +
+      '&origin=*&srlimit=3&srsearch=' + encodeURIComponent(query);
+    return fetchJson(searchUrl, fetchImpl).then(function (data) {
+      var hits = (data && data.query && data.query.search) || [];
+      if (!hits.length) return null;
+      // Try hits in order, skipping disambiguation pages.
+      var attempt = function (index) {
+        if (index >= hits.length) return null;
+        var title = hits[index].title;
+        var url = WIKIPEDIA_SUMMARY +
+          encodeURIComponent(title.replace(/ /g, '_'));
+        return fetchJson(url, fetchImpl).then(function (page) {
+          if (!page || page.type === 'disambiguation' || !page.extract) {
+            return attempt(index + 1);
+          }
+          var pageUrl = (page.content_urls && page.content_urls.desktop &&
+            page.content_urls.desktop.page) ||
+            ('https://en.wikipedia.org/wiki/' +
+              encodeURIComponent(title.replace(/ /g, '_')));
+          return {
+            answer: trimExtract(page.extract),
+            sources: [{ title: page.title || title, url: pageUrl }],
+            sourceName: 'Wikipedia'
+          };
+        }, function () { return attempt(index + 1); });
+      };
+      return attempt(0);
+    });
+  }
+
+  function duckDuckGoResearch(query, fetchImpl) {
+    var url = DUCKDUCKGO_API + '?format=json&no_html=1&skip_disambig=1&q=' +
+      encodeURIComponent(query);
+    return fetchJson(url, fetchImpl).then(function (data) {
+      if (!data) return null;
+      var text = data.AbstractText || data.Answer || data.Definition || '';
+      var sourceUrl = data.AbstractURL || data.DefinitionURL || '';
+      if (!text) return null;
+      return {
+        answer: trimExtract(text),
+        sources: sourceUrl
+          ? [{ title: data.Heading || query, url: sourceUrl }] : [],
+        sourceName: 'DuckDuckGo'
+      };
+    });
+  }
+
+  // research(query, fetchImpl?) -> Promise<{answer, sources, sourceName}|null>
+  // Never throws: network problems simply resolve to null.
+  function research(query, fetchImpl) {
+    var topic = cleanResearchQuery(query);
+    if (!topic) return Promise.resolve(null);
+    return wikipediaResearch(topic, fetchImpl)
+      .catch(function () { return null; })
+      .then(function (result) {
+        if (result && result.answer) return result;
+        return duckDuckGoResearch(topic, fetchImpl)
+          .catch(function () { return null; });
+      })
+      .then(function (result) {
+        return (result && result.answer) ? result : null;
+      });
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 8. The router: NovaBrain
    * ------------------------------------------------------------------ */
   function NovaBrain(options) {
     options = options || {};
     this.model = new TinyLanguageModel(options);
     this.knowledge = new KnowledgeLayer();
     this.temperature = options.temperature == null ? 0.7 : options.temperature;
+    this.fetchImpl = options.fetch || null; // injectable for tests
+    this.hasResearched = false;
   }
+
+  NovaBrain.prototype.research = function (query) {
+    return research(query, this.fetchImpl);
+  };
+
+  // Wrap a research result as a chat reply, with a one-time privacy note.
+  NovaBrain.prototype._researchReply = function (result) {
+    var text = '🌐 From ' + result.sourceName + ':\n' + result.answer;
+    if (!this.hasResearched) {
+      this.hasResearched = true;
+      text += '\n\n(I looked this up on ' + result.sourceName +
+        ' — your question was sent there. My own brain still runs ' +
+        'locally, with no API keys.)';
+    }
+    return {
+      text: text,
+      source: 'research',
+      sourceName: result.sourceName,
+      sources: result.sources || []
+    };
+  };
+
+  NovaBrain.prototype._researchFailedReply = function (topic) {
+    return {
+      text: 'I tried to research "' + topic + '" on Wikipedia and ' +
+        'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
+        'answer. Check your connection and try again — or ask me ' +
+        'something from my built-in knowledge, like "what is gravity?".',
+      source: 'research',
+      sources: []
+    };
+  };
+
+  // Async reply: explicit research + unknown factual questions go online.
+  NovaBrain.prototype.replyAsync = function (input) {
+    var text = String(input || '').trim();
+    var self = this;
+    if (!text) return Promise.resolve(this.reply(text));
+
+    // 1. Explicit research always researches, even if Nova knows it.
+    var explicit = parseResearchIntent(text);
+    if (explicit) {
+      return this.research(explicit).then(function (result) {
+        return result ? self._researchReply(result)
+                      : self._researchFailedReply(explicit);
+      });
+    }
+
+    // 2. Built-in knowledge first — fast, offline, exact.
+    var known = this.knowledge.answer(text);
+    if (known) return Promise.resolve(known);
+
+    // 3. Creative requests stay with the neural network (via reply()).
+    var lower = text.toLowerCase();
+    if (/(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
+        /^(continue|finish)( this| the sentence)?:?\s+/.test(lower)) {
+      return Promise.resolve(this.reply(text));
+    }
+
+    // 4. Unknown factual questions: research instead of "I don't know".
+    if (isFactualQuestion(text)) {
+      var topic = cleanResearchQuery(text);
+      return this.research(topic).then(function (result) {
+        if (result) return self._researchReply(result);
+        return {
+          text: 'I don\'t know that yet, and I couldn\'t find it on ' +
+            'Wikipedia or DuckDuckGo either (you may be offline). ' +
+            'I\'m good at: capitals, science basics (gravity, atoms, ' +
+            'the solar system), maths, conversions, jokes, little ' +
+            'stories — and researching topics like "search for ' +
+            'Marie Curie".',
+          source: 'knowledge',
+          sources: []
+        };
+      });
+    }
+
+    // 5. Everything else: the original local behaviour.
+    return Promise.resolve(this.reply(text));
+  };
 
   NovaBrain.prototype.trainAsync = function (epochs, onProgress) {
     return this.model.trainAsync(epochs || 30, onProgress);
@@ -1361,7 +1616,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     // 3. Unknown questions: admit limits honestly, suggest known topics.
     if (/\?$/.test(text) || /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/.test(lower)) {
       return {
-        text: 'I don\'t know that yet — my knowledge is hand-written and small, and I\'d rather be honest than make something up. I\'m good at: capitals, science basics (gravity, atoms, the solar system), maths, conversions, jokes and little stories. Try "what is gravity?" or "write a story about the sea".',
+        text: 'I don\'t know that yet — my knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, or ask "what is gravity?" / "write a story about the sea".',
         source: 'knowledge'
       };
     }
@@ -1388,7 +1643,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     evaluateMath: evaluateMath,
     formatNumber: formatNumber,
     CAPITALS: CAPITALS,
-    DEFINITIONS: DEFINITIONS
+    DEFINITIONS: DEFINITIONS,
+    research: research,
+    parseResearchIntent: parseResearchIntent,
+    cleanResearchQuery: cleanResearchQuery,
+    isFactualQuestion: isFactualQuestion,
+    trimExtract: trimExtract,
+    escapeHtml: escapeHtml
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -1403,7 +1664,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
  * Nova — app.js
  * The chat interface. All intelligence lives in brain.js; this file only
  * handles the screen: messages, streaming effect, suggestions, and the
- * "brain status" training display. No network calls anywhere.
+ * "brain status" training display. The only network calls are Nova's
+ * web research (Wikipedia/DuckDuckGo, no API keys) inside brain.js.
  */
 (function () {
   'use strict';
@@ -1421,6 +1683,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     'What is gravity?',
     'Capital of Japan',
     'What is 15% of 240?',
+    'Search for Marie Curie',
     'Tell me a joke',
     'Write a story about the sea',
     '10 km in miles',
@@ -1435,8 +1698,9 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     welcome.innerHTML =
       '<div class="star" aria-hidden="true">✦</div>' +
       '<h1>Hello, I’m Nova.</h1>' +
-      '<p>A tiny AI that lives entirely in your browser — no keys, no servers. ' +
-      'My little neural network is training on your device right now. ' +
+      '<p>A tiny AI whose brain lives in your browser — no keys, no servers. ' +
+      'My little neural network is training on your device right now, and ' +
+      'for questions I don\'t know I can research Wikipedia and DuckDuckGo. ' +
       'Ask me something, or tap a suggestion below.</p>';
     chatEl.appendChild(welcome);
     renderSuggestions();
@@ -1463,7 +1727,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   }
 
   /* ---------------- Messages ---------------- */
-  function addMessage(role, text, source) {
+  function addMessage(role, text, source, sources) {
     var welcome = chatEl.querySelector('.welcome');
     if (welcome) welcome.remove();
 
@@ -1483,10 +1747,33 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       tag.className = 'source-tag';
       tag.textContent = source === 'neural'
         ? '🧠 neural network'
-        : '📚 built-in knowledge';
+        : source === 'research'
+          ? '🌐 researched on the web'
+          : '📚 built-in knowledge';
       bubble.appendChild(document.createElement('br'));
       bubble.appendChild(tag);
     }
+    // Source links for research answers. Built with DOM APIs and
+    // textContent (never innerHTML with remote data), and only
+    // http/https URLs from our research sources are allowed.
+    var linksEl = null;
+    if (sources && sources.length) {
+      linksEl = document.createElement('div');
+      linksEl.className = 'source-links';
+      linksEl.hidden = true;
+      sources.forEach(function (src) {
+        if (!src || !/^https?:\/\//i.test(String(src.url || ''))) return;
+        var a = document.createElement('a');
+        a.href = src.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = '🔗 ' + (src.title || src.url);
+        linksEl.appendChild(a);
+      });
+      if (linksEl.childNodes.length) bubble.appendChild(linksEl);
+      else linksEl = null;
+    }
+    body._showSources = function () { if (linksEl) linksEl.hidden = false; };
     row.appendChild(avatar);
     row.appendChild(bubble);
     chatEl.appendChild(row);
@@ -1494,12 +1781,15 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     return body;
   }
 
-  function addTyping() {
+  function addTyping(label) {
     var row = document.createElement('div');
     row.className = 'msg nova';
     row.innerHTML =
       '<div class="avatar" aria-hidden="true">✦</div>' +
-      '<div class="bubble"><span class="typing"><span></span><span></span><span></span></span></div>';
+      '<div class="bubble">' +
+      (label ? '<span class="typing-label"></span> ' : '') +
+      '<span class="typing"><span></span><span></span><span></span></span></div>';
+    if (label) row.querySelector('.typing-label').textContent = label;
     chatEl.appendChild(row);
     scrollToBottom();
     return row;
@@ -1535,27 +1825,31 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     inputEl.value = '';
     autoGrow();
 
-    var typing = addTyping();
-    // A short "thinking" pause feels natural; the reply itself is instant
-    // because everything is computed locally.
-    setTimeout(function () {
-      var reply;
-      try {
-        reply = brain.reply(message);
-      } catch (err) {
-        reply = {
-          text: 'Oops — something in my little brain hiccuped. Try asking in a different way.',
-          source: 'knowledge'
-        };
-      }
+    var researching = !!window.NovaBrainLib.parseResearchIntent(message);
+    var typing = addTyping(researching ? '🌐 Researching…' : null);
+    // A short "thinking" pause feels natural for local replies; research
+    // replies wait for Wikipedia/DuckDuckGo with the typing indicator up.
+    var minDelay = new Promise(function (resolve) {
+      setTimeout(resolve, 450 + Math.random() * 400);
+    });
+    var replyPromise = brain.replyAsync(message).catch(function () {
+      return {
+        text: 'Oops — something in my little brain hiccuped. Try asking in a different way.',
+        source: 'knowledge'
+      };
+    });
+    Promise.all([minDelay, replyPromise]).then(function (results) {
+      var reply = results[1];
       typing.remove();
-      var body = addMessage('nova', '', reply.source);
+      var body = addMessage('nova', '', reply.source, reply.sources);
       streamText(body, reply.text, function () {
+        if (body._showSources) body._showSources();
+        scrollToBottom();
         busy = false;
         sendBtn.disabled = false;
         inputEl.focus();
       });
-    }, 450 + Math.random() * 400);
+    });
   }
 
   /* ---------------- Composer ---------------- */
