@@ -1,0 +1,146 @@
+/* Nova v2 — Trace-jobs benchmark page logic. */
+(function () {
+  'use strict';
+  var V2 = window.NovaV2;
+  var loadBtn = document.getElementById('benchLoadBtn');
+  var cancelBtn = document.getElementById('benchCancelBtn');
+  var runBtn = document.getElementById('benchRunBtn');
+  var statusEl = document.getElementById('benchStatus');
+  var deviceEl = document.getElementById('benchDevice');
+  var barEl = document.getElementById('benchBar');
+  var resultsEl = document.getElementById('benchResults');
+  var scoreEl = document.getElementById('benchScore');
+  document.getElementById('benchTranscript').textContent =
+    V2.SAMPLE_TRANSCRIPT;
+
+  V2.detectCaps().then(function (caps) {
+    var plan = V2.planDevice(caps);
+    deviceEl.textContent = plan.note + (plan.supported
+      ? ' Download: ~' + plan.downloadMB + ' MB once, then cached.'
+      : '');
+    if (!plan.supported) loadBtn.disabled = true;
+    if (caps.mobile && plan.device === 'wasm') {
+      deviceEl.textContent += ' On this phone v2 will probably be ' +
+        'very slow or crash the tab — try a computer with WebGPU first.';
+    }
+  });
+
+  cancelBtn.addEventListener('click', function () {
+    V2.cancelLoad();
+    statusEl.textContent = 'Download cancelled.';
+    loadBtn.hidden = false;
+    cancelBtn.hidden = true;
+    barEl.style.width = '0%';
+  });
+
+  loadBtn.addEventListener('click', function () {
+    loadBtn.hidden = true;
+    cancelBtn.hidden = false;
+    statusEl.textContent = 'Downloading the model… keep this tab open.';
+    V2.loadModel(function (p) {
+      if (p.totalMB > 0) {
+        barEl.style.width = p.percent.toFixed(1) + '%';
+        statusEl.textContent = 'Downloading… ' + p.loadedMB.toFixed(0) +
+          ' / ' + p.totalMB.toFixed(0) + ' MB (' +
+          p.percent.toFixed(0) + '%)';
+      }
+    }).then(function (plan) {
+      cancelBtn.hidden = true;
+      barEl.style.width = '100%';
+      statusEl.textContent = '✨ Nova v2 loaded on ' +
+        (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM)') +
+        '. Now run the benchmark.';
+      runBtn.disabled = false;
+    }).catch(function (err) {
+      cancelBtn.hidden = true;
+      if (!/cancelled/.test(String(err && err.message))) {
+        loadBtn.hidden = false;
+        loadBtn.textContent = '✨ Try loading Nova v2 again';
+        statusEl.textContent = 'Could not load v2: ' +
+          String(err && err.message || err);
+      }
+    });
+  });
+
+  function el(tag, cls, text) {
+    var node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  runBtn.addEventListener('click', function () {
+    runBtn.disabled = true;
+    resultsEl.innerHTML = '';
+    scoreEl.textContent = 'Running… each task streams below as the ' +
+      'model writes it. On a phone CPU this can take minutes.';
+    var results = [];
+    var chain = Promise.resolve();
+
+    V2.BENCHMARK_TASKS.forEach(function (task) {
+      chain = chain.then(function () {
+        var card = el('article', 'bench-task');
+        card.appendChild(el('h3', null, task.title));
+        var meta = el('p', 'bench-meta', '✨ Nova v2 writing…');
+        var out = el('pre', 'bench-output', '');
+        var checksEl = el('ul', 'bench-checks');
+        var classic = el('details', 'bench-classic');
+        classic.appendChild(el('summary', null,
+          'Nova Classic baseline (tiny extractive brain)'));
+        classic.appendChild(el('pre', 'bench-output classic',
+          V2.classicBaseline(task.id)));
+        card.appendChild(meta);
+        card.appendChild(out);
+        card.appendChild(checksEl);
+        card.appendChild(classic);
+        resultsEl.appendChild(card);
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+        var started = Date.now();
+        return V2.generate(V2.buildBenchmarkMessages(task), {
+          temperature: 0.3, // benchmark = careful, not creative
+          maxNewTokens: 420,
+          onToken: function (piece, full) { out.textContent = full; }
+        }).then(function (result) {
+          out.textContent = result.text;
+          var secs = ((Date.now() - started) / 1000).toFixed(1);
+          meta.textContent = '✨ Nova v2 · ' + secs + 's · ~' +
+            result.tokensPerSecond.toFixed(1) + ' tokens/sec';
+          results.push({ taskId: task.id, text: result.text });
+          V2.checkBenchmarkOutput(task.id, result.text)
+            .forEach(function (check) {
+              checksEl.appendChild(el('li',
+                check.pass ? 'pass' : 'fail',
+                (check.pass ? '✓ ' : '✗ ') + check.name +
+                (check.detail ? ' (' + check.detail + ')' : '')));
+            });
+        }).catch(function (err) {
+          meta.textContent = '✗ Failed: ' + String(err && err.message || err);
+          results.push({ taskId: task.id, text: '' });
+        });
+      });
+    });
+
+    chain.then(function () {
+      var score = V2.scoreBenchmark(results);
+      var classicScore = V2.scoreBenchmark(
+        V2.BENCHMARK_TASKS.map(function (t) {
+          return { taskId: t.id, text: V2.classicBaseline(t.id) };
+        }));
+      var verdict = score.passed === score.total
+        ? 'All automated checks passed — now do the Gemini ' +
+          'side-by-side below before deciding anything.'
+        : score.passed >= Math.ceil(score.total * 0.75)
+          ? 'Most checks passed. Read the outputs critically and do ' +
+            'the Gemini side-by-side before deciding.'
+          : 'Too many checks failed — v2 is not ready to replace ' +
+            'Gemini. Keep Gemini; use v2 as the free instant layer.';
+      scoreEl.textContent = 'Scorecard: Nova v2 passed ' + score.passed +
+        ' / ' + score.total + ' automated checks (Nova Classic ' +
+        'baseline: ' + classicScore.passed + ' / ' + classicScore.total +
+        '). ' + verdict;
+      runBtn.disabled = false;
+      runBtn.textContent = '▶ Run the benchmark again';
+    });
+  });
+})();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — a tiny AI whose brain lives in your browser. No keys, no servers. A hand-written neural network plus knowledge, with web research via Wikipedia and DuckDuckGo.">
+<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus optional Nova v2, a real open-weight model (Qwen2.5-0.5B, Apache-2.0) that runs on your device, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#0b0e1a">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23b18cff'/%3E%3C/svg%3E">
@@ -36,6 +36,36 @@
     </div>
 
     <div class="side-section">
+      <h2>Nova v2 · real AI model</h2>
+      <div class="brain-card">
+        <p class="side-note" style="margin-top:0">
+          ✨ Load <strong>Qwen2.5-0.5B-Instruct</strong>, a real
+          open-weight AI model (Apache-2.0, by the Qwen team — Nova is
+          the app around it). It downloads once
+          (<strong>~500&nbsp;MB</strong>, best on Wi-Fi), is cached by
+          your browser, then runs <strong>entirely on your device</strong>
+          — no API key, chat never leaves this page. Needs WebGPU for
+          good speed (iPhone: iOS 26+ Safari); otherwise it runs slowly
+          on the CPU and may run out of memory on phones. Text only,
+          English-first (Hebrew is much weaker), slower and less smart
+          than Gemini — but free and private.
+        </p>
+        <div class="brain-row" style="margin-top:10px">
+          <span class="dot" id="v2Dot"></span>
+          <span id="v2Status">Not loaded — Nova Classic is answering.</span>
+        </div>
+        <div class="progress" aria-hidden="true"><div class="progress-bar" id="v2Bar"></div></div>
+        <div class="brain-stats" id="v2Stats"></div>
+        <div class="v2-actions">
+          <button class="new-chat" id="v2LoadBtn" type="button">✨ Download &amp; load Nova v2 (~500 MB)</button>
+          <button class="new-chat v2-cancel" id="v2CancelBtn" type="button" hidden>Cancel download</button>
+        </div>
+        <p class="side-note"><a href="benchmark.html">🧪 Trace-jobs benchmark</a> —
+          can Nova v2 do Gemini's jobs in Trace? Run the test and compare.</p>
+      </div>
+    </div>
+
+    <div class="side-section">
       <h2>Creativity</h2>
       <label class="slider-label" for="tempSlider">
         <span>Careful</span><span>Wild</span>
@@ -60,7 +90,7 @@
   <main class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
-      <div class="topbar-title">Nova <span class="pill">local brain · web research · no API keys</span></div>
+      <div class="topbar-title">Nova <span class="pill">Classic + optional v2 model · web research · no API keys</span></div>
       <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
     </header>
 
@@ -77,6 +107,7 @@
   </main>
 </div>
 <script src="brain.js"></script>
+<script src="v2.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

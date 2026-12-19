@@ -1,4 +1,4 @@
-# Nova ✦ — a tiny AI that lives entirely in your browser
+# Nova ✦ — an AI that lives entirely in your browser
 
 **No keys, no servers of its own.** Nova is an AI chat app written
 completely from scratch. There are no API keys and no AI services: its
@@ -84,10 +84,59 @@ guessing.
 ### The router
 
 Explicit research requests always research → built-in knowledge next
-(exact, fast, offline) → creative requests go to the neural network
-(clearly labelled) → unknown factual questions are researched online →
-anything else gets an honest admission of limits, never a hallucinated
-answer.
+(exact, fast, offline) → unknown factual questions are researched
+online (sourced; v2 only if the web fails) → creative requests and
+general chat go to Nova v2 when loaded, otherwise the tiny neural
+network (clearly labelled) → anything else gets an honest admission
+of limits, never a hallucinated answer.
+
+## Nova v2 — a real open-weight model (optional, ~500 MB)
+
+Nova Classic (above) is a hand-written toy. **Nova v2** adds a real AI
+model: **Qwen2.5-0.5B-Instruct** by Alibaba Cloud's Qwen team,
+released under the **Apache-2.0** licence. To be clear: Nova did
+**not** write or train this model — Nova is the app around it. The
+ONNX build (`onnx-community/Qwen2.5-0.5B-Instruct`) downloads once
+from the Hugging Face CDN, is cached by your browser, and then runs
+**entirely on your device** via Transformers.js — still no API key,
+still $0, and chat text never leaves the page when v2 answers.
+
+- **Download:** ~495 MB on WebGPU devices (q4f16 build), ~524 MB
+  otherwise (q8 build), verified against the Hugging Face hub API on
+  2026-12-19. Best on Wi-Fi; opt-in only, with progress + cancel.
+- **Requirements:** WebGPU for good speed (Chrome/Edge desktop &
+  Android, Safari 26 / iOS 26+). Without WebGPU it falls back to
+  CPU/WASM — slow, and on phones it may run out of memory and crash
+  the tab. Nova Classic keeps working regardless.
+- **Routing:** facts, maths and web research still use the instant
+  Classic/research layers (labelled 📚/🌐). General chat, creative
+  writing and follow-ups go to v2 (labelled ✨) once loaded. If v2
+  fails, Nova falls back to Classic instead of crashing.
+- **Honest limits vs Gemini:** 0.5B parameters vs Gemini's far larger
+  scale. Text only (no images/audio), English-first — **Hebrew is
+  much weaker** — slower, shallower reasoning, knowledge frozen at
+  training time, and it can still hallucinate. It is a real model,
+  not a Gemini equal.
+
+### The Trace-jobs benchmark (`benchmark.html`)
+
+Could v2 replace Gemini inside Trace? That is an empirical question,
+so the benchmark page tests it: a built-in ~800-word circular-motion
+lesson transcript, six tasks (summary, key concepts, 5 flashcards,
+3-question quiz, Ask about friction, Ask about homework), streamed
+outputs with timing, automated pass/fail checks (format, grounding,
+no invented homework), and the Nova Classic extractive baseline for
+comparison.
+
+**Gemini comparison protocol:** run the same transcript through Trace
+so Gemini produces the same six outputs, score both 1–5 on accuracy,
+completeness, format, Hebrew (repeat with a Hebrew lesson), speed and
+cost. **Replace Gemini only if** v2 passes the automated checks,
+scores within ~1 point of Gemini on accuracy/completeness in English
+*and* Hebrew, and runs acceptably on a normal phone. Until then,
+Gemini stays in Trace and v2 is the free, private, instant layer.
+This build does not modify Trace.
+
 
 ## Try asking
 
@@ -104,6 +153,9 @@ answer.
 
 - **Easiest:** open `nova-standalone.html` — the whole app in one file.
   Works from your files, email it to a friend, no server needed.
+  (Nova v2 in the standalone still downloads its library + model from
+  the CDN when you tap load; Classic/research work as-is. The
+  benchmark page is part of the hosted site.)
 - **Or** open `index.html` (some browsers restrict local files; if the
   chat doesn't load, serve the folder): `npx serve .` or
   `python3 -m http.server` then visit the local address.
@@ -125,7 +177,9 @@ answer.
 |---|---|
 | `index.html` | Page structure |
 | `styles.css` | Dark chat UI, mobile-friendly, system fonts only |
-| `brain.js` | The AI: neural network + knowledge layer + router |
+| `brain.js` | Nova Classic: neural network + knowledge layer + router |
+| `v2.js` | Nova v2: open-model loading (Transformers.js), device plan, benchmark tasks/checks |
+| `benchmark.html` / `benchmark.js` | Trace-jobs benchmark page |
 | `app.js` | Chat interface, streaming effect, brain-status display |
 | `nova-standalone.html` | Everything inlined into one shareable file |
 | `build-standalone.mjs` | Regenerates the standalone file |
@@ -144,7 +198,9 @@ folder. Done.
 ## Privacy
 
 Nova's brain runs entirely on your device: no analytics, no tracking,
-no server of ours. The one exception is web research — when you ask
+no server of ours. Nova v2's model is downloaded once from Hugging
+Face (the library from jsDelivr) and then runs locally — your chats
+with v2 never leave the device. The other exception is web research — when you ask
 Nova to search, or ask a factual question it doesn't know, the cleaned-up
 topic is sent to Wikipedia (and possibly DuckDuckGo) so it can look
 the answer up. Nova tells you the first time this happens. Everything

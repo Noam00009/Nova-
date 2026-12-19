@@ -8,7 +8,7 @@
 (function () {
   'use strict';
 
-  var brain = new window.NovaBrainLib.NovaBrain();
+  var brain = new window.NovaBrainLib.NovaBrain({ v2: window.NovaV2 || null });
   var chatEl = document.getElementById('chat');
   var inputEl = document.getElementById('input');
   var formEl = document.getElementById('composer');
@@ -84,10 +84,12 @@
       var tag = document.createElement('span');
       tag.className = 'source-tag';
       tag.textContent = source === 'neural'
-        ? '🧠 neural network'
+        ? '🧠 Nova Classic neural network'
         : source === 'research'
           ? '🌐 researched on the web'
-          : '📚 built-in knowledge';
+          : source === 'v2'
+            ? '✨ Nova v2 · Qwen2.5-0.5B on your device'
+            : '📚 built-in knowledge';
       bubble.appendChild(document.createElement('br'));
       bubble.appendChild(tag);
     }
@@ -164,28 +166,49 @@
     autoGrow();
 
     var researching = !!window.NovaBrainLib.parseResearchIntent(message);
-    var typing = addTyping(researching ? '🌐 Researching…' : null);
-    // A short "thinking" pause feels natural for local replies; research
-    // replies wait for Wikipedia/DuckDuckGo with the typing indicator up.
+    var v2Ready = !!(window.NovaV2 && window.NovaV2.isLoaded());
+    var typing = addTyping(researching ? '🌐 Researching…'
+      : v2Ready ? '✨ Nova v2 thinking…' : null);
+    var streamBody = null;
+    var onToken = function (piece, fullText) {
+      // First v2 token: swap the typing indicator for a live bubble.
+      if (!streamBody) {
+        typing.remove();
+        streamBody = addMessage('nova', '', 'v2', []);
+      }
+      streamBody.textContent = fullText;
+      scrollToBottom();
+    };
     var minDelay = new Promise(function (resolve) {
-      setTimeout(resolve, 450 + Math.random() * 400);
+      setTimeout(resolve, 350 + Math.random() * 350);
     });
-    var replyPromise = brain.replyAsync(message).catch(function () {
-      return {
-        text: 'Oops — something in my little brain hiccuped. Try asking in a different way.',
-        source: 'knowledge'
-      };
-    });
+    var replyPromise = brain.replyAsync(message, { onToken: onToken })
+      .catch(function () {
+        return {
+          text: 'Oops — something in my brain hiccuped. Try asking in a different way.',
+          source: 'knowledge'
+        };
+      });
     Promise.all([minDelay, replyPromise]).then(function (results) {
       var reply = results[1];
-      typing.remove();
+      if (typing.parentNode) typing.remove();
+      var finish = function () {
+        busy = false;
+        sendBtn.disabled = false;
+        inputEl.focus();
+      };
+      if (streamBody && reply.source === 'v2') {
+        streamBody.textContent = reply.text;
+        scrollToBottom();
+        finish();
+        return;
+      }
+      if (streamBody) streamBody.closest('.msg').remove();
       var body = addMessage('nova', '', reply.source, reply.sources);
       streamText(body, reply.text, function () {
         if (body._showSources) body._showSources();
         scrollToBottom();
-        busy = false;
-        sendBtn.disabled = false;
-        inputEl.focus();
+        finish();
       });
     });
   }
@@ -294,4 +317,77 @@
   });
 
   inputEl.focus();
+
+  /* ---------------- Nova v2 model loading ---------------- */
+  (function wireV2() {
+    var btn = document.getElementById('v2LoadBtn');
+    if (!btn || !window.NovaV2) return;
+    var cancelBtn = document.getElementById('v2CancelBtn');
+    var statusEl2 = document.getElementById('v2Status');
+    var statsEl2 = document.getElementById('v2Stats');
+    var barEl2 = document.getElementById('v2Bar');
+    var dotEl2 = document.getElementById('v2Dot');
+
+    window.NovaV2.detectCaps().then(function (caps) {
+      var plan = window.NovaV2.planDevice(caps);
+      statsEl2.textContent = plan.note +
+        (plan.supported
+          ? ' Download: ~' + plan.downloadMB + ' MB once, then cached.'
+          : '');
+      if (!plan.supported) btn.disabled = true;
+      if (caps.mobile && plan.device === 'wasm') {
+        statsEl2.textContent += ' On this phone, v2 will probably be ' +
+          'very slow or crash the tab — a computer with WebGPU is ' +
+          'the best place to try it first.';
+      }
+    });
+
+    cancelBtn.addEventListener('click', function () {
+      window.NovaV2.cancelLoad();
+      statusEl2.textContent = 'Download cancelled — Nova Classic is answering.';
+      btn.hidden = false;
+      cancelBtn.hidden = true;
+      barEl2.style.width = '0%';
+    });
+
+    btn.addEventListener('click', function () {
+      btn.hidden = true;
+      cancelBtn.hidden = false;
+      dotEl2.className = 'dot training';
+      statusEl2.textContent = 'Downloading the model… keep this tab open.';
+      window.NovaV2.loadModel(function (p) {
+        if (p.totalMB > 0) {
+          barEl2.style.width = p.percent.toFixed(1) + '%';
+          statusEl2.textContent = 'Downloading… ' +
+            p.loadedMB.toFixed(0) + ' / ' + p.totalMB.toFixed(0) +
+            ' MB (' + p.percent.toFixed(0) + '%)';
+        }
+      }).then(function (plan) {
+        cancelBtn.hidden = true;
+        barEl2.style.width = '100%';
+        dotEl2.className = 'dot ready';
+        statusEl2.textContent = '✨ Nova v2 is loaded and answering.';
+        statsEl2.textContent = 'Running on ' +
+          (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM — slow)') +
+          '. Model: Qwen2.5-0.5B-Instruct (Apache-2.0), cached in ' +
+          'your browser. Facts/maths/research still use the instant ' +
+          'layers; general chat now uses v2.';
+        addMessage('nova',
+          '✨ Nova v2 is loaded — a real open-weight AI model ' +
+          '(Qwen2.5-0.5B-Instruct) is now running on your device. ' +
+          'Ask me anything, or open the Trace-jobs benchmark in the ' +
+          'menu to test me against Gemini\'s jobs.', 'v2', []);
+      }).catch(function (err) {
+        cancelBtn.hidden = true;
+        if (!/cancelled/.test(String(err && err.message))) {
+          btn.hidden = false;
+          btn.textContent = '✨ Try loading Nova v2 again';
+          dotEl2.className = 'dot';
+          statusEl2.textContent = 'Could not load v2: ' +
+            String(err && err.message || err) +
+            ' Nova Classic still works.';
+        }
+      });
+    });
+  })();
 })();

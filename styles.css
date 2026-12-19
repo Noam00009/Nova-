@@ -233,3 +233,36 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 }
 .source-links a:hover { text-decoration: underline; }
 .typing-label { color: #a7b0d4; font-size: 14px; }
+
+/* Nova v2 + benchmark */
+.v2-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.v2-actions .new-chat { width: 100%; }
+.v2-cancel { opacity: .75; }
+.side-note a { color: var(--accent); }
+.bench { max-width: 860px; margin: 0 auto; padding: 24px 18px 60px; }
+.bench-head h1 { font-size: 28px; line-height: 1.25; margin: 14px 0 10px; }
+.bench-head p, .bench-card p { color: var(--muted); line-height: 1.6; }
+.bench-back { color: var(--accent); text-decoration: none; font-weight: 600; }
+.bench-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 16px; padding: 18px; margin-top: 18px;
+}
+.bench-card h2 { margin: 0 0 10px; font-size: 19px; }
+.bench-transcript, .bench-output {
+  white-space: pre-wrap; word-break: break-word; font: inherit;
+  font-size: 14px; line-height: 1.6; background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+  max-height: 420px; overflow: auto;
+}
+.bench-output.classic { opacity: .8; }
+.bench-score { font-weight: 650; line-height: 1.6; margin-bottom: 8px; }
+.bench-task { border-top: 1px solid var(--border); padding: 16px 0 6px; }
+.bench-task h3 { margin: 0 0 6px; }
+.bench-meta { font-size: 13px; }
+.bench-checks { list-style: none; padding: 0; margin: 10px 0; line-height: 1.7; font-size: 14px; }
+.bench-checks .pass { color: #4ade80; }
+.bench-checks .fail { color: #f87171; }
+.bench-steps { color: var(--muted); line-height: 1.65; padding-left: 22px; }
+.bench-foot { color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 22px; }
+.bench .v2-actions { flex-direction: row; flex-wrap: wrap; }
+.bench .v2-actions .new-chat { width: auto; }

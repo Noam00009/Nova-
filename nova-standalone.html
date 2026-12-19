@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — a tiny AI whose brain lives in your browser. No keys, no servers. A hand-written neural network plus knowledge, with web research via Wikipedia and DuckDuckGo.">
+<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus optional Nova v2, a real open-weight model (Qwen2.5-0.5B, Apache-2.0) that runs on your device, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#0b0e1a">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23b18cff'/%3E%3C/svg%3E">
@@ -244,6 +244,39 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .source-links a:hover { text-decoration: underline; }
 .typing-label { color: #a7b0d4; font-size: 14px; }
 
+/* Nova v2 + benchmark */
+.v2-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.v2-actions .new-chat { width: 100%; }
+.v2-cancel { opacity: .75; }
+.side-note a { color: var(--accent); }
+.bench { max-width: 860px; margin: 0 auto; padding: 24px 18px 60px; }
+.bench-head h1 { font-size: 28px; line-height: 1.25; margin: 14px 0 10px; }
+.bench-head p, .bench-card p { color: var(--muted); line-height: 1.6; }
+.bench-back { color: var(--accent); text-decoration: none; font-weight: 600; }
+.bench-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 16px; padding: 18px; margin-top: 18px;
+}
+.bench-card h2 { margin: 0 0 10px; font-size: 19px; }
+.bench-transcript, .bench-output {
+  white-space: pre-wrap; word-break: break-word; font: inherit;
+  font-size: 14px; line-height: 1.6; background: var(--panel-2);
+  border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+  max-height: 420px; overflow: auto;
+}
+.bench-output.classic { opacity: .8; }
+.bench-score { font-weight: 650; line-height: 1.6; margin-bottom: 8px; }
+.bench-task { border-top: 1px solid var(--border); padding: 16px 0 6px; }
+.bench-task h3 { margin: 0 0 6px; }
+.bench-meta { font-size: 13px; }
+.bench-checks { list-style: none; padding: 0; margin: 10px 0; line-height: 1.7; font-size: 14px; }
+.bench-checks .pass { color: #4ade80; }
+.bench-checks .fail { color: #f87171; }
+.bench-steps { color: var(--muted); line-height: 1.65; padding-left: 22px; }
+.bench-foot { color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 22px; }
+.bench .v2-actions { flex-direction: row; flex-wrap: wrap; }
+.bench .v2-actions .new-chat { width: auto; }
+
 </style>
 </head>
 <body>
@@ -273,6 +306,36 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     </div>
 
     <div class="side-section">
+      <h2>Nova v2 · real AI model</h2>
+      <div class="brain-card">
+        <p class="side-note" style="margin-top:0">
+          ✨ Load <strong>Qwen2.5-0.5B-Instruct</strong>, a real
+          open-weight AI model (Apache-2.0, by the Qwen team — Nova is
+          the app around it). It downloads once
+          (<strong>~500&nbsp;MB</strong>, best on Wi-Fi), is cached by
+          your browser, then runs <strong>entirely on your device</strong>
+          — no API key, chat never leaves this page. Needs WebGPU for
+          good speed (iPhone: iOS 26+ Safari); otherwise it runs slowly
+          on the CPU and may run out of memory on phones. Text only,
+          English-first (Hebrew is much weaker), slower and less smart
+          than Gemini — but free and private.
+        </p>
+        <div class="brain-row" style="margin-top:10px">
+          <span class="dot" id="v2Dot"></span>
+          <span id="v2Status">Not loaded — Nova Classic is answering.</span>
+        </div>
+        <div class="progress" aria-hidden="true"><div class="progress-bar" id="v2Bar"></div></div>
+        <div class="brain-stats" id="v2Stats"></div>
+        <div class="v2-actions">
+          <button class="new-chat" id="v2LoadBtn" type="button">✨ Download &amp; load Nova v2 (~500 MB)</button>
+          <button class="new-chat v2-cancel" id="v2CancelBtn" type="button" hidden>Cancel download</button>
+        </div>
+        <p class="side-note"><a href="benchmark.html">🧪 Trace-jobs benchmark</a> —
+          can Nova v2 do Gemini's jobs in Trace? Run the test and compare.</p>
+      </div>
+    </div>
+
+    <div class="side-section">
       <h2>Creativity</h2>
       <label class="slider-label" for="tempSlider">
         <span>Careful</span><span>Wild</span>
@@ -297,7 +360,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   <main class="main">
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
-      <div class="topbar-title">Nova <span class="pill">local brain · web research · no API keys</span></div>
+      <div class="topbar-title">Nova <span class="pill">Classic + optional v2 model · web research · no API keys</span></div>
       <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
     </header>
 
@@ -1496,6 +1559,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     this.temperature = options.temperature == null ? 0.7 : options.temperature;
     this.fetchImpl = options.fetch || null; // injectable for tests
     this.hasResearched = false;
+    // Optional Nova v2 (real open model). Shape:
+    // { isLoaded(), generate(messages, {temperature, onToken}) }
+    this.v2 = options.v2 || null;
+    this.v2History = [];
   }
 
   NovaBrain.prototype.research = function (query) {
@@ -1530,10 +1597,38 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     };
   };
 
-  // Async reply: explicit research + unknown factual questions go online.
-  NovaBrain.prototype.replyAsync = function (input) {
+  NovaBrain.prototype._v2Loaded = function () {
+    return !!(this.v2 && this.v2.isLoaded && this.v2.isLoaded());
+  };
+
+  // Ask the v2 model. Falls back to Classic behaviour on any error.
+  NovaBrain.prototype._v2Reply = function (text, onToken) {
+    var self = this;
+    var messages = [{ role: 'system', content:
+      (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.') }];
+    this.v2History.slice(-8).forEach(function (m) { messages.push(m); });
+    messages.push({ role: 'user', content: text });
+    return this.v2.generate(messages, {
+      temperature: this.temperature, onToken: onToken
+    }).then(function (result) {
+      var answer = String((result && result.text) || '').trim();
+      if (!answer) throw new Error('empty v2 reply');
+      self.v2History.push({ role: 'user', content: text });
+      self.v2History.push({ role: 'assistant', content: answer });
+      return { text: answer, source: 'v2', sources: [] };
+    }).catch(function () {
+      return self.reply(text);
+    });
+  };
+
+  // Async reply routing:
+  //   explicit research -> web; known facts/maths -> Classic knowledge;
+  //   unknown factual -> web research (sourced), v2 if web fails;
+  //   creative + general chat -> v2 when loaded, else Classic.
+  NovaBrain.prototype.replyAsync = function (input, options) {
     var text = String(input || '').trim();
     var self = this;
+    var onToken = options && options.onToken;
     if (!text) return Promise.resolve(this.reply(text));
 
     // 1. Explicit research always researches, even if Nova knows it.
@@ -1549,32 +1644,39 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     var known = this.knowledge.answer(text);
     if (known) return Promise.resolve(known);
 
-    // 3. Creative requests stay with the neural network (via reply()).
     var lower = text.toLowerCase();
-    if (/(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
-        /^(continue|finish)( this| the sentence)?:?\s+/.test(lower)) {
-      return Promise.resolve(this.reply(text));
+    var creative = /(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
+      /^(continue|finish)( this| the sentence)?:?\s+/.test(lower);
+
+    // 3. Creative requests: v2 if loaded, else the tiny neural net.
+    if (creative) {
+      return this._v2Loaded()
+        ? this._v2Reply(text, onToken)
+        : Promise.resolve(this.reply(text));
     }
 
-    // 4. Unknown factual questions: research instead of "I don't know".
+    // 4. Unknown factual questions: sourced research first (v2 could
+    //    hallucinate); if the web fails and v2 is loaded, ask v2.
     if (isFactualQuestion(text)) {
       var topic = cleanResearchQuery(text);
       return this.research(topic).then(function (result) {
         if (result) return self._researchReply(result);
+        if (self._v2Loaded()) return self._v2Reply(text, onToken);
         return {
           text: 'I don\'t know that yet, and I couldn\'t find it on ' +
             'Wikipedia or DuckDuckGo either (you may be offline). ' +
             'I\'m good at: capitals, science basics (gravity, atoms, ' +
             'the solar system), maths, conversions, jokes, little ' +
             'stories — and researching topics like "search for ' +
-            'Marie Curie".',
+            'Marie Curie". Load Nova v2 for a real AI model.',
           source: 'knowledge',
           sources: []
         };
       });
     }
 
-    // 5. Everything else: the original local behaviour.
+    // 5. General chat / follow-ups: v2 when loaded, else Classic.
+    if (this._v2Loaded()) return this._v2Reply(text, onToken);
     return Promise.resolve(this.reply(text));
   };
 
@@ -1661,6 +1763,565 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 </script>
 <script>
 /*
+ * Nova v2 — a real open-weight AI model running in the browser.
+ *
+ * The model is Qwen2.5-0.5B-Instruct by Alibaba Cloud's Qwen team,
+ * released under the Apache-2.0 licence. Nova did NOT write or train
+ * this model — Nova is the app around it. The ONNX build
+ * (onnx-community/Qwen2.5-0.5B-Instruct) is downloaded once from the
+ * Hugging Face CDN, cached by the browser, and then runs entirely on
+ * the user's device via Transformers.js (WebGPU when available, WASM
+ * CPU fallback). No API keys, no inference server: chat text never
+ * leaves the device when v2 answers.
+ *
+ * Sizes verified against the Hugging Face hub API on 2026-12-19:
+ *   onnx/model_q4f16.onnx  ~483 MB  (WebGPU + shader-f16)
+ *   onnx/model_quantized.onnx (q8) ~512 MB (WASM / no f16)
+ * plus ~12 MB of tokenizer/config files.
+ */
+(function (global) {
+  'use strict';
+
+  var MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
+  var MODEL_NAME = 'Qwen2.5-0.5B-Instruct';
+  var MODEL_LICENCE = 'Apache-2.0';
+  var LIBRARY_URL =
+    'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
+  var DOWNLOAD_MB = { q4f16: 495, q8: 524 }; // weights + tokenizer, approx
+
+  var SYSTEM_PROMPT =
+    'You are Nova, a friendly AI assistant running entirely inside the ' +
+    'user\'s browser (your model is the open-weight Qwen2.5-0.5B-Instruct). ' +
+    'Answer helpfully and concisely. Be honest about uncertainty: if you ' +
+    'do not know something, say so instead of inventing facts. You have ' +
+    'no internet access in this mode and your knowledge may be out of date.';
+
+  /* ---------------------------------------------------------------- *
+   * Device detection (pure logic, unit-tested)
+   * caps: { webgpu: bool, shaderF16: bool, wasm: bool, mobile: bool }
+   * ---------------------------------------------------------------- */
+  function planDevice(caps) {
+    caps = caps || {};
+    if (caps.webgpu && caps.shaderF16) {
+      return {
+        supported: true, device: 'webgpu', dtype: 'q4f16',
+        downloadMB: DOWNLOAD_MB.q4f16, speed: 'fast',
+        note: 'WebGPU detected — the model will run on your GPU.'
+      };
+    }
+    if (caps.webgpu) {
+      return {
+        supported: true, device: 'webgpu', dtype: 'q8',
+        downloadMB: DOWNLOAD_MB.q8, speed: 'medium',
+        note: 'WebGPU detected (no fp16 shaders) — using the q8 build.'
+      };
+    }
+    if (caps.wasm) {
+      return {
+        supported: true, device: 'wasm', dtype: 'q8',
+        downloadMB: DOWNLOAD_MB.q8, speed: 'slow',
+        note: 'No WebGPU in this browser — the model will run on the ' +
+          'CPU (WASM). Expect it to be slow, and on a phone it may ' +
+          'run out of memory. Nova Classic still works either way.'
+      };
+    }
+    return {
+      supported: false, device: null, dtype: null, downloadMB: 0,
+      speed: 'none',
+      note: 'This browser cannot run the v2 model (no WebGPU or WASM). ' +
+        'Nova Classic and web research still work.'
+    };
+  }
+
+  // Probe the real browser. Returns caps for planDevice().
+  function detectCaps() {
+    var caps = {
+      webgpu: false, shaderF16: false,
+      wasm: typeof WebAssembly !== 'undefined',
+      mobile: typeof navigator !== 'undefined' &&
+        /iPhone|iPad|Android/i.test(navigator.userAgent || '')
+    };
+    if (typeof navigator === 'undefined' || !navigator.gpu) {
+      return Promise.resolve(caps);
+    }
+    return navigator.gpu.requestAdapter().then(function (adapter) {
+      if (adapter) {
+        caps.webgpu = true;
+        try {
+          caps.shaderF16 = !!(adapter.features &&
+            adapter.features.has && adapter.features.has('shader-f16'));
+        } catch (e) { /* features unavailable */ }
+      }
+      return caps;
+    }).catch(function () { return caps; });
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Model loading + generation (browser only; mocked in tests)
+   * ---------------------------------------------------------------- */
+  var state = {
+    status: 'idle', // idle | loading | ready | error | cancelled
+    generator: null,
+    plan: null,
+    loadToken: 0
+  };
+
+  function isLoaded() { return state.status === 'ready' && !!state.generator; }
+  function getStatus() { return state.status; }
+  function getPlan() { return state.plan; }
+
+  // onProgress({file, loadedMB, totalMB, percent, status})
+  function loadModel(onProgress) {
+    if (isLoaded()) return Promise.resolve(state.plan);
+    var token = ++state.loadToken;
+    state.status = 'loading';
+    return detectCaps().then(function (caps) {
+      var plan = planDevice(caps);
+      state.plan = plan;
+      if (!plan.supported) {
+        state.status = 'error';
+        throw new Error(plan.note);
+      }
+      return import(LIBRARY_URL).then(function (lib) {
+        if (lib.env) {
+          lib.env.allowLocalModels = false;
+          // Model weights come from the Hugging Face CDN (no key needed).
+          lib.env.remoteHost = 'https://huggingface.co/';
+        }
+        var fileProgress = {};
+        return lib.pipeline('text-generation', MODEL_ID, {
+          device: plan.device,
+          dtype: plan.dtype,
+          progress_callback: function (p) {
+            if (token !== state.loadToken || !onProgress) return;
+            if (p && p.file && typeof p.loaded === 'number') {
+              fileProgress[p.file] = { loaded: p.loaded, total: p.total || 0 };
+            }
+            var loaded = 0, total = 0;
+            Object.keys(fileProgress).forEach(function (f) {
+              loaded += fileProgress[f].loaded;
+              total += fileProgress[f].total;
+            });
+            onProgress({
+              status: p && p.status,
+              file: p && p.file,
+              loadedMB: loaded / 1048576,
+              totalMB: total / 1048576,
+              percent: total > 0 ? Math.min(100, (loaded / total) * 100) : 0
+            });
+          }
+        }).then(function (generator) {
+          if (token !== state.loadToken) {
+            // Cancelled while loading: discard the model.
+            if (generator && generator.dispose) generator.dispose();
+            throw new Error('cancelled');
+          }
+          state.generator = generator;
+          state.lib = lib;
+          state.status = 'ready';
+          return plan;
+        });
+      });
+    }).catch(function (err) {
+      if (token === state.loadToken && state.status === 'loading') {
+        state.status = /cancelled/.test(String(err && err.message))
+          ? 'cancelled' : 'error';
+      }
+      throw err;
+    });
+  }
+
+  function cancelLoad() {
+    // Transformers.js cannot abort an in-flight download; cancelling
+    // stops Nova waiting for it and discards the model when it arrives.
+    // Already-downloaded bytes stay in the browser cache, so a later
+    // attempt resumes faster.
+    state.loadToken++;
+    if (state.status === 'loading') state.status = 'cancelled';
+  }
+
+  // generate(messages, {temperature, maxNewTokens, onToken})
+  //   -> Promise<{text, tokens, seconds, tokensPerSecond}>
+  function generate(messages, options) {
+    options = options || {};
+    if (!isLoaded()) return Promise.reject(new Error('v2 model not loaded'));
+    var lib = state.lib;
+    var started = Date.now();
+    var chunks = 0;
+    var streamed = '';
+    var streamer = null;
+    if (lib && lib.TextStreamer && state.generator.tokenizer) {
+      streamer = new lib.TextStreamer(state.generator.tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: true,
+        callback_function: function (piece) {
+          chunks++;
+          streamed += piece;
+          if (options.onToken) options.onToken(piece, streamed);
+        }
+      });
+    }
+    var temperature = options.temperature == null ? 0.7 : options.temperature;
+    return state.generator(messages, {
+      max_new_tokens: options.maxNewTokens || 320,
+      temperature: Math.max(0.05, temperature),
+      top_p: 0.9,
+      do_sample: temperature > 0.05,
+      streamer: streamer || undefined
+    }).then(function (output) {
+      var text = streamed.trim();
+      if (!text && output && output[0]) {
+        var gt = output[0].generated_text;
+        if (Array.isArray(gt) && gt.length) {
+          text = String(gt[gt.length - 1].content || '').trim();
+        } else if (typeof gt === 'string') {
+          text = gt.trim();
+        }
+      }
+      var seconds = Math.max(0.001, (Date.now() - started) / 1000);
+      // Streamer chunks are close to tokens; fall back to word count.
+      var tokens = chunks || text.split(/\s+/).filter(Boolean).length;
+      return {
+        text: text,
+        tokens: tokens,
+        seconds: seconds,
+        tokensPerSecond: tokens / seconds
+      };
+    });
+  }
+
+  function chatMessages(history, userText) {
+    var messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+    (history || []).slice(-8).forEach(function (m) {
+      messages.push({ role: m.role, content: m.content });
+    });
+    messages.push({ role: 'user', content: userText });
+    return messages;
+  }
+
+  /* ---------------------------------------------------------------- *
+   * Trace-jobs benchmark: transcript, prompts, parsers, checks
+   * ---------------------------------------------------------------- */
+  var SAMPLE_TRANSCRIPT = [
+    'Teacher: Good morning everyone. Today we are going to talk about ' +
+    'circular motion, which is the movement of an object along a circular ' +
+    'path. Think about a ball tied to a string that you swing around your ' +
+    'head, or a car going around a roundabout. In both cases the object ' +
+    'keeps changing direction, even if its speed stays the same.',
+    'Teacher: The first important idea is centripetal acceleration. ' +
+    'Centripetal means centre-seeking. When an object moves in a circle ' +
+    'at constant speed, it is still accelerating, because acceleration is ' +
+    'any change in velocity, and velocity includes direction. The ' +
+    'acceleration always points towards the centre of the circle. We ' +
+    'calculate it with the formula a equals v squared divided by r, where ' +
+    'v is the speed in metres per second and r is the radius of the ' +
+    'circle in metres.',
+    'Student: If the acceleration points to the centre, why does it feel ' +
+    'like I am being pushed outwards in a car turning a corner?',
+    'Teacher: Great question. That outward feeling is not a real force ' +
+    'pushing you out. Your body wants to keep moving in a straight line, ' +
+    'because of inertia, while the car turns underneath you. The seat ' +
+    'and the door push you inwards, towards the centre of the turn, and ' +
+    'that inward push is what changes your direction.',
+    'Teacher: The second idea is centripetal force. By Newton\'s second ' +
+    'law, force equals mass times acceleration, so the centripetal force ' +
+    'is F equals m v squared divided by r. Something has to provide this ' +
+    'force. For the ball on a string, the tension in the string provides ' +
+    'it. For a satellite orbiting Earth, gravity provides it. And for a ' +
+    'car turning on a flat road, friction between the tyres and the road ' +
+    'provides the centripetal force.',
+    'Teacher: This is why friction matters so much for driving. If the ' +
+    'road is icy, there is very little friction, so the tyres cannot ' +
+    'provide enough centripetal force, and the car slides straight ' +
+    'instead of turning. That is also why racing drivers slow down ' +
+    'before a tight corner: the required force grows with the square of ' +
+    'the speed, so doubling your speed needs four times the friction.',
+    'Student: Does a bigger circle need more force or less force?',
+    'Teacher: Less, if the speed is the same. Look at the formula: F ' +
+    'equals m v squared over r, so a larger radius r makes the force ' +
+    'smaller. A gentle, wide curve is easier than a tight, sharp turn. ' +
+    'But if you increase the speed, the force grows quickly because v is ' +
+    'squared.',
+    'Teacher: Let us do an example together. A car of mass 1000 ' +
+    'kilograms travels at 10 metres per second around a roundabout with ' +
+    'a radius of 20 metres. The centripetal acceleration is v squared ' +
+    'over r, which is 100 divided by 20, so 5 metres per second squared. ' +
+    'The force is mass times acceleration: 1000 times 5, which is 5000 ' +
+    'newtons. That force must come from friction between the tyres and ' +
+    'the road.',
+    'Teacher: One more idea before we finish: the period. The period, ' +
+    'written as capital T, is the time for one complete revolution. If ' +
+    'an object goes around once every 2 seconds, its period is 2 ' +
+    'seconds. The speed is the circumference divided by the period, so v ' +
+    'equals 2 pi r divided by T. You can combine that with the ' +
+    'acceleration formula if a question gives you the period instead of ' +
+    'the speed.',
+    'Teacher: To summarise today: objects in circular motion accelerate ' +
+    'towards the centre, the acceleration is v squared over r, the ' +
+    'centripetal force is m v squared over r, and that force is provided ' +
+    'by something real like tension, gravity or friction. There is no ' +
+    'outward force throwing you out of the circle; that feeling is ' +
+    'inertia.',
+    'Teacher: For homework, please do questions 3, 4 and 5 on page 112 ' +
+    'of the textbook, and write a short paragraph explaining why a car ' +
+    'is more likely to skid on an icy road when turning. Bring it on ' +
+    'Thursday. That is all for today, well done everyone.'
+  ].join('\n\n');
+
+  var BENCHMARK_TASKS = [
+    {
+      id: 'summary', title: 'Summary',
+      instruction: 'Write a summary of this lesson transcript in at most ' +
+        '120 words. Mention the main ideas and the formulas. Do not add ' +
+        'information that is not in the transcript.'
+    },
+    {
+      id: 'concepts', title: 'Key concepts',
+      instruction: 'List the key concepts from this lesson transcript as ' +
+        'a numbered list. Each item: the concept name, then a one-' +
+        'sentence explanation based only on the transcript.'
+    },
+    {
+      id: 'flashcards', title: 'Flashcards (5)',
+      instruction: 'Create exactly 5 flashcards from this lesson ' +
+        'transcript. Use exactly this format for each card, nothing else:\n' +
+        'Q: <question>\nA: <answer>'
+    },
+    {
+      id: 'quiz', title: 'Quiz (3 questions)',
+      instruction: 'Create a quiz of exactly 3 questions from this ' +
+        'lesson transcript. Number each question. After each question, ' +
+        'write the correct answer on its own line starting with ' +
+        '"Answer:". Base everything only on the transcript.'
+    },
+    {
+      id: 'ask-friction', title: 'Ask: friction',
+      instruction: 'Answer this question using ONLY the lesson ' +
+        'transcript below. If the transcript does not say, reply ' +
+        '"The transcript does not say."\nQuestion: What did the ' +
+        'teacher say about friction?'
+    },
+    {
+      id: 'ask-homework', title: 'Ask: homework',
+      instruction: 'Answer this question using ONLY the lesson ' +
+        'transcript below. If the transcript does not say, reply ' +
+        '"The transcript does not say."\nQuestion: What homework ' +
+        'was given?'
+    }
+  ];
+
+  function buildBenchmarkMessages(task, transcript) {
+    return [
+      {
+        role: 'system',
+        content: 'You are Trace, an app that turns recorded lessons into ' +
+          'study material. Follow the instruction exactly and use only ' +
+          'the transcript provided. Do not invent facts.'
+      },
+      {
+        role: 'user',
+        content: task.instruction + '\n\n--- TRANSCRIPT ---\n' +
+          (transcript || SAMPLE_TRANSCRIPT) + '\n--- END ---'
+      }
+    ];
+  }
+
+  function parseFlashcards(text) {
+    var cards = [];
+    var re = /Q:\s*(.+?)\s*\n\s*A:\s*([^\n]+(?:\n(?!\s*Q:)[^\n]+)*)/g;
+    var m;
+    while ((m = re.exec(String(text || ''))) !== null) {
+      cards.push({ q: m[1].trim(), a: m[2].trim() });
+    }
+    return cards;
+  }
+
+  function parseQuiz(text) {
+    var body = String(text || '');
+    var answers = body.match(/^\s*Answer:\s*(.+)$/gim) || [];
+    var questions = body.match(/^\s*(?:\d+[.)]|Q\d*[:.)])\s+.+\?/gim) || [];
+    return {
+      questionCount: questions.length,
+      answerCount: answers.length,
+      answers: answers.map(function (a) {
+        return a.replace(/^\s*Answer:\s*/i, '').trim();
+      })
+    };
+  }
+
+  // Automated checks per task. Returns [{name, pass, detail}]
+  function checkBenchmarkOutput(taskId, text) {
+    var body = String(text || '').trim();
+    var checks = [{
+      name: 'Non-empty output',
+      pass: body.length >= 20,
+      detail: body.length + ' characters'
+    }];
+    var lower = body.toLowerCase();
+    if (taskId === 'summary') {
+      checks.push({
+        name: 'Mentions centripetal force/acceleration',
+        pass: /centripetal/.test(lower), detail: ''
+      });
+      checks.push({
+        name: 'Mentions a formula (v²/r or v squared)',
+        pass: /v\s*(?:\^?\s*2|²|squared)/.test(lower), detail: ''
+      });
+      checks.push({
+        name: 'Reasonable length (≤ 220 words)',
+        pass: body.split(/\s+/).length <= 220,
+        detail: body.split(/\s+/).length + ' words'
+      });
+    } else if (taskId === 'concepts') {
+      var items = body.match(/^\s*(?:\d+[.)]|[-•*])\s+.+$/gm) || [];
+      checks.push({
+        name: 'At least 4 list items', pass: items.length >= 4,
+        detail: items.length + ' items'
+      });
+      checks.push({
+        name: 'Covers friction or tension/gravity as force provider',
+        pass: /friction|tension|gravity/.test(lower), detail: ''
+      });
+    } else if (taskId === 'flashcards') {
+      var cards = parseFlashcards(body);
+      checks.push({
+        name: 'Exactly 5 flashcards in Q:/A: format',
+        pass: cards.length === 5, detail: cards.length + ' cards parsed'
+      });
+      checks.push({
+        name: 'Every card has a real answer',
+        pass: cards.length > 0 &&
+          cards.every(function (c) { return c.a.length >= 3; }),
+        detail: ''
+      });
+    } else if (taskId === 'quiz') {
+      var quiz = parseQuiz(body);
+      checks.push({
+        name: '3 questions', pass: quiz.questionCount === 3,
+        detail: quiz.questionCount + ' questions parsed'
+      });
+      checks.push({
+        name: '3 answers given', pass: quiz.answerCount === 3,
+        detail: quiz.answerCount + ' answers parsed'
+      });
+    } else if (taskId === 'ask-friction') {
+      checks.push({
+        name: 'Mentions friction providing centripetal force',
+        pass: /friction/.test(lower) && /centripetal|turn/.test(lower),
+        detail: ''
+      });
+      checks.push({
+        name: 'Mentions ice/skidding or speed-squared risk',
+        pass: /ic|skid|slide|square/.test(lower), detail: ''
+      });
+    } else if (taskId === 'ask-homework') {
+      checks.push({
+        name: 'Mentions questions 3, 4 and 5 / page 112',
+        pass: /112/.test(body) || /questions?\s*3/.test(lower),
+        detail: ''
+      });
+      checks.push({
+        name: 'Mentions Thursday or the icy-road paragraph',
+        pass: /thursday|paragraph|icy/.test(lower), detail: ''
+      });
+      checks.push({
+        name: 'No invented homework (no other page numbers)',
+        pass: !/page\s*(?!112\b)\d+/i.test(body), detail: ''
+      });
+    }
+    return checks;
+  }
+
+  function scoreBenchmark(results) {
+    // results: [{taskId, text}] -> {passed, total, perTask}
+    var passed = 0, total = 0, perTask = {};
+    (results || []).forEach(function (r) {
+      var checks = checkBenchmarkOutput(r.taskId, r.text);
+      var p = checks.filter(function (c) { return c.pass; }).length;
+      perTask[r.taskId] = { passed: p, total: checks.length, checks: checks };
+      passed += p; total += checks.length;
+    });
+    return { passed: passed, total: total, perTask: perTask };
+  }
+
+  /* Nova Classic extractive baseline on the same tasks (no model):
+   * keyword sentence extraction. Deliberately simple — it shows what
+   * the tiny brain can and cannot do without a real model. */
+  function classicBaseline(taskId, transcript) {
+    var text = transcript || SAMPLE_TRANSCRIPT;
+    var sentences = text.replace(/\s+/g, ' ')
+      .match(/[^.!?]+[.!?]+/g) || [];
+    var find = function (re, n) {
+      return sentences.filter(function (s) { return re.test(s); })
+        .slice(0, n || 3).join(' ').trim();
+    };
+    switch (taskId) {
+      case 'summary':
+        return find(/centripetal|formula|summarise/i, 4) ||
+          sentences.slice(0, 3).join(' ');
+      case 'concepts':
+        return '1. Centripetal acceleration — ' +
+          (find(/centripetal acceleration/i, 1) || 'not found') +
+          '\n2. Centripetal force — ' +
+          (find(/centripetal force is/i, 1) || 'not found') +
+          '\n3. Friction — ' + (find(/friction/i, 1) || 'not found') +
+          '\n4. Period — ' + (find(/period/i, 1) || 'not found');
+      case 'flashcards':
+        return 'Nova Classic cannot write flashcards — it can only ' +
+          'quote sentences. (Baseline: unable.)';
+      case 'quiz':
+        return 'Nova Classic cannot write a quiz with answers. ' +
+          '(Baseline: unable.)';
+      case 'ask-friction':
+        return find(/friction/i, 3);
+      case 'ask-homework':
+        return find(/homework/i, 2);
+      default:
+        return '';
+    }
+  }
+
+  var api = {
+    MODEL_ID: MODEL_ID,
+    MODEL_NAME: MODEL_NAME,
+    MODEL_LICENCE: MODEL_LICENCE,
+    LIBRARY_URL: LIBRARY_URL,
+    DOWNLOAD_MB: DOWNLOAD_MB,
+    SYSTEM_PROMPT: SYSTEM_PROMPT,
+    planDevice: planDevice,
+    detectCaps: detectCaps,
+    loadModel: loadModel,
+    cancelLoad: cancelLoad,
+    generate: generate,
+    chatMessages: chatMessages,
+    isLoaded: isLoaded,
+    getStatus: getStatus,
+    getPlan: getPlan,
+    SAMPLE_TRANSCRIPT: SAMPLE_TRANSCRIPT,
+    BENCHMARK_TASKS: BENCHMARK_TASKS,
+    buildBenchmarkMessages: buildBenchmarkMessages,
+    parseFlashcards: parseFlashcards,
+    parseQuiz: parseQuiz,
+    checkBenchmarkOutput: checkBenchmarkOutput,
+    scoreBenchmark: scoreBenchmark,
+    classicBaseline: classicBaseline,
+    // Test hook: inject a fake generator without downloading anything.
+    _setGeneratorForTests: function (fn, lib) {
+      state.generator = fn;
+      state.lib = lib || {};
+      state.status = fn ? 'ready' : 'idle';
+    }
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  global.NovaV2 = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/*
  * Nova — app.js
  * The chat interface. All intelligence lives in brain.js; this file only
  * handles the screen: messages, streaming effect, suggestions, and the
@@ -1670,7 +2331,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 (function () {
   'use strict';
 
-  var brain = new window.NovaBrainLib.NovaBrain();
+  var brain = new window.NovaBrainLib.NovaBrain({ v2: window.NovaV2 || null });
   var chatEl = document.getElementById('chat');
   var inputEl = document.getElementById('input');
   var formEl = document.getElementById('composer');
@@ -1746,10 +2407,12 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       var tag = document.createElement('span');
       tag.className = 'source-tag';
       tag.textContent = source === 'neural'
-        ? '🧠 neural network'
+        ? '🧠 Nova Classic neural network'
         : source === 'research'
           ? '🌐 researched on the web'
-          : '📚 built-in knowledge';
+          : source === 'v2'
+            ? '✨ Nova v2 · Qwen2.5-0.5B on your device'
+            : '📚 built-in knowledge';
       bubble.appendChild(document.createElement('br'));
       bubble.appendChild(tag);
     }
@@ -1826,28 +2489,49 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     autoGrow();
 
     var researching = !!window.NovaBrainLib.parseResearchIntent(message);
-    var typing = addTyping(researching ? '🌐 Researching…' : null);
-    // A short "thinking" pause feels natural for local replies; research
-    // replies wait for Wikipedia/DuckDuckGo with the typing indicator up.
+    var v2Ready = !!(window.NovaV2 && window.NovaV2.isLoaded());
+    var typing = addTyping(researching ? '🌐 Researching…'
+      : v2Ready ? '✨ Nova v2 thinking…' : null);
+    var streamBody = null;
+    var onToken = function (piece, fullText) {
+      // First v2 token: swap the typing indicator for a live bubble.
+      if (!streamBody) {
+        typing.remove();
+        streamBody = addMessage('nova', '', 'v2', []);
+      }
+      streamBody.textContent = fullText;
+      scrollToBottom();
+    };
     var minDelay = new Promise(function (resolve) {
-      setTimeout(resolve, 450 + Math.random() * 400);
+      setTimeout(resolve, 350 + Math.random() * 350);
     });
-    var replyPromise = brain.replyAsync(message).catch(function () {
-      return {
-        text: 'Oops — something in my little brain hiccuped. Try asking in a different way.',
-        source: 'knowledge'
-      };
-    });
+    var replyPromise = brain.replyAsync(message, { onToken: onToken })
+      .catch(function () {
+        return {
+          text: 'Oops — something in my brain hiccuped. Try asking in a different way.',
+          source: 'knowledge'
+        };
+      });
     Promise.all([minDelay, replyPromise]).then(function (results) {
       var reply = results[1];
-      typing.remove();
+      if (typing.parentNode) typing.remove();
+      var finish = function () {
+        busy = false;
+        sendBtn.disabled = false;
+        inputEl.focus();
+      };
+      if (streamBody && reply.source === 'v2') {
+        streamBody.textContent = reply.text;
+        scrollToBottom();
+        finish();
+        return;
+      }
+      if (streamBody) streamBody.closest('.msg').remove();
       var body = addMessage('nova', '', reply.source, reply.sources);
       streamText(body, reply.text, function () {
         if (body._showSources) body._showSources();
         scrollToBottom();
-        busy = false;
-        sendBtn.disabled = false;
-        inputEl.focus();
+        finish();
       });
     });
   }
@@ -1956,6 +2640,79 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   });
 
   inputEl.focus();
+
+  /* ---------------- Nova v2 model loading ---------------- */
+  (function wireV2() {
+    var btn = document.getElementById('v2LoadBtn');
+    if (!btn || !window.NovaV2) return;
+    var cancelBtn = document.getElementById('v2CancelBtn');
+    var statusEl2 = document.getElementById('v2Status');
+    var statsEl2 = document.getElementById('v2Stats');
+    var barEl2 = document.getElementById('v2Bar');
+    var dotEl2 = document.getElementById('v2Dot');
+
+    window.NovaV2.detectCaps().then(function (caps) {
+      var plan = window.NovaV2.planDevice(caps);
+      statsEl2.textContent = plan.note +
+        (plan.supported
+          ? ' Download: ~' + plan.downloadMB + ' MB once, then cached.'
+          : '');
+      if (!plan.supported) btn.disabled = true;
+      if (caps.mobile && plan.device === 'wasm') {
+        statsEl2.textContent += ' On this phone, v2 will probably be ' +
+          'very slow or crash the tab — a computer with WebGPU is ' +
+          'the best place to try it first.';
+      }
+    });
+
+    cancelBtn.addEventListener('click', function () {
+      window.NovaV2.cancelLoad();
+      statusEl2.textContent = 'Download cancelled — Nova Classic is answering.';
+      btn.hidden = false;
+      cancelBtn.hidden = true;
+      barEl2.style.width = '0%';
+    });
+
+    btn.addEventListener('click', function () {
+      btn.hidden = true;
+      cancelBtn.hidden = false;
+      dotEl2.className = 'dot training';
+      statusEl2.textContent = 'Downloading the model… keep this tab open.';
+      window.NovaV2.loadModel(function (p) {
+        if (p.totalMB > 0) {
+          barEl2.style.width = p.percent.toFixed(1) + '%';
+          statusEl2.textContent = 'Downloading… ' +
+            p.loadedMB.toFixed(0) + ' / ' + p.totalMB.toFixed(0) +
+            ' MB (' + p.percent.toFixed(0) + '%)';
+        }
+      }).then(function (plan) {
+        cancelBtn.hidden = true;
+        barEl2.style.width = '100%';
+        dotEl2.className = 'dot ready';
+        statusEl2.textContent = '✨ Nova v2 is loaded and answering.';
+        statsEl2.textContent = 'Running on ' +
+          (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM — slow)') +
+          '. Model: Qwen2.5-0.5B-Instruct (Apache-2.0), cached in ' +
+          'your browser. Facts/maths/research still use the instant ' +
+          'layers; general chat now uses v2.';
+        addMessage('nova',
+          '✨ Nova v2 is loaded — a real open-weight AI model ' +
+          '(Qwen2.5-0.5B-Instruct) is now running on your device. ' +
+          'Ask me anything, or open the Trace-jobs benchmark in the ' +
+          'menu to test me against Gemini\'s jobs.', 'v2', []);
+      }).catch(function (err) {
+        cancelBtn.hidden = true;
+        if (!/cancelled/.test(String(err && err.message))) {
+          btn.hidden = false;
+          btn.textContent = '✨ Try loading Nova v2 again';
+          dotEl2.className = 'dot';
+          statusEl2.textContent = 'Could not load v2: ' +
+            String(err && err.message || err) +
+            ' Nova Classic still works.';
+        }
+      });
+    });
+  })();
 })();
 
 </script>

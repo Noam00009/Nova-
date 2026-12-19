@@ -1180,6 +1180,10 @@
     this.temperature = options.temperature == null ? 0.7 : options.temperature;
     this.fetchImpl = options.fetch || null; // injectable for tests
     this.hasResearched = false;
+    // Optional Nova v2 (real open model). Shape:
+    // { isLoaded(), generate(messages, {temperature, onToken}) }
+    this.v2 = options.v2 || null;
+    this.v2History = [];
   }
 
   NovaBrain.prototype.research = function (query) {
@@ -1214,10 +1218,38 @@
     };
   };
 
-  // Async reply: explicit research + unknown factual questions go online.
-  NovaBrain.prototype.replyAsync = function (input) {
+  NovaBrain.prototype._v2Loaded = function () {
+    return !!(this.v2 && this.v2.isLoaded && this.v2.isLoaded());
+  };
+
+  // Ask the v2 model. Falls back to Classic behaviour on any error.
+  NovaBrain.prototype._v2Reply = function (text, onToken) {
+    var self = this;
+    var messages = [{ role: 'system', content:
+      (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.') }];
+    this.v2History.slice(-8).forEach(function (m) { messages.push(m); });
+    messages.push({ role: 'user', content: text });
+    return this.v2.generate(messages, {
+      temperature: this.temperature, onToken: onToken
+    }).then(function (result) {
+      var answer = String((result && result.text) || '').trim();
+      if (!answer) throw new Error('empty v2 reply');
+      self.v2History.push({ role: 'user', content: text });
+      self.v2History.push({ role: 'assistant', content: answer });
+      return { text: answer, source: 'v2', sources: [] };
+    }).catch(function () {
+      return self.reply(text);
+    });
+  };
+
+  // Async reply routing:
+  //   explicit research -> web; known facts/maths -> Classic knowledge;
+  //   unknown factual -> web research (sourced), v2 if web fails;
+  //   creative + general chat -> v2 when loaded, else Classic.
+  NovaBrain.prototype.replyAsync = function (input, options) {
     var text = String(input || '').trim();
     var self = this;
+    var onToken = options && options.onToken;
     if (!text) return Promise.resolve(this.reply(text));
 
     // 1. Explicit research always researches, even if Nova knows it.
@@ -1233,32 +1265,39 @@
     var known = this.knowledge.answer(text);
     if (known) return Promise.resolve(known);
 
-    // 3. Creative requests stay with the neural network (via reply()).
     var lower = text.toLowerCase();
-    if (/(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
-        /^(continue|finish)( this| the sentence)?:?\s+/.test(lower)) {
-      return Promise.resolve(this.reply(text));
+    var creative = /(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
+      /^(continue|finish)( this| the sentence)?:?\s+/.test(lower);
+
+    // 3. Creative requests: v2 if loaded, else the tiny neural net.
+    if (creative) {
+      return this._v2Loaded()
+        ? this._v2Reply(text, onToken)
+        : Promise.resolve(this.reply(text));
     }
 
-    // 4. Unknown factual questions: research instead of "I don't know".
+    // 4. Unknown factual questions: sourced research first (v2 could
+    //    hallucinate); if the web fails and v2 is loaded, ask v2.
     if (isFactualQuestion(text)) {
       var topic = cleanResearchQuery(text);
       return this.research(topic).then(function (result) {
         if (result) return self._researchReply(result);
+        if (self._v2Loaded()) return self._v2Reply(text, onToken);
         return {
           text: 'I don\'t know that yet, and I couldn\'t find it on ' +
             'Wikipedia or DuckDuckGo either (you may be offline). ' +
             'I\'m good at: capitals, science basics (gravity, atoms, ' +
             'the solar system), maths, conversions, jokes, little ' +
             'stories — and researching topics like "search for ' +
-            'Marie Curie".',
+            'Marie Curie". Load Nova v2 for a real AI model.',
           source: 'knowledge',
           sources: []
         };
       });
     }
 
-    // 5. Everything else: the original local behaviour.
+    // 5. General chat / follow-ups: v2 when loaded, else Classic.
+    if (this._v2Loaded()) return this._v2Reply(text, onToken);
     return Promise.resolve(this.reply(text));
   };
 

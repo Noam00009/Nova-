@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Nova v2 benchmark: can a real open-weight AI model running in your browser do Gemini's jobs in Trace — summary, concepts, flashcards, quiz and Ask?">
+<meta name="theme-color" content="#0b0e1a">
+<title>Nova v2 — Trace-jobs benchmark</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bench">
+  <header class="bench-head">
+    <a class="bench-back" href="index.html">← Back to Nova chat</a>
+    <h1>🧪 Can Nova v2 do Gemini's jobs in Trace?</h1>
+    <p>Trace uses Gemini to turn a recorded lesson into a summary, key
+    concepts, flashcards and a quiz — and to answer questions about it.
+    This benchmark gives <strong>Nova v2</strong> (the open-weight
+    Qwen2.5-0.5B-Instruct model running entirely in your browser, no API
+    key) the exact same jobs on a sample physics lesson, checks the
+    outputs automatically, and shows the tiny Nova Classic baseline for
+    comparison.</p>
+    <p class="honest"><strong>The rule:</strong> Gemini in Trace is only
+    replaced if Nova v2 passes here <em>and</em> looks good next to
+    Gemini on the same transcript (protocol below). This page does not
+    change Trace.</p>
+  </header>
+
+  <section class="bench-card">
+    <h2>1 · Load Nova v2</h2>
+    <p id="benchDevice">Checking your device…</p>
+    <div class="progress" aria-hidden="true"><div class="progress-bar" id="benchBar"></div></div>
+    <p id="benchStatus">Model not loaded yet. One-time download of
+    ~500&nbsp;MB (best on Wi-Fi), cached by your browser afterwards.
+    Needs WebGPU for good speed (iPhone: iOS 26+ Safari); CPU/WASM
+    fallback is slow and may run out of memory on phones.</p>
+    <div class="v2-actions">
+      <button class="new-chat" id="benchLoadBtn" type="button">✨ Download &amp; load Nova v2 (~500 MB)</button>
+      <button class="new-chat v2-cancel" id="benchCancelBtn" type="button" hidden>Cancel download</button>
+      <button class="new-chat" id="benchRunBtn" type="button" disabled>▶ Run all 6 benchmark tasks</button>
+    </div>
+  </section>
+
+  <section class="bench-card">
+    <h2>2 · The sample lesson transcript</h2>
+    <details>
+      <summary>Show the circular-motion lesson transcript (~800 words)</summary>
+      <pre id="benchTranscript" class="bench-transcript"></pre>
+    </details>
+  </section>
+
+  <section class="bench-card">
+    <h2>3 · Results</h2>
+    <div id="benchScore" class="bench-score">Run the benchmark to see the scorecard.</div>
+    <div id="benchResults"></div>
+  </section>
+
+  <section class="bench-card">
+    <h2>4 · Compare with Gemini (the deciding test)</h2>
+    <ol class="bench-steps">
+      <li>Copy the sample transcript above.</li>
+      <li>In Trace, create a memory from it (or paste it into Ask /
+      a new memory) so <strong>Gemini</strong> produces its summary,
+      concepts, flashcards, quiz, and answers to “What did the teacher
+      say about friction?” and “What homework was given?”</li>
+      <li>Put Gemini's outputs next to Nova v2's outputs above and
+      score each task 1–5 on: <strong>accuracy</strong> (nothing
+      invented), <strong>completeness</strong>, <strong>format</strong>
+      (usable flashcards/quiz), <strong>Hebrew</strong> (repeat with a
+      Hebrew lesson — v2 is English-first and expected to be weaker),
+      <strong>speed</strong>, and <strong>cost</strong> (v2: $0 after
+      the download; Gemini: API cost + key).</li>
+      <li><strong>Decision rule:</strong> replace Gemini only if v2
+      passes the automated checks, scores within ~1 point of Gemini on
+      accuracy/completeness in English <em>and</em> Hebrew, and runs
+      acceptably on a normal phone. Otherwise keep Gemini and use v2
+      as the free, private, instant layer.</li>
+    </ol>
+  </section>
+
+  <footer class="bench-foot">
+    <p>Model: Qwen2.5-0.5B-Instruct by the Qwen team (Apache-2.0),
+    ONNX build from onnx-community, run locally via Transformers.js.
+    Nova did not train this model. Text only — no images, no audio.
+    Slower and less capable than Gemini; that is exactly what this
+    benchmark measures.</p>
+  </footer>
+</div>
+<script src="v2.js"></script>
+<script src="benchmark.js"></script>
+</body>
+</html>

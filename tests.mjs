@@ -91,19 +91,21 @@ const story = brain.reply('write a story about the sea');
 check('creative request uses neural network', story.source === 'neural');
 
 console.log('Research-only network / no keys (source scan)');
-const sources = ['brain.js', 'app.js', 'index.html', 'styles.css']
+const sources = ['brain.js', 'app.js', 'v2.js', 'benchmark.js',
+  'benchmark.html', 'index.html', 'styles.css']
   .map((f) => readFileSync(join(here, f), 'utf8')).join('\n');
 check('no XMLHttpRequest', !/XMLHttpRequest/.test(sources));
 check('no WebSocket', !/WebSocket/.test(sources));
 check('no API key patterns',
-  !/(api[_-]?key\s*[:=]|apikey\s*[:=]|sk-[a-z0-9]|AIza|Bearer\s)/i.test(sources));
+  !/(api[_-]?key\s*[:=]|apikey\s*[:=]|\bsk-[a-z0-9]{8,}|AIza|Bearer\s+[A-Za-z0-9])/i.test(sources));
 check('no Google/Bing scraping endpoints',
   !/(google\.com\/search|bing\.com\/search|customsearch)/i.test(sources));
 const hosts = [...sources.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)]
   .map((m) => m[1].toLowerCase())
   .filter((h) => h !== 'www.w3.org');
-const allowedHosts = new Set(['en.wikipedia.org', 'api.duckduckgo.com']);
-check('only allowed research hosts in code',
+const allowedHosts = new Set(['en.wikipedia.org', 'api.duckduckgo.com',
+  'cdn.jsdelivr.net', 'huggingface.co']);
+check('only allowed hosts in code (research + model/library CDN)',
   hosts.length > 0 && hosts.every((h) => allowedHosts.has(h)),
   `hosts=${[...new Set(hosts)].join(',')}`);
 
@@ -124,7 +126,7 @@ if (existsSync(standalonePath)) {
   const sHosts = [...standalone.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)]
     .map((m) => m[1].toLowerCase())
     .filter((h) => h !== 'www.w3.org');
-  check('standalone only talks to allowed research hosts',
+  check('standalone only talks to allowed hosts',
     sHosts.every((h) => allowedHosts.has(h)),
     `hosts=${[...new Set(sHosts)].join(',')}`);
 }
@@ -217,6 +219,119 @@ check('explicit research offline gives graceful message',
 const offlineUnknown = await offlineBrain.replyAsync('Who was Marie Curie?');
 check('unknown question offline admits limits honestly',
   /don.t know/i.test(offlineUnknown.text));
+
+
+console.log('Nova v2 (mocked model — nothing downloaded)');
+const V2 = require(join(here, 'v2.js'));
+check('v2 model is Qwen2.5-0.5B Apache-2.0',
+  V2.MODEL_NAME === 'Qwen2.5-0.5B-Instruct' &&
+  V2.MODEL_LICENCE === 'Apache-2.0');
+check('device plan: WebGPU+f16 -> q4f16',
+  V2.planDevice({ webgpu: true, shaderF16: true, wasm: true }).dtype === 'q4f16');
+check('device plan: WebGPU no f16 -> q8',
+  V2.planDevice({ webgpu: true, shaderF16: false, wasm: true }).dtype === 'q8');
+check('device plan: WASM fallback is supported but slow',
+  V2.planDevice({ webgpu: false, wasm: true }).speed === 'slow');
+check('device plan: nothing -> unsupported, Classic still works',
+  V2.planDevice({ webgpu: false, wasm: false }).supported === false);
+check('benchmark has 6 Trace tasks', V2.BENCHMARK_TASKS.length === 6);
+check('sample transcript is a real lesson (600+ words, friction+homework)',
+  V2.SAMPLE_TRANSCRIPT.split(/\s+/).length > 600 &&
+  /friction/i.test(V2.SAMPLE_TRANSCRIPT) &&
+  /homework/i.test(V2.SAMPLE_TRANSCRIPT));
+const benchMsgs = V2.buildBenchmarkMessages(V2.BENCHMARK_TASKS[2]);
+check('benchmark prompt embeds instruction + transcript, grounded',
+  /exactly 5 flashcards/i.test(benchMsgs[1].content) &&
+  benchMsgs[1].content.includes('circular motion') &&
+  /only/i.test(benchMsgs[0].content));
+const sampleCards = [1,2,3,4,5].map((i) =>
+  `Q: Question ${i}?\nA: Answer ${i} about centripetal force.`).join('\n');
+check('flashcard parser reads 5 Q/A cards',
+  V2.parseFlashcards(sampleCards).length === 5);
+check('flashcard checks pass on good output',
+  V2.checkBenchmarkOutput('flashcards', sampleCards)
+    .every((c) => c.pass));
+check('flashcard checks fail on 2 cards',
+  !V2.checkBenchmarkOutput('flashcards',
+    'Q: One?\nA: Yes.\nQ: Two?\nA: No.').every((c) => c.pass));
+const sampleQuiz = '1. What is centripetal acceleration?\n' +
+  'Answer: v squared divided by r.\n' +
+  '2. What provides the force for a turning car?\n' +
+  'Answer: Friction between tyres and road.\n' +
+  '3. What is the period?\nAnswer: Time for one revolution.';
+check('quiz parser reads 3 questions + 3 answers',
+  V2.parseQuiz(sampleQuiz).questionCount === 3 &&
+  V2.parseQuiz(sampleQuiz).answerCount === 3);
+check('quiz checks pass on good output',
+  V2.checkBenchmarkOutput('quiz', sampleQuiz).every((c) => c.pass));
+check('homework check catches invented page numbers',
+  !V2.checkBenchmarkOutput('ask-homework',
+    'Do questions 3, 4 and 5 on page 999 for Thursday.')
+    .every((c) => c.pass));
+check('homework check passes on the real homework',
+  V2.checkBenchmarkOutput('ask-homework',
+    'Questions 3, 4 and 5 on page 112, plus a paragraph about ' +
+    'skidding on an icy road, for Thursday.').every((c) => c.pass));
+check('friction check passes on grounded answer',
+  V2.checkBenchmarkOutput('ask-friction',
+    'Friction between the tyres and road provides the centripetal ' +
+    'force for turning; on ice there is too little friction and ' +
+    'the car slides.').every((c) => c.pass));
+check('classic baseline quotes friction/homework, admits flashcards limit',
+  /friction/i.test(V2.classicBaseline('ask-friction')) &&
+  /page 112/.test(V2.classicBaseline('ask-homework')) &&
+  /cannot/i.test(V2.classicBaseline('flashcards')));
+const score = V2.scoreBenchmark([
+  { taskId: 'flashcards', text: sampleCards },
+  { taskId: 'quiz', text: sampleQuiz }
+]);
+check('scoreBenchmark totals checks', score.passed === score.total &&
+  score.total > 0, JSON.stringify(score));
+
+// Routing with a mocked v2 engine
+let v2Calls = 0;
+const mockV2 = {
+  SYSTEM_PROMPT: V2.SYSTEM_PROMPT,
+  loaded: false,
+  isLoaded() { return this.loaded; },
+  async generate(messages, opts) {
+    v2Calls++;
+    const text = 'Mock v2 answer about ' +
+      messages[messages.length - 1].content;
+    if (opts && opts.onToken) opts.onToken(text, text);
+    return { text, tokens: 10, seconds: 0.1, tokensPerSecond: 100 };
+  }
+};
+const v2Brain = new NovaBrain({ fetch: deadFetch, v2: mockV2 });
+const classicChat = await v2Brain.replyAsync('hello there friend');
+check('v2 not loaded -> Classic behaviour, v2 untouched',
+  classicChat.source !== 'v2' && v2Calls === 0);
+mockV2.loaded = true;
+const v2Chat = await v2Brain.replyAsync('Explain photosynthesis simply');
+check('unknown factual offline + v2 loaded -> v2 answers',
+  v2Chat.source === 'v2' && v2Calls === 1);
+const v2Creative = await v2Brain.replyAsync('Write a story about a cat');
+check('creative request + v2 loaded -> v2, not tiny neural net',
+  v2Creative.source === 'v2');
+const v2Known = await v2Brain.replyAsync('capital of France');
+check('known fact still instant Classic even with v2 loaded',
+  /Paris/.test(v2Known.text) && v2Known.source === 'knowledge');
+const v2Maths = await v2Brain.replyAsync('what is 15% of 240');
+check('maths still exact Classic even with v2 loaded',
+  /36/.test(v2Maths.text) && v2Maths.source === 'knowledge');
+let streamed = '';
+await v2Brain.replyAsync('Tell me about the moon please',
+  { onToken: (piece, full) => { streamed = full; } });
+check('v2 streaming callback receives tokens', /Mock v2/.test(streamed));
+const brokenV2 = {
+  SYSTEM_PROMPT: V2.SYSTEM_PROMPT,
+  isLoaded: () => true,
+  generate: async () => { throw new Error('gpu exploded'); }
+};
+const brokenBrain = new NovaBrain({ fetch: deadFetch, v2: brokenV2 });
+const fallback = await brokenBrain.replyAsync('Write a poem about rain');
+check('v2 failure falls back to Classic instead of crashing',
+  !!fallback.text && fallback.source !== 'v2');
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
