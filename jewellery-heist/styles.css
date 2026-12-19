@@ -54,3 +54,24 @@ h2{margin:0 0 10px;font-size:2.2rem}
 #crosshair::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%);background:linear-gradient(90deg,rgba(255,255,255,.95) 0 32%,transparent 32% 68%,rgba(255,255,255,.95) 68%)}
 #vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(115% 90% at 50% 45%,transparent 68%,rgba(10,10,12,.34) 100%)}
 button:disabled{opacity:.55;cursor:wait}
+
+/* detail pass HUD */
+#timerWrap{text-align:right}
+#timerBar{width:74px;height:5px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden;margin-top:4px}
+#timerFill{height:100%;width:100%;background:#c9a86a;border-radius:99px;transition:width .3s linear}
+#timerFill.low{background:#ff5d73}
+#checklist{display:flex;gap:12px;justify-content:center;margin-top:7px;font-size:.72rem;font-weight:700;color:rgba(242,240,234,.75);text-shadow:0 2px 8px rgba(0,0,0,.8);flex-wrap:wrap}
+#checklist .done{color:#8dffb0}
+#bagBox{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 258px);width:132px;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#bagLabel{font-size:.66rem;font-weight:800;letter-spacing:.05em;color:#f2f0ea;margin-bottom:4px}
+#bagBar{height:7px;border-radius:99px;background:rgba(255,255,255,.28);overflow:hidden;border:1px solid rgba(255,255,255,.35)}
+#bagFill{height:100%;width:0;background:linear-gradient(90deg,#a97c50,#ffd76e);border-radius:99px;transition:width .35s}
+#weaponIcon{width:74px;height:32px;margin-left:auto;color:#f2f0ea;filter:drop-shadow(0 2px 6px rgba(0,0,0,.8))}
+#weaponIcon svg{width:100%;height:100%}
+#ammoPips{display:flex;gap:2.5px;justify-content:flex-end;flex-wrap:wrap;max-width:150px;margin:3px 0 2px auto}
+#ammoPips .pip{width:5px;height:13px;border-radius:2px;background:rgba(255,255,255,.22)}
+#ammoPips .pip.on{background:#ffd76e;box-shadow:0 0 5px rgba(255,215,110,.75)}
+#lootPopups{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.lootPopup{position:absolute;top:44%;transform:translateX(-50%);font-size:1.7rem;font-weight:900;color:#ffd76e;text-shadow:0 2px 0 rgba(94,31,46,.9),0 6px 22px rgba(0,0,0,.7);animation:lootFloat 1.9s ease-out forwards;white-space:nowrap}
+@keyframes lootFloat{0%{opacity:0;translate:0 16px;scale:.8}14%{opacity:1;scale:1.08}30%{scale:1}100%{opacity:0;translate:0 -92px}}
+@media(max-width:560px){#bagBox{bottom:calc(env(safe-area-inset-bottom) + 242px);width:112px}#checklist{font-size:.64rem;gap:8px}}

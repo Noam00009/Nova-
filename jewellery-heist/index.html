@@ -6,7 +6,7 @@
 <title>Jewellery Heist 3D — store scene</title>
 <meta name="description" content="An original real-time 3D browser mini game: a jewellery store, a character, weapons, glass cases and a getaway.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3Cpath d='M12 26 H52 M32 8 L24 26 L32 56 L40 26 L32 8' stroke='%23ffffff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=3d3">
+<link rel="stylesheet" href="styles.css?v=3d4">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -23,17 +23,22 @@
   <div id="topbar">
     <div id="loot">$0</div>
     <div id="stars" aria-label="Wanted level"></div>
-    <div id="timer">2:00</div>
+    <div id="timerWrap"><div id="timer">2:00</div><div id="timerBar"><div id="timerFill"></div></div></div>
   </div>
   <div id="objective">
     <div id="objectiveText">Smash the cases, grab the jewellery</div>
     <div id="objectiveBar"><div id="objectiveFill"></div></div>
+    <div id="checklist"><span id="checkSmash"></span><span id="checkLoot"></span><span id="checkEscape"></span></div>
   </div>
   <canvas id="minimap" width="150" height="104" aria-label="Store map"></canvas>
   <div id="prompt" class="hidden"></div>
+  <div id="bagBox"><div id="bagLabel">DUFFEL $0 / $40,000</div><div id="bagBar"><div id="bagFill"></div></div></div>
+  <div id="lootPopups" aria-hidden="true"></div>
   <div id="weaponBox">
+    <div id="weaponIcon" aria-hidden="true"></div>
     <div id="weaponName">Pistol</div>
     <div id="ammo">12 / 12</div>
+    <div id="ammoPips" aria-hidden="true"></div>
     <div id="reloadHint">R to reload</div>
   </div>
   <div id="toast" class="hidden"></div>
@@ -79,7 +84,7 @@
   </div>
 </section>
 
-<script type="module" src="game.js?v=3d3"></script>
+<script type="module" src="game.js?v=3d4"></script>
 <script>
 setTimeout(function(){
   var b=document.getElementById('btnStart');

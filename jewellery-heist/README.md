@@ -27,3 +27,24 @@ The store is empty: nobody gets hurt, only glass.
 - 6 NPCs: 4 customers browsing, a shop assistant behind the counter, and a security guard patrolling the door. On alarm, customers flee to corners and put their hands up, the assistant ducks, and the guard approaches shouting; aiming at him makes him back off with hands up. Nobody can be hurt.
 - Ultra quality mode: up to 3x device pixel ratio, 4096 shadow map, 2048 mirror floor, max anisotropic filtering, denser sparkles, with FPS auto-degrade Ultra -> High -> Balanced.
 - Higher-resolution procedural textures (1024 marble/wall, 2048 sunset/neon), wood/carpet/velvet textures with bump, clearcoat glass and counters, columns, ceiling coffers, and a street outside with palms, buildings and a parked sports car. Glow sprites fake bloom (real post-processing bloom is too costly on phones).
+
+## Update: detail pass (v3d4)
+
+- Store detail: ceiling light grid, track spotlights, vents, sprinklers, rotating
+  security cameras with blinking LEDs, alarm strobes, skirting, wall/floor seams,
+  door handles and OPEN sign, window blinds, counter props (register, card reader,
+  phone, clipboard, coffee, magnifying lamp, CCTV monitor), gift boxes, shopping
+  bags, queue rope, bench, umbrella stand, sign stand, window mannequin busts,
+  centre turntable diamond, working wall clock, certificates, brand plaques,
+  fire extinguisher, first-aid sign, safe keypad/dial/bolts, dust motes.
+- Cases: interior LED strips, price tags, ring cushions, earring cards, watch
+  stands, loose gems, extra necklace busts, contact blob shadows.
+- People/weapons: suit lapels/buttons/pocket square, hair strands, fingers,
+  duffel zip/logo/stitching, weapon trigger guards/serrations/sling/shell holder;
+  NPC dresses, handbags, glasses, hats, briefcase, guard radio/belt gear,
+  assistant name tag; idle phone-check, counter-polishing and radio-check poses.
+- Effects/HUD: persistent glass shards and bullet holes, shell casings that rest
+  on the floor, loot popups with sparkle trails, camera breathing sway, weapon
+  icons, ammo pips, duffel fill bar, timer bar and objective checklist.
+- Outside: kerb, pavement seams, street lamp, manhole, rooftop beacons and a
+  passing car. Small extras are quality-gated (Ultra/High) for phone performance.
