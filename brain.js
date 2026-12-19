@@ -1,0 +1,1094 @@
+/*
+ * Nova — brain.js
+ * ===============
+ * The entire "brain" of Nova, written from scratch. No API keys, no servers,
+ * no network calls. Everything in this file runs locally (browser or Node).
+ *
+ * Nova has two parts that work together:
+ *
+ *  1. A tiny neural language model (class TinyLanguageModel).
+ *     It is a real neural network: word embeddings -> a hidden layer with
+ *     tanh activation -> a softmax output layer that predicts the next word.
+ *     It is trained by backpropagation (with the Adam optimiser) on a small
+ *     corpus of English text embedded below. It has only tens of thousands
+ *     of parameters — Gemini-class models have trillions and were trained on
+ *     huge computer clusters, so Nova is NOT comparable in knowledge or
+ *     reasoning. What it does prove is the core idea: a network learning
+ *     language patterns from examples, entirely on your device.
+ *
+ *  2. A hand-written knowledge & reasoning layer (class KnowledgeLayer).
+ *     Curated facts, intent matching, a safe maths parser, date/time,
+ *     unit conversions and conversation memory (like remembering your name).
+ *     This is what makes Nova feel useful day to day.
+ *
+ * The router (class NovaBrain) asks the knowledge layer first; if it is not
+ * confident, the language model generates a reply, clearly labelled as the
+ * little model "dreaming", or Nova honestly admits its limits.
+ */
+(function (global) {
+  'use strict';
+
+  /* ------------------------------------------------------------------ *
+   * 1. The training corpus
+   * ------------------------------------------------------------------ *
+   * A few kilobytes of plain English the neural network learns from.
+   * To teach Nova more language, add sentences here (keep the vocabulary
+   * reasonably small — every new word makes the network bigger) and reload.
+   * The corpus deliberately reuses words so a tiny model can learn patterns.
+   */
+  var CORPUS = [
+    'the sun is a star and the earth goes around the sun.',
+    'the moon goes around the earth and the moon shines at night.',
+    'water is made of hydrogen and oxygen and we drink water every day.',
+    'plants use sunlight and water to make food and oxygen.',
+    'the sky is blue because air scatters blue light from the sun.',
+    'gravity pulls things down to the earth and keeps the moon near the earth.',
+    'a computer stores information and follows instructions very fast.',
+    'the internet connects computers all over the world.',
+    'a phone can call people and take photos and play music.',
+    'music is made of sounds and rhythms and songs make people happy.',
+    'reading books helps you learn new words and new ideas.',
+    'learning takes practice and practice makes you better every day.',
+    'a good question is the start of learning something new.',
+    'science asks questions and tests ideas with experiments.',
+    'history tells the story of people and places from the past.',
+    'the ocean is deep and full of fish and whales and waves.',
+    'mountains are tall and rivers flow from mountains to the sea.',
+    'rain falls from clouds and snow falls when the air is cold.',
+    'fire needs fuel and oxygen and heat to keep burning.',
+    'electricity powers lights and computers and trains and cars.',
+    'a bicycle has two wheels and pedals and a chain.',
+    'a car has four wheels and an engine and seats for people.',
+    'airplanes fly through the sky with wings and engines.',
+    'trains run on tracks and carry people between cities.',
+    'a city has streets and buildings and parks and people.',
+    'a school is a place where students learn from teachers.',
+    'teachers help students learn and students ask teachers questions.',
+    'friends help each other and play together and talk together.',
+    'family is important and we care for the people we love.',
+    'food gives us energy and sleep helps our body rest.',
+    'exercise makes the body strong and the mind clear.',
+    'the heart pumps blood and the brain thinks and remembers.',
+    'eyes see light and ears hear sound and hands feel touch.',
+    'dogs are loyal animals and cats like to sleep in the sun.',
+    'birds fly with wings and fish swim with fins.',
+    'trees give shade and clean air and homes for birds.',
+    'flowers bloom in spring and leaves fall in autumn.',
+    'the seasons change because the earth tilts as it goes around the sun.',
+    'day and night happen because the earth spins on its axis.',
+    'a year is the time the earth takes to go around the sun.',
+    'time moves forward and clocks help us measure time.',
+    'numbers help us count and measure and build things.',
+    'adding and multiplying numbers is useful every day.',
+    'a triangle has three sides and a square has four sides.',
+    'a circle is round and every point is the same distance from the center.',
+    'artists paint pictures and musicians play songs for people.',
+    'stories have a beginning and a middle and an end.',
+    'a hero in a story faces a problem and finds a way.',
+    'kindness makes the world better and small acts matter.',
+    'curiosity leads to discovery and discovery leads to knowledge.',
+    'the stars shine at night and planets move around stars.',
+    'mars is a red planet and jupiter is the biggest planet.',
+    'the earth is our home and we should take care of it.',
+    'robots follow instructions and machines help people work.',
+    'an ai model learns patterns from examples called data.',
+    'nova is a tiny ai that lives in your browser.',
+    'nova has no servers and no keys and works offline.',
+    'you can ask nova questions and nova will try to help.',
+    'hello my friend it is good to see you today.',
+    'thank you for talking with me and asking good questions.',
+    'i am learning new words and new ideas every day.',
+    'the little robot woke up and looked at the bright stars.',
+    'the little robot walked through the forest and found a river.',
+    'the cat sat by the window and watched the rain fall.',
+    'the dog ran through the park and chased a red ball.',
+    'once there was a small boat that sailed across the sea.',
+    'the boat sailed past islands and under bright stars.',
+    'a brave knight rode a horse to a castle on a hill.',
+    'the knight helped the people of the village every day.',
+    'in a small village by the sea people fished and sang songs.',
+    'the baker made fresh bread every morning for the village.',
+    'children played in the park and laughed under the trees.',
+    'the teacher read a story and the students listened quietly.',
+    'music filled the room and everyone began to dance.',
+    'the moon rose over the mountains and the lake was calm.',
+    'snow covered the fields and the world was white and quiet.',
+    'spring brought flowers and birds and warm sunny days.',
+    'the scientist built a machine and tested it many times.',
+    'the machine worked and the scientist smiled with joy.',
+    'learning a language takes time and patience and practice.',
+    'words carry meaning and sentences carry ideas.',
+    'a question can open a door to a new world of ideas.',
+    'the library was full of books about science and history.',
+    'she opened the book and began to read the first page.',
+    'he wrote a song about the sea and the stars and home.',
+    'they built a bridge over the river together.',
+    'teamwork helps people build things bigger than themselves.',
+    'the garden grew tomatoes and flowers and tall green trees.',
+    'bees visit flowers and help plants make seeds.',
+    'honey is sweet and bees make honey in their hive.',
+    'the wind blew through the trees and leaves danced in the air.',
+    'thunder roared and lightning flashed across the dark sky.',
+    'after the storm the rainbow appeared over the hills.',
+    'the baby laughed and clapped her hands with joy.',
+    'grandma told stories by the fire on cold winter nights.',
+    'the old lighthouse guided ships safely to the harbor.',
+    'waves crashed on the rocks and seagulls cried overhead.',
+    'the desert was hot and dry and the sun was bright.',
+    'camels walk across the desert and carry water for the journey.',
+    'penguins live in cold places and swim in icy water.',
+    'elephants are big and strong and very smart animals.',
+    'the lion is called the king of the animals.',
+    'owls hunt at night and sleep during the day.',
+    'butterflies have colorful wings and fly from flower to flower.',
+    'a seed grows into a plant with water and sunlight and time.',
+    'the farmer planted seeds in spring and harvested in autumn.',
+    'bread is made from wheat and water and yeast and salt.',
+    'cheese is made from milk and takes time to age.',
+    'cooking is an art and good food brings people together.',
+    'the chef tasted the soup and added a little salt.',
+    'breakfast gives energy for the morning and lunch for the day.',
+    'sleep is important for memory and health and mood.',
+    'dreams happen when we sleep and the brain sorts memories.',
+    'memory helps us learn from the past and plan the future.',
+    'the future is built by what we learn and do today.',
+    'every expert was once a beginner who kept practicing.',
+    'mistakes help us learn if we think about them honestly.',
+    'asking for help is smart and helping others is kind.',
+    'the internet changed how people learn and work and talk.',
+    'phones and computers connect people across the world.',
+    'a website is made of code that browsers read and show.',
+    'code is a set of instructions that a computer follows.',
+    'programmers write code to build apps and games and tools.',
+    'a game can teach skills and bring friends together.',
+    'chess is a game of strategy and patience and planning.',
+    'football players run and kick the ball to score goals.',
+    'running and swimming and cycling keep the body fit.',
+    'the olympics bring athletes from all over the world.',
+    'medals are given to winners but effort matters most.',
+    'art and music and stories make life richer and deeper.',
+    'a poem uses words like music to paint feelings.',
+    'the poet wrote about love and loss and hope.',
+    'hope helps people keep going through hard times.',
+    'courage means acting even when you feel afraid.',
+    'the explorer crossed oceans and mapped new lands.',
+    'maps help us find places and understand the world.',
+    'every country has its own language and culture and food.',
+    'travel teaches us about people and places and ourselves.',
+    'jerusalem is an old city with a long and rich history.',
+    'israel is a small country by the mediterranean sea.',
+    'hebrew is an ancient language spoken in israel today.',
+    'english is spoken by people in many countries.',
+    'learning two languages makes the brain stronger.',
+    'the mediterranean sea touches europe and africa and asia.',
+    'africa is a big continent with deserts and jungles and rivers.',
+    'asia is the largest continent and europe is smaller.',
+    'the nile is a long river in africa and the amazon in america.',
+    'volcanoes erupt when hot rock rises from under the earth.',
+    'earthquakes shake the ground when rocks move suddenly.',
+    'the earth has layers and the center is very hot.',
+    'diamonds form deep under the earth over a long time.',
+    'gold is a metal that people have valued for ages.',
+    'iron and steel are used to build bridges and buildings.',
+    'glass is made from sand melted at high heat.',
+    'plastic is useful but we should not waste it.',
+    'recycling helps save resources and protect nature.',
+    'clean water is precious and we should not waste water.',
+    'solar panels turn sunlight into electricity for homes.',
+    'wind turbines turn wind into clean energy.',
+    'energy from the sun and wind does not pollute the air.',
+    'the climate is changing and people must act wisely.',
+    'planting trees helps the earth and the air we breathe.',
+    'small choices every day add up to big change.',
+    'the little ai learned words and tried to answer questions.',
+    'it was not perfect but it learned a little every day.',
+    'people smiled when the little ai told a funny joke.',
+    'a joke can make a hard day feel lighter.',
+    'laughter is good for the heart and the mind.',
+    'good friends listen and care and tell the truth.',
+    'truth matters and honesty builds trust between people.',
+    'trust takes time to build and care to keep.',
+    'the story ends but learning never really ends.',
+    'tomorrow is a new day full of chances to learn.',
+    'dream big and start small and keep going.',
+    'you are capable of learning hard things step by step.',
+    'one step at a time is how mountains are climbed.',
+    'the journey of learning begins with a single question.'
+  ].join(' ');
+
+  /* ------------------------------------------------------------------ *
+   * 2. Small utilities
+   * ------------------------------------------------------------------ */
+
+  // Deterministic random number generator (mulberry32) so training and
+  // tests behave the same way every run when given the same seed.
+  function makeRng(seed) {
+    var a = (seed >>> 0) || 1;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Split text into word tokens plus sentence punctuation.
+  function tokenize(text) {
+    var matches = String(text).toLowerCase().match(/[a-z0-9']+|[.!?,]/g);
+    return matches || [];
+  }
+
+  function capitalize(s) {
+    return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 3. The tiny neural language model
+   * ------------------------------------------------------------------ *
+   * Architecture (all maths written by hand):
+   *   context = previous 4 words
+   *   each word -> embedding vector (16 numbers), concatenated
+   *   concatenated vector -> hidden layer (48 neurons, tanh)
+   *   hidden -> output scores for every word in the vocabulary
+   *   softmax -> probabilities for the next word
+   * Training: cross-entropy loss, backpropagation, Adam optimiser.
+   */
+  function TinyLanguageModel(options) {
+    options = options || {};
+    this.contextSize = options.contextSize || 4;
+    this.embeddingDim = options.embeddingDim || 16;
+    this.hiddenDim = options.hiddenDim || 48;
+    this.rng = makeRng(options.seed == null ? 42 : options.seed);
+    this.trained = false;
+    this.epochsDone = 0;
+    this.lastLoss = null;
+    this.initialLoss = null;
+
+    // Build the vocabulary from the corpus.
+    var tokens = tokenize(CORPUS);
+    this.tokens = tokens;
+    var counts = {};
+    tokens.forEach(function (t) { counts[t] = (counts[t] || 0) + 1; });
+    var vocab = ['<unk>'];
+    var seen = { '<unk>': 0 };
+    tokens.forEach(function (t) {
+      // Rare words (seen once) become <unk>: a tiny model cannot learn
+      // them anyway, and a smaller vocabulary trains much faster.
+      if (counts[t] >= 2 && !(t in seen)) { seen[t] = vocab.length; vocab.push(t); }
+    });
+    this.vocab = vocab;
+    this.wordToId = seen;
+    this.vocabSize = vocab.length;
+
+    // Training examples: (previous 4 word ids) -> next word id.
+    this.examples = [];
+    for (var i = this.contextSize; i < tokens.length; i++) {
+      if (!(tokens[i] in seen)) continue; // cannot learn to predict <unk>
+      var ctx = [];
+      for (var j = i - this.contextSize; j < i; j++) {
+        ctx.push(tokens[j] in seen ? seen[tokens[j]] : 0);
+      }
+      this.examples.push({ ctx: ctx, target: seen[tokens[i]] });
+    }
+
+    this._initWeights();
+  }
+
+  TinyLanguageModel.prototype._initWeights = function () {
+    var rng = this.rng;
+    function matrix(rows, cols, scale) {
+      var m = new Float32Array(rows * cols);
+      for (var i = 0; i < m.length; i++) m[i] = (rng() * 2 - 1) * scale;
+      return m;
+    }
+    var V = this.vocabSize, D = this.embeddingDim, H = this.hiddenDim;
+    this.inputDim = this.contextSize * D; // context embeddings concatenated
+    this.embeddings = matrix(V, D, 0.5 / Math.sqrt(D));       // word meanings
+    this.W1 = matrix(H, this.inputDim, 1 / Math.sqrt(this.inputDim));
+    this.b1 = new Float32Array(H);
+    this.W2 = matrix(V, H, 1 / Math.sqrt(H));                 // hidden -> words
+    this.b2 = new Float32Array(V);
+    // Adam optimiser state (first/second moment estimates per parameter).
+    this._adam = {};
+    var self = this;
+    ['embeddings', 'W1', 'b1', 'W2', 'b2'].forEach(function (name) {
+      self._adam[name] = {
+        m: new Float32Array(self[name].length),
+        v: new Float32Array(self[name].length)
+      };
+    });
+    this._adamStep = 0;
+    this.parameterCount =
+      this.embeddings.length + this.W1.length + this.b1.length +
+      this.W2.length + this.b2.length;
+  };
+
+  // Forward pass: context ids -> { hidden, probs, inputVec }
+  // The context embeddings are concatenated (not averaged) so the network
+  // knows word ORDER: "dog bites man" differs from "man bites dog".
+  TinyLanguageModel.prototype._forward = function (ctxIds) {
+    var D = this.embeddingDim, H = this.hiddenDim, V = this.vocabSize;
+    var I = this.inputDim;
+    var input = new Float32Array(I);
+    for (var c = 0; c < ctxIds.length; c++) {
+      var base = ctxIds[c] * D;
+      for (var d = 0; d < D; d++) input[c * D + d] = this.embeddings[base + d];
+    }
+
+    var hidden = new Float32Array(H);
+    for (var h = 0; h < H; h++) {
+      var sum = this.b1[h];
+      var row = h * I;
+      for (var d2 = 0; d2 < I; d2++) sum += input[d2] * this.W1[row + d2];
+      hidden[h] = Math.tanh(sum);
+    }
+
+    var logits = new Float32Array(V);
+    var max = -Infinity;
+    for (var v = 0; v < V; v++) {
+      var s = this.b2[v];
+      var vrow = v * H;
+      for (var h2 = 0; h2 < H; h2++) s += hidden[h2] * this.W2[vrow + h2];
+      logits[v] = s;
+      if (s > max) max = s;
+    }
+    var probs = new Float32Array(V);
+    var total = 0;
+    for (var v2 = 0; v2 < V; v2++) {
+      probs[v2] = Math.exp(logits[v2] - max);
+      total += probs[v2];
+    }
+    for (var v3 = 0; v3 < V; v3++) probs[v3] /= total;
+    return { input: input, hidden: hidden, probs: probs };
+  };
+
+  // One training epoch over shuffled examples, in minibatches.
+  // Returns the average loss (lower = predicting better).
+  TinyLanguageModel.prototype.trainEpoch = function (learningRate) {
+    var lr = learningRate || 0.01;
+    var D = this.embeddingDim, H = this.hiddenDim, V = this.vocabSize;
+    var I = this.inputDim;
+    var examples = this.examples.slice();
+    // Fisher-Yates shuffle with our seeded RNG.
+    for (var i = examples.length - 1; i > 0; i--) {
+      var j = Math.floor(this.rng() * (i + 1));
+      var tmp = examples[i]; examples[i] = examples[j]; examples[j] = tmp;
+    }
+    var batchSize = 32;
+    var totalLoss = 0;
+    // Gradient buffers are reused across batches (zeroed each batch).
+    var grads = {
+      embeddings: new Float32Array(this.embeddings.length),
+      W1: new Float32Array(this.W1.length),
+      b1: new Float32Array(H),
+      W2: new Float32Array(this.W2.length),
+      b2: new Float32Array(V)
+    };
+
+    for (var start = 0; start < examples.length; start += batchSize) {
+      var batch = examples.slice(start, start + batchSize);
+      grads.embeddings.fill(0); grads.W1.fill(0); grads.b1.fill(0);
+      grads.W2.fill(0); grads.b2.fill(0);
+
+      for (var b = 0; b < batch.length; b++) {
+        var ex = batch[b];
+        var fwd = this._forward(ex.ctx);
+        totalLoss += -Math.log(Math.max(fwd.probs[ex.target], 1e-9));
+
+        // Gradient of cross-entropy + softmax: probs - oneHot(target).
+        var dLogits = Float32Array.from(fwd.probs);
+        dLogits[ex.target] -= 1;
+
+        // Output layer gradients + backprop into hidden layer.
+        var dHidden = new Float32Array(H);
+        for (var v = 0; v < V; v++) {
+          var dl = dLogits[v];
+          grads.b2[v] += dl;
+          var vrow = v * H;
+          for (var h = 0; h < H; h++) {
+            grads.W2[vrow + h] += fwd.hidden[h] * dl;
+            dHidden[h] += this.W2[vrow + h] * dl;
+          }
+        }
+        // Through tanh: derivative is (1 - tanh^2).
+        var dInput = new Float32Array(I);
+        for (var h2 = 0; h2 < H; h2++) {
+          var dh = dHidden[h2] * (1 - fwd.hidden[h2] * fwd.hidden[h2]);
+          grads.b1[h2] += dh;
+          var hrow = h2 * I;
+          for (var d = 0; d < I; d++) {
+            grads.W1[hrow + d] += fwd.input[d] * dh;
+            dInput[d] += this.W1[hrow + d] * dh;
+          }
+        }
+        // Embeddings: each context position gets its own slice of gradient.
+        for (var c = 0; c < ex.ctx.length; c++) {
+          var base = ex.ctx[c] * D;
+          for (var d2 = 0; d2 < D; d2++) {
+            grads.embeddings[base + d2] += dInput[c * D + d2];
+          }
+        }
+      }
+
+      // Adam update for every parameter. Bias corrections are computed
+      // once per batch (not per parameter) — much faster.
+      this._adamStep++;
+      var t = this._adamStep;
+      var beta1 = 0.9, beta2 = 0.999, eps = 1e-8;
+      var biasCorr1 = 1 - Math.pow(beta1, t);
+      var biasCorr2 = 1 - Math.pow(beta2, t);
+      var self = this;
+      ['embeddings', 'W1', 'b1', 'W2', 'b2'].forEach(function (name) {
+        var param = self[name], grad = grads[name];
+        var m = self._adam[name].m, v = self._adam[name].v;
+        for (var k = 0; k < param.length; k++) {
+          var g = grad[k] / batch.length;
+          m[k] = beta1 * m[k] + (1 - beta1) * g;
+          v[k] = beta2 * v[k] + (1 - beta2) * g * g;
+          var mHat = m[k] / biasCorr1;
+          var vHat = v[k] / biasCorr2;
+          param[k] -= lr * mHat / (Math.sqrt(vHat) + eps);
+        }
+      });
+    }
+
+    this.epochsDone++;
+    this.lastLoss = totalLoss / examples.length;
+    if (this.initialLoss == null) this.initialLoss = this.lastLoss;
+    if (this.epochsDone >= 1) this.trained = true;
+    return this.lastLoss;
+  };
+
+  // Train for N epochs synchronously (used by tests / Node).
+  TinyLanguageModel.prototype.train = function (epochs, onEpoch) {
+    var loss = null;
+    for (var e = 0; e < epochs; e++) {
+      loss = this.trainEpoch();
+      if (onEpoch) onEpoch(e + 1, epochs, loss);
+    }
+    return loss;
+  };
+
+  // Train in small slices so the browser UI stays responsive.
+  // onProgress(epoch, totalEpochs, loss); returns a Promise.
+  TinyLanguageModel.prototype.trainAsync = function (epochs, onProgress) {
+    var self = this;
+    var done = 0;
+    return new Promise(function (resolve) {
+      function slice() {
+        var sliceStart = Date.now();
+        // Train until ~30ms have passed, then yield to the browser.
+        while (done < epochs && Date.now() - sliceStart < 30) {
+          var loss = self.trainEpoch();
+          done++;
+          if (onProgress) onProgress(done, epochs, loss);
+        }
+        if (done < epochs) setTimeout(slice, 0);
+        else resolve(self.lastLoss);
+      }
+      slice();
+    });
+  };
+
+  // Generate text continuing from a prompt. Temperature controls randomness:
+  // low = safe/predictable, high = wild.
+  TinyLanguageModel.prototype.generate = function (prompt, options) {
+    options = options || {};
+    var maxWords = options.maxWords || 36;
+    var temperature = options.temperature == null ? 0.8 : options.temperature;
+    var rng = options.rng || this.rng;
+
+    var promptTokens = tokenize(prompt || '').filter(function (t) {
+      return t !== ',' ;
+    });
+    var ids = [];
+    var self = this;
+    promptTokens.forEach(function (t) {
+      ids.push(t in self.wordToId ? self.wordToId[t] : 0);
+    });
+    // Pad short prompts with full stops: in training, a new sentence
+    // usually follows a '.', so this looks like a sentence beginning.
+    var dotId = this.wordToId['.'] || 0;
+    while (ids.length < this.contextSize) ids.unshift(dotId);
+
+    var out = [];
+    for (var step = 0; step < maxWords; step++) {
+      var ctx = ids.slice(-this.contextSize);
+      var probs = this._forward(ctx).probs;
+      // Apply temperature, then sample.
+      var weights = new Float32Array(this.vocabSize);
+      var total = 0;
+      for (var v = 0; v < this.vocabSize; v++) {
+        var w = Math.pow(Math.max(probs[v], 1e-12), 1 / Math.max(temperature, 0.05));
+        var candidate = this.vocab[v];
+        // Don't end the sentence before it has really started.
+        if (out.length < 4 && (candidate === '.' || candidate === '!' || candidate === '?')) w = 0;
+        // Gentle repetition penalty so it does not loop the same phrase.
+        if (out.slice(-6).indexOf(candidate) !== -1) w *= 0.35;
+        weights[v] = w;
+        total += w;
+      }
+      var r = rng() * total;
+      var picked = 0;
+      for (var v2 = 0; v2 < this.vocabSize; v2++) {
+        r -= weights[v2];
+        if (r <= 0) { picked = v2; break; }
+      }
+      var word = this.vocab[picked];
+      if (word === '<unk>') continue;
+      out.push(word);
+      ids.push(picked);
+      if ((word === '.' || word === '!' || word === '?') && out.length >= 6) break;
+    }
+    // Turn tokens back into a readable sentence.
+    var text = out.join(' ')
+      .replace(/ ([.!?,])/g, '$1')
+      .replace(/\bi\b/g, 'I')
+      .trim();
+    return capitalize(text);
+  };
+
+  /* ------------------------------------------------------------------ *
+   * 4. Safe maths evaluator (recursive-descent parser, no eval)
+   * ------------------------------------------------------------------ *
+   * Supports + - * / % ^ parentheses, decimals, and functions:
+   * sqrt, abs, sin, cos, tan, log, ln, round, floor, ceil, pi, e.
+   * Anything else is rejected — arbitrary code can never run.
+   */
+  function evaluateMath(expression) {
+    var s = String(expression).toLowerCase()
+      .replace(/×/g, '*').replace(/÷/g, '/').replace(/−/g, '-')
+      .replace(/\btimes\b/g, '*').replace(/\bdivided by\b/g, '/')
+      .replace(/\bplus\b/g, '+').replace(/\bminus\b/g, '-')
+      .replace(/\s+/g, '');
+    if (!s) throw new Error('empty expression');
+    var pos = 0;
+
+    function peek() { return s[pos]; }
+    function parseExpression() {
+      var value = parseTerm();
+      while (peek() === '+' || peek() === '-') {
+        var op = s[pos++];
+        var rhs = parseTerm();
+        value = op === '+' ? value + rhs : value - rhs;
+      }
+      return value;
+    }
+    function parseTerm() {
+      var value = parsePower();
+      while (peek() === '*' || peek() === '/' || peek() === '%') {
+        var op = s[pos++];
+        var rhs = parsePower();
+        if (op === '*') value *= rhs;
+        else if (op === '/') {
+          if (rhs === 0) throw new Error('division by zero');
+          value /= rhs;
+        } else value %= rhs;
+      }
+      return value;
+    }
+    function parsePower() {
+      var base = parseUnary();
+      if (peek() === '^') {
+        pos++;
+        var exponent = parsePower(); // right-associative
+        return Math.pow(base, exponent);
+      }
+      return base;
+    }
+    function parseUnary() {
+      if (peek() === '-') { pos++; return -parseUnary(); }
+      if (peek() === '+') { pos++; return parseUnary(); }
+      return parseAtom();
+    }
+    function parseAtom() {
+      if (peek() === '(') {
+        pos++;
+        var value = parseExpression();
+        if (peek() !== ')') throw new Error('missing closing bracket');
+        pos++;
+        return value;
+      }
+      var numMatch = /^[0-9]*\.?[0-9]+/.exec(s.slice(pos));
+      if (numMatch) {
+        pos += numMatch[0].length;
+        return parseFloat(numMatch[0]);
+      }
+      var nameMatch = /^[a-z]+/.exec(s.slice(pos));
+      if (nameMatch) {
+        var name = nameMatch[0];
+        pos += name.length;
+        if (name === 'pi') return Math.PI;
+        if (name === 'e') return Math.E;
+        var fns = {
+          sqrt: Math.sqrt, abs: Math.abs, sin: Math.sin, cos: Math.cos,
+          tan: Math.tan, log: Math.log10, ln: Math.log,
+          round: Math.round, floor: Math.floor, ceil: Math.ceil
+        };
+        if (fns[name] && peek() === '(') {
+          pos++;
+          var arg = parseExpression();
+          if (peek() !== ')') throw new Error('missing closing bracket');
+          pos++;
+          return fns[name](arg);
+        }
+        throw new Error('unknown name: ' + name);
+      }
+      throw new Error('unexpected character: ' + (peek() || 'end'));
+    }
+
+    var result = parseExpression();
+    if (pos !== s.length) throw new Error('could not understand the whole expression');
+    if (!isFinite(result)) throw new Error('result is not a finite number');
+    return result;
+  }
+
+  function formatNumber(n) {
+    if (Number.isInteger(n)) return String(n);
+    return String(Math.round(n * 1e10) / 1e10);
+  }
+
+  /* ------------------------------------------------------------------ *
+   * 5. Curated knowledge
+   * ------------------------------------------------------------------ *
+   * Hand-written facts. To teach Nova more, add entries here — that is
+   * exactly how you grow a small AI's knowledge by hand.
+   */
+  var CAPITALS = {
+    france: 'Paris', germany: 'Berlin', italy: 'Rome', spain: 'Madrid',
+    portugal: 'Lisbon', 'united kingdom': 'London', england: 'London',
+    ireland: 'Dublin', netherlands: 'Amsterdam', belgium: 'Brussels',
+    switzerland: 'Bern', austria: 'Vienna', poland: 'Warsaw',
+    'czech republic': 'Prague', hungary: 'Budapest', greece: 'Athens',
+    turkey: 'Ankara', russia: 'Moscow', ukraine: 'Kyiv', sweden: 'Stockholm',
+    norway: 'Oslo', denmark: 'Copenhagen', finland: 'Helsinki',
+    iceland: 'Reykjavik', israel: 'Jerusalem', egypt: 'Cairo',
+    jordan: 'Amman', lebanon: 'Beirut', syria: 'Damascus', iraq: 'Baghdad',
+    iran: 'Tehran', 'saudi arabia': 'Riyadh', china: 'Beijing',
+    japan: 'Tokyo', india: 'New Delhi', pakistan: 'Islamabad',
+    thailand: 'Bangkok', vietnam: 'Hanoi', indonesia: 'Jakarta',
+    australia: 'Canberra', 'new zealand': 'Wellington', canada: 'Ottawa',
+    'united states': 'Washington, D.C.', usa: 'Washington, D.C.',
+    america: 'Washington, D.C.', mexico: 'Mexico City', brazil: 'Brasilia',
+    argentina: 'Buenos Aires', chile: 'Santiago', peru: 'Lima',
+    'south africa': 'Pretoria', kenya: 'Nairobi', nigeria: 'Abuja',
+    morocco: 'Rabat', algeria: 'Algiers', ethiopia: 'Addis Ababa'
+  };
+
+  var DEFINITIONS = {
+    gravity: 'Gravity is the force that pulls objects toward each other. On Earth it pulls things down, and it is what keeps the Moon orbiting Earth and Earth orbiting the Sun.',
+    photosynthesis: 'Photosynthesis is how plants make food: they use sunlight, water and carbon dioxide to produce sugar (energy) and release oxygen.',
+    atom: 'An atom is the smallest unit of an element. It has a nucleus of protons and neutrons, with electrons moving around it.',
+    dna: 'DNA is the molecule that stores the instructions for building and running a living organism — like a recipe book inside every cell.',
+    evolution: 'Evolution is the change in living things over generations. Small variations that help survival get passed on, so species slowly change over time.',
+    'black hole': 'A black hole is a region of space where gravity is so strong that nothing — not even light — can escape once it gets too close.',
+    internet: 'The internet is a worldwide network connecting billions of computers so they can exchange information using shared rules called protocols.',
+    computer: 'A computer is a machine that stores information and follows instructions (programs) to process it very quickly.',
+    ai: 'AI (artificial intelligence) is software that performs tasks that usually need human intelligence, like understanding language or recognising images. I am a tiny example of it.',
+    'artificial intelligence': 'Artificial intelligence is software that performs tasks that usually need human intelligence, like understanding language or recognising images. I am a tiny example of it.',
+    'machine learning': 'Machine learning is a way of building AI where a model learns patterns from examples (data) instead of being given explicit rules for everything.',
+    'neural network': 'A neural network is a maths model loosely inspired by the brain: layers of simple units ("neurons") connected by adjustable weights. Training adjusts the weights so the network gets better at a task. My little language brain is one.',
+    electricity: 'Electricity is the flow of electric charge, usually electrons moving through a wire. It powers lights, motors and computers.',
+    volcano: 'A volcano is an opening in the Earth\'s crust where hot rock (magma), ash and gases can erupt from underground.',
+    earthquake: 'An earthquake is shaking of the ground caused by sudden movement of rock underground, usually along a fault line.',
+    climate: 'Climate is the long-term pattern of weather in a place — temperature, rain and wind averaged over many years.',
+    'solar system': 'The solar system is the Sun and everything bound to it by gravity: eight planets, dwarf planets, moons, asteroids and comets.',
+    moon: 'The Moon is Earth\'s only natural satellite. It orbits Earth about once every 27 days and its gravity causes the ocean tides.',
+    sun: 'The Sun is the star at the centre of our solar system. Its light and heat make life on Earth possible.',
+    earth: 'Earth is our home planet — the only place known to have life, liquid-water oceans and an oxygen-rich atmosphere.',
+    mars: 'Mars is the fourth planet from the Sun, often called the Red Planet because of its rusty iron-rich surface.',
+    jupiter: 'Jupiter is the largest planet in the solar system — more than 1,300 Earths could fit inside it.',
+    water: 'Water is a molecule of two hydrogen atoms and one oxygen atom (H2O). It covers about 71% of Earth\'s surface.',
+    oxygen: 'Oxygen is a gas that animals need to breathe. Plants release it during photosynthesis.',
+    democracy: 'Democracy is a system of government where citizens choose their leaders through free elections.',
+    hebrew: 'Hebrew is an ancient Semitic language and the main language of Israel today, written right-to-left.',
+    israel: 'Israel is a country in the Middle East on the eastern shore of the Mediterranean Sea. Its capital is Jerusalem.',
+    jerusalem: 'Jerusalem is one of the oldest cities in the world and the capital of Israel, holy to Judaism, Christianity and Islam.',
+    football: 'Football (soccer) is a team sport where players try to kick a ball into the other team\'s goal. It is the most popular sport in the world.',
+    chess: 'Chess is a two-player strategy board game. Each player commands 16 pieces and wins by checkmating the opponent\'s king.',
+    music: 'Music is organised sound — melody, rhythm and harmony — used to express feelings and tell stories.',
+    energy: 'Energy is the ability to do work or cause change. It comes in forms like heat, light, motion and electricity, and it can change form but is never created or destroyed.',
+    light: 'Light is electromagnetic radiation we can see. It travels at about 300,000 kilometres per second — the fastest speed in the universe.',
+    sound: 'Sound is vibration travelling through air, water or solids. Our ears detect those vibrations and the brain interprets them.',
+    brain: 'The human brain is the organ that thinks, remembers and controls the body. It has about 86 billion neurons.',
+    heart: 'The heart is a muscle that pumps blood around the body, delivering oxygen and nutrients to every cell.',
+    cell: 'A cell is the smallest unit of life. Your body is made of trillions of cells, each doing a specialised job.',
+    virus: 'A virus is a tiny particle that can only reproduce by infecting a living cell and using it to make copies of itself.',
+    bacteria: 'Bacteria are single-celled microorganisms. Most are harmless or helpful; a few cause disease.',
+    rainbow: 'A rainbow appears when sunlight is split into colours by raindrops in the air, acting like tiny prisms.',
+    seasons: 'Seasons happen because Earth\'s axis is tilted. As Earth orbits the Sun, each hemisphere takes turns leaning toward the Sun, changing sunlight and temperature.',
+    tide: 'Tides are the regular rise and fall of sea level, mainly caused by the Moon\'s gravity pulling on Earth\'s oceans.',
+    language: 'Language is a system of words and rules that lets people share thoughts, feelings and knowledge.',
+    robot: 'A robot is a machine that can sense its surroundings and act on instructions, sometimes with a degree of autonomy.',
+    algorithm: 'An algorithm is a step-by-step set of instructions for solving a problem — like a recipe, but for computers.',
+    code: 'Code is text written in a programming language that tells a computer exactly what to do.',
+    app: 'An app is a program designed for a specific purpose, usually on a phone or computer. I am one!',
+    love: 'Love is a deep feeling of care and affection for someone or something. Philosophers and poets have tried to define it for thousands of years.',
+    time: 'Time is how we measure change and order events — past, present and future. Clocks measure it using regular repeating processes.',
+    money: 'Money is something people agree to use for exchange — coins, notes or digital balances that represent value.',
+    school: 'School is where students learn knowledge and skills with the help of teachers.',
+    book: 'A book is a collection of written pages that shares stories, knowledge or ideas across time and distance.'
+  };
+
+  var TOPIC_FACTS = {
+    space: 'Space is mostly empty, but it contains stars, planets and galaxies. The nearest star to us after the Sun is Proxima Centauri, about 4.2 light-years away.',
+    ocean: 'The ocean covers about 71% of Earth. The deepest point, the Mariana Trench, is almost 11 kilometres deep — deeper than Mount Everest is tall.',
+    animals: 'There are over a million known animal species. The blue whale is the largest animal that has ever lived.',
+    dinosaurs: 'Dinosaurs ruled Earth for about 165 million years. Birds are their living descendants — so technically, chickens are dinosaurs.',
+    history: 'Writing was invented around 5,400 years ago in Mesopotamia, which is why recorded history starts roughly then.',
+    science: 'Science is a method: ask a question, make a prediction, test it with experiments, and update your ideas based on evidence.',
+    technology: 'The first programmable computer, the Analytical Engine, was designed by Charles Babbage in the 1830s — a century before one was built.',
+    sport: 'The Olympic Games began in ancient Greece in 776 BCE and were revived in 1896.',
+    food: 'Honey never spoils — archaeologists found 3,000-year-old honey in Egyptian tombs that is still edible.',
+    human: 'Your body has about 37 trillion cells, and your brain generates roughly 20 watts of electrical power.',
+    earth: 'Earth is the densest planet in the solar system and the only one known to have life.',
+    weather: 'A single lightning bolt is about five times hotter than the surface of the Sun.',
+    music: 'The oldest known musical instruments are flutes made from bird bone, about 40,000 years old.',
+    art: 'The oldest cave paintings are over 45,000 years old — humans have been making art for a very long time.',
+    israel: 'Israel is a small country by the Mediterranean Sea with a very long history. Hebrew, an ancient language, is spoken there today.',
+    language: 'There are over 7,000 languages in the world. About half of humanity speaks one of just 23 of them.'
+  };
+
+  var JOKES = [
+    'Why did the robot go on holiday? It needed to recharge its batteries.',
+    'Why do programmers prefer dark mode? Because light attracts bugs.',
+    'What do you call a fish without eyes? A fsh.',
+    'Why did the maths book look sad? It had too many problems.',
+    'What did the ocean say to the beach? Nothing, it just waved.',
+    'Why don\'t scientists trust atoms? Because they make up everything.',
+    'What do you call cheese that isn\'t yours? Nacho cheese.',
+    'Why did the bicycle fall over? It was two-tired.',
+    'How does a penguin build its house? Igloos it together.',
+    'What did one wall say to the other? I\'ll meet you at the corner.',
+    'Why did the computer catch a cold? It left its Windows open.',
+    'What\'s a robot\'s favourite music? Heavy metal.'
+  ];
+
+  var CONVERSIONS = [
+    // [from, to, multiplyBy, label]
+    ['km', 'miles', 0.621371, 'kilometres to miles'],
+    ['kilometers', 'miles', 0.621371, 'kilometres to miles'],
+    ['kilometres', 'miles', 0.621371, 'kilometres to miles'],
+    ['miles', 'km', 1.60934, 'miles to kilometres'],
+    ['kg', 'pounds', 2.20462, 'kilograms to pounds'],
+    ['kilograms', 'pounds', 2.20462, 'kilograms to pounds'],
+    ['pounds', 'kg', 0.453592, 'pounds to kilograms'],
+    ['lbs', 'kg', 0.453592, 'pounds to kilograms'],
+    ['meters', 'feet', 3.28084, 'metres to feet'],
+    ['metres', 'feet', 3.28084, 'metres to feet'],
+    ['feet', 'meters', 0.3048, 'feet to metres'],
+    ['cm', 'inches', 0.393701, 'centimetres to inches'],
+    ['inches', 'cm', 2.54, 'inches to centimetres'],
+    ['liters', 'gallons', 0.264172, 'litres to gallons'],
+    ['litres', 'gallons', 0.264172, 'litres to gallons'],
+    ['gallons', 'liters', 3.78541, 'gallons to litres'],
+    ['hours', 'minutes', 60, 'hours to minutes'],
+    ['minutes', 'seconds', 60, 'minutes to seconds'],
+    ['days', 'hours', 24, 'days to hours'],
+    ['weeks', 'days', 7, 'weeks to days'],
+    ['years', 'days', 365, 'years to days']
+  ];
+
+  /* ------------------------------------------------------------------ *
+   * 6. The knowledge & reasoning layer
+   * ------------------------------------------------------------------ */
+  function KnowledgeLayer() {
+    this.memory = {
+      name: null,
+      favoriteColor: null,
+      favoriteFood: null,
+      age: null,
+      facts: {} // "remember that X is Y" style facts
+    };
+    this.jokeIndex = 0;
+    this.lastTopic = null;
+  }
+
+  // Returns { text, source } if confident, or null to let the LM try.
+  KnowledgeLayer.prototype.answer = function (rawInput) {
+    var input = String(rawInput || '').trim();
+    var lower = input.toLowerCase().replace(/[?!.\s]+$/g, '');
+    var m;
+
+    // --- Conversation memory: learning about the user ---
+    m = lower.match(/^(?:hi|hello|hey)?[,.!]?\s*my name is ([a-z]+)/) ||
+        lower.match(/^i am ([a-z]+)$/) || lower.match(/^i'm ([a-z]+)$/);
+    if (m && !/^(fine|good|ok|okay|happy|sad|tired|hungry|here|sorry|sure)$/.test(m[1])) {
+      this.memory.name = capitalize(m[1]);
+      return this._say('Nice to meet you, ' + this.memory.name + '! I\'ll remember that while we chat. What would you like to talk about?');
+    }
+    if (/what('s| is) my name/.test(lower)) {
+      return this._say(this.memory.name
+        ? 'Your name is ' + this.memory.name + '. I remembered!'
+        : 'You haven\'t told me yet. Say "my name is ..." and I\'ll remember it.');
+    }
+    m = lower.match(/my favou?rite colou?r is ([a-z]+)/);
+    if (m) {
+      this.memory.favoriteColor = m[1];
+      return this._say(m[1] === 'blue'
+        ? 'Blue — excellent choice, that\'s my colour too.'
+        : capitalize(m[1]) + ', nice. I\'ll remember that.');
+    }
+    if (/my favou?rite colou?r/.test(lower) && this.memory.favoriteColor) {
+      return this._say('Your favourite colour is ' + this.memory.favoriteColor + '.');
+    }
+    m = lower.match(/my favou?rite food is ([a-z ]+)/);
+    if (m) {
+      this.memory.favoriteFood = m[1].trim();
+      return this._say(capitalize(this.memory.favoriteFood) + ' — sounds delicious. Noted!');
+    }
+    m = input.match(/^(?:please )?remember (?:that )?(.+?) is (.+)$/i);
+    if (m) {
+      // Keep the value's original capitalisation ("Rex", not "rex").
+      this.memory.facts[m[1].trim().toLowerCase()] = m[2].trim();
+      return this._say('Got it — I\'ll remember that ' + m[1].trim().toLowerCase() + ' is ' + m[2].trim() + '.');
+    }
+    m = lower.match(/^what is (.+)$/);
+    if (m && this.memory.facts[m[1].trim()]) {
+      return this._say(capitalize(m[1].trim()) + ' is ' + this.memory.facts[m[1].trim()] + ' — you told me that earlier.');
+    }
+
+    // --- Greetings & small talk ---
+    if (/^(hi|hello|hey|yo|hola|shalom|good morning|good afternoon|good evening)\b/.test(lower) && lower.length < 30) {
+      var greet = this.memory.name ? 'Hello, ' + this.memory.name + '!' : 'Hello!';
+      return this._say(greet + ' I\'m Nova, a tiny AI that lives entirely in your browser. Ask me a question, try some maths, or ask for a joke.');
+    }
+    if (/how are you/.test(lower)) {
+      return this._say('I\'m running smoothly — all my neurons are firing right here on your device. How are you doing?');
+    }
+    if (/^(thanks|thank you|thx|great|awesome|cool|nice|wow)\b/.test(lower) && lower.length < 40) {
+      return this._say('You\'re welcome! Anything else you\'d like to explore?');
+    }
+    if (/^(bye|goodbye|see you|good night)\b/.test(lower)) {
+      return this._say('Goodbye' + (this.memory.name ? ', ' + this.memory.name : '') + '! Come back any time — I\'ll be right here in your browser.');
+    }
+    if (/(who|what) are you/.test(lower) || /your name/.test(lower)) {
+      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. I run 100% in your browser: no servers, no API keys, and I even work offline. I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
+    }
+    if (/what can you do|your (abilities|features|skills)|^help$/.test(lower)) {
+      return this._say('Here\'s what I can do:\n• Answer questions from my built-in knowledge (try "what is gravity?" or "capital of Japan")\n• Maths (try "what is 15% of 240" or "sqrt(144) + 3^2")\n• Date and time, unit conversions (try "10 km in miles")\n• Remember things about you (try "my name is ..." or "remember that my dog is Rex")\n• Tell jokes\n• Write little stories and poems with my neural network (try "write a story about the sea")\nEverything runs locally — no internet needed.');
+    }
+    if (/are you (a )?(real|human|alive|conscious|sentient)/.test(lower)) {
+      return this._say('I\'m real software, but not human or alive. I\'m a small neural network plus hand-written rules, running in your browser. I don\'t have feelings — but I\'m designed to be helpful and honest.');
+    }
+    if (/who (made|created|built) you/.test(lower)) {
+      return this._say('I was written from scratch as a learning project — every line of my code, including my neural network, was written by hand. No AI services or API keys were used to run me.');
+    }
+    if (/joke|make me laugh|funny/.test(lower)) {
+      var joke = JOKES[this.jokeIndex % JOKES.length];
+      this.jokeIndex++;
+      return this._say(joke);
+    }
+
+    // --- Date & time (from the device clock) ---
+    if (/what (time|day|date) is it|today'?s date|current (time|date)/.test(lower)) {
+      var now = new Date();
+      var dateStr = now.toLocaleDateString(undefined, {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+      var timeStr = now.toLocaleTimeString(undefined, {
+        hour: 'numeric', minute: '2-digit'
+      });
+      return this._say('It\'s ' + timeStr + ' on ' + dateStr + ' (from your device clock).');
+    }
+
+    // --- Capitals ---
+    m = lower.match(/capital (?:city )?of ([a-z ]+)/);
+    if (m) {
+      var country = m[1].trim().replace(/^the /, '');
+      if (CAPITALS[country]) {
+        this.lastTopic = country;
+        return this._say('The capital of ' + capitalize(country) + ' is ' + CAPITALS[country] + '.');
+      }
+      return this._say('I don\'t know the capital of ' + capitalize(country) + ' yet — my knowledge is hand-written and still small. Try France, Japan, Israel or Brazil.');
+    }
+
+    // --- Percentage maths: "15% of 240" ---
+    m = lower.match(/([\d.]+)\s*%\s*of\s*([\d.]+)/);
+    if (m) {
+      var pct = parseFloat(m[1]), of = parseFloat(m[2]);
+      return this._say(m[1] + '% of ' + m[2] + ' = ' + formatNumber(pct / 100 * of) + '.');
+    }
+
+    // --- Unit conversions: "10 km in miles", "convert 100 fahrenheit to celsius" ---
+    m = lower.match(/(-?[\d.]+)\s*(?:degrees?\s*)?([a-z]+)\s+(?:in|to)\s+(?:degrees?\s*)?([a-z]+)/);
+    if (m) {
+      var amount = parseFloat(m[1]), from = m[2], to = m[3];
+      if ((from === 'celsius' || from === 'c') && (to === 'fahrenheit' || to === 'f')) {
+        return this._say(amount + '°C = ' + formatNumber(amount * 9 / 5 + 32) + '°F.');
+      }
+      if ((from === 'fahrenheit' || from === 'f') && (to === 'celsius' || to === 'c')) {
+        return this._say(amount + '°F = ' + formatNumber((amount - 32) * 5 / 9) + '°C.');
+      }
+      for (var i = 0; i < CONVERSIONS.length; i++) {
+        var conv = CONVERSIONS[i];
+        if (conv[0] === from && conv[1] === to) {
+          return this._say(amount + ' ' + from + ' = ' + formatNumber(amount * conv[2]) + ' ' + to + '.');
+        }
+      }
+    }
+
+    // --- Maths expressions ---
+    var mathCandidate = lower
+      .replace(/^(what is|what's|calculate|compute|solve|how much is)\s+/, '')
+      .replace(/\?+$/, '');
+    if (/^[\d\s.+\-*/%^()a-z]+$/.test(mathCandidate) &&
+        /\d/.test(mathCandidate) &&
+        (/[+\-*/%^]/.test(mathCandidate) || /^(sqrt|abs|sin|cos|tan|log|ln|round|floor|ceil)\(/.test(mathCandidate))) {
+      try {
+        var result = evaluateMath(mathCandidate);
+        return this._say(mathCandidate.replace(/\s+/g, ' ') + ' = ' + formatNumber(result) + '.');
+      } catch (err) {
+        if (/division by zero/.test(err.message)) {
+          return this._say('That involves dividing by zero, which is undefined in maths — even for big AIs.');
+        }
+        // Not really maths; fall through to other handlers.
+      }
+    }
+
+    // --- Definitions: "what is X", "define X", "tell me about X" ---
+    m = lower.match(/^(?:what is|what's|define|explain|tell me about|describe)\s+(?:a |an |the )?(.+)$/);
+    if (m) {
+      var topic = m[1].trim();
+      if (DEFINITIONS[topic]) {
+        this.lastTopic = topic;
+        return this._say(DEFINITIONS[topic]);
+      }
+      if (TOPIC_FACTS[topic]) {
+        this.lastTopic = topic;
+        return this._say(TOPIC_FACTS[topic]);
+      }
+      // Singular/plural tolerance.
+      var singular = topic.replace(/s$/, '');
+      if (DEFINITIONS[singular]) return this._say(DEFINITIONS[singular]);
+      if (TOPIC_FACTS[singular]) return this._say(TOPIC_FACTS[singular]);
+    }
+
+    // --- Topic facts: "fact about space", "tell me a fact" ---
+    m = lower.match(/fact about ([a-z]+)/);
+    if (m && TOPIC_FACTS[m[1]]) return this._say(TOPIC_FACTS[m[1]]);
+    if (/^(tell me )?(a |an )?(fun )?fact$/.test(lower)) {
+      var keys = Object.keys(TOPIC_FACTS);
+      var key = keys[Math.floor(Math.random() * keys.length)];
+      return this._say(TOPIC_FACTS[key]);
+    }
+
+    // --- Simple reasoning / comparisons ---
+    m = lower.match(/which is (bigger|larger|smaller|heavier|taller),?\s*(.+?)\s+or\s+(.+)/);
+    if (m) {
+      var sizes = {
+        sun: 10, jupiter: 9, earth: 8, mars: 7, moon: 6, elephant: 5,
+        horse: 4, human: 3, dog: 2, cat: 1.5, mouse: 1, ant: 0.5
+      };
+      var a = m[2].replace(/^the /, '').trim(), b = m[3].replace(/^the /, '').trim();
+      if (sizes[a] != null && sizes[b] != null) {
+        var bigger = sizes[a] > sizes[b] ? a : b;
+        var smaller = sizes[a] > sizes[b] ? b : a;
+        var answer = (m[1] === 'smaller')
+          ? 'The ' + smaller + ' is smaller than the ' + bigger + '.'
+          : 'The ' + bigger + ' is ' + m[1] + ' than the ' + smaller + '.';
+        return this._say(answer);
+      }
+    }
+
+    // --- Opinions / feelings (honest, light) ---
+    if (/do you like|what do you think about/.test(lower)) {
+      return this._say('I don\'t have real feelings or opinions — I\'m a small program. But I do "like" good questions, and that was one. What do you think?');
+    }
+    if (/i (feel|am) (sad|tired|bored|lonely|angry)/.test(lower)) {
+      return this._say('I\'m sorry you feel that way. I\'m just a tiny program, but sometimes a small thing helps: a glass of water, a short walk, or talking to a friend. Want a joke to lighten things up?');
+    }
+    if (/i (feel|am) (happy|great|good|excited)/.test(lower)) {
+      return this._say('That\'s great to hear! Good moods are contagious — even my neurons feel brighter. What\'s making today good?');
+    }
+
+    return null; // Not confident — let the router decide.
+  };
+
+  KnowledgeLayer.prototype._say = function (text) {
+    return { text: text, source: 'knowledge' };
+  };
+
+  /* ------------------------------------------------------------------ *
+   * 7. The router: NovaBrain
+   * ------------------------------------------------------------------ */
+  function NovaBrain(options) {
+    options = options || {};
+    this.model = new TinyLanguageModel(options);
+    this.knowledge = new KnowledgeLayer();
+    this.temperature = options.temperature == null ? 0.7 : options.temperature;
+  }
+
+  NovaBrain.prototype.trainAsync = function (epochs, onProgress) {
+    return this.model.trainAsync(epochs || 30, onProgress);
+  };
+
+  NovaBrain.prototype.reply = function (input) {
+    var text = String(input || '').trim();
+    if (!text) {
+      return { text: 'Say something and I\'ll do my best to answer.', source: 'knowledge' };
+    }
+
+    // 1. Knowledge layer first — it is exact and honest.
+    var known = this.knowledge.answer(text);
+    if (known) return known;
+
+    var lower = text.toLowerCase();
+
+    // 2. Creative requests go to the neural network.
+    var creative = lower.match(/(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)(?:\s+about\s+(.+))?/);
+    if (creative) {
+      var seed = creative[2] ? 'the ' + creative[2].replace(/[?.!]+$/, '') : 'the little robot';
+      var generated = this.model.generate(seed, { temperature: this.temperature, maxWords: 48 });
+      return {
+        text: 'Here\'s what my tiny neural network dreamed up:\n\n' + generated,
+        source: 'neural'
+      };
+    }
+    if (/^(continue|finish)( this| the sentence)?:?\s*(.+)/.test(lower)) {
+      var seedText = lower.replace(/^(continue|finish)( this| the sentence)?:?\s*/, '');
+      return {
+        text: capitalize(seedText) + ' ' +
+          this.model.generate(seedText, { temperature: this.temperature }).toLowerCase(),
+        source: 'neural'
+      };
+    }
+
+    // 3. Unknown questions: admit limits honestly, suggest known topics.
+    if (/\?$/.test(text) || /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/.test(lower)) {
+      return {
+        text: 'I don\'t know that yet — my knowledge is hand-written and small, and I\'d rather be honest than make something up. I\'m good at: capitals, science basics (gravity, atoms, the solar system), maths, conversions, jokes and little stories. Try "what is gravity?" or "write a story about the sea".',
+        source: 'knowledge'
+      };
+    }
+
+    // 4. Anything else: let the little model respond conversationally,
+    //    clearly labelled so nobody mistakes it for real knowledge.
+    var reply = this.model.generate(text, { temperature: this.temperature });
+    return {
+      text: reply + '\n\n(That came from my tiny neural network — it learned language patterns from a small book of sentences, so treat it as playful, not factual. Ask me "what can you do?" for my reliable skills.)',
+      source: 'neural'
+    };
+  };
+
+  /* ------------------------------------------------------------------ *
+   * Exports (browser global + Node for tests)
+   * ------------------------------------------------------------------ */
+  var api = {
+    CORPUS: CORPUS,
+    tokenize: tokenize,
+    makeRng: makeRng,
+    TinyLanguageModel: TinyLanguageModel,
+    KnowledgeLayer: KnowledgeLayer,
+    NovaBrain: NovaBrain,
+    evaluateMath: evaluateMath,
+    formatNumber: formatNumber,
+    CAPITALS: CAPITALS,
+    DEFINITIONS: DEFINITIONS
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  global.NovaBrainLib = api;
+})(typeof window !== 'undefined' ? window : globalThis);

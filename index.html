@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Nova — a tiny AI that lives entirely in your browser. No keys, no servers. A hand-written neural network plus a knowledge layer, 100% offline.">
+<meta name="theme-color" content="#0b0e1a">
+<title>Nova — a tiny AI in your browser</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23b18cff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <div>
+        <div class="brand-name">Nova</div>
+        <div class="brand-tag">A tiny AI in your browser</div>
+      </div>
+    </div>
+
+    <button class="new-chat" id="newChatBtn" type="button">+ New chat</button>
+
+    <div class="side-section">
+      <h2>Brain status</h2>
+      <div class="brain-card">
+        <div class="brain-row">
+          <span class="dot" id="brainDot"></span>
+          <span id="brainStatus">Waking up…</span>
+        </div>
+        <div class="progress" aria-hidden="true"><div class="progress-bar" id="trainBar"></div></div>
+        <canvas id="lossCanvas" width="220" height="44" aria-label="Training loss graph"></canvas>
+        <div class="brain-stats" id="brainStats"></div>
+      </div>
+    </div>
+
+    <div class="side-section">
+      <h2>Creativity</h2>
+      <label class="slider-label" for="tempSlider">
+        <span>Careful</span><span>Wild</span>
+      </label>
+      <input type="range" id="tempSlider" min="0.3" max="1.2" step="0.05" value="0.7">
+      <p class="side-note">Controls how adventurous my neural network is when it writes stories.</p>
+    </div>
+
+    <div class="side-section side-foot">
+      <p><strong>No keys. No servers.</strong><br>
+      My brain is code written from scratch — a small neural network that
+      trains on your device, plus hand-written knowledge. Nothing you type
+      leaves this page.</p>
+      <p class="honest">Honest note: I’m a tiny learning project, not a
+      Gemini-class AI. I’ll tell you when I don’t know something.</p>
+    </div>
+  </aside>
+  <div class="scrim" id="scrim" hidden></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
+      <div class="topbar-title">Nova <span class="pill">offline · no API keys</span></div>
+      <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
+    </header>
+
+    <section class="chat" id="chat" aria-live="polite"></section>
+
+    <div class="composer-wrap">
+      <div class="suggestions" id="suggestions"></div>
+      <form class="composer" id="composer">
+        <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send"></textarea>
+        <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">↑</button>
+      </form>
+      <p class="composer-note">Nova runs 100% on your device. It can be wrong — check important facts.</p>
+    </div>
+  </main>
+</div>
+<script src="brain.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

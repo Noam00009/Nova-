@@ -1,0 +1,130 @@
+# Nova ✦ — a tiny AI that lives entirely in your browser
+
+**No keys, no servers.** Nova is an AI chat app written completely from
+scratch. There are no API keys, no AI services, and no network calls —
+everything runs locally in your browser, and it even works offline.
+
+> Live version: _(added after deployment)_
+
+## The honest bit first
+
+Nova is **not** Gemini or ChatGPT, and it doesn't pretend to be. Those
+models have trillions of parameters and were trained on huge computer
+clusters with a large fraction of the internet. Nova has about **19,000
+parameters** and learns from a few kilobytes of sentences, on your device,
+in a few seconds. It will not know yesterday's news, write your homework
+essay, or reason like a big model — and when it doesn't know something,
+it says so instead of making it up.
+
+What Nova *is*: a real, working demonstration of how AI chat works under
+the hood, built from code you can read, change and teach.
+
+## How the brain works
+
+Nova has two parts that work together (`brain.js`):
+
+### 1. A tiny neural language model (written from scratch)
+
+- **Architecture:** each of the previous 4 words becomes an *embedding*
+  (a list of 16 numbers the network learns); the embeddings are
+  concatenated, passed through a hidden layer of 48 neurons with a `tanh`
+  activation, then a softmax output layer that gives a probability for
+  every word in its vocabulary (~250 words) being next.
+- **Training:** when you open the page, the network trains itself by
+  *backpropagation* with the Adam optimiser on an embedded corpus of
+  English sentences (science, everyday life, little stories). You can
+  watch the training loss fall in the sidebar — that's the network
+  getting better at predicting the next word. Training is chunked so the
+  page stays responsive, and chat works immediately.
+- **Generation:** to write a story or poem, Nova repeatedly predicts the
+  next word and samples from the probabilities. A "creativity"
+  (temperature) slider controls how adventurous it is. The output is
+  playful and sometimes wobbly — that's what a 19k-parameter brain sounds
+  like, and Nova labels it as neural-network output.
+
+### 2. A hand-written knowledge & reasoning layer
+
+This is what makes Nova feel useful day to day:
+
+- Curated facts: capitals of ~60 countries, definitions (gravity, DNA,
+  black holes, neural networks…), topic facts
+- Intent matching: greetings, "who are you", "what can you do", jokes,
+  feelings, help
+- A safe maths parser (recursive descent — no `eval`, arbitrary code
+  cannot run): `2+3*4`, `sqrt(144)`, `15% of 240`
+- Date/time from your device clock, unit conversions (`10 km in miles`,
+  `100 celsius to fahrenheit`)
+- Conversation memory: "my name is …", "my favourite colour is …",
+  "remember that my dog is Rex"
+
+### The router
+
+Knowledge first (exact and honest) → creative requests go to the neural
+network (clearly labelled) → unknown questions get an honest "I don't
+know yet" with suggestions, never a hallucinated answer.
+
+## Try asking
+
+- `What can you do?`
+- `What is gravity?` · `Capital of Japan`
+- `What is 15% of 240?` · `sqrt(144) + 3^2`
+- `10 km in miles`
+- `My name is …` then `What is my name?`
+- `Tell me a joke`
+- `Write a story about the sea`
+
+## Run it
+
+- **Easiest:** open `nova-standalone.html` — the whole app in one file.
+  Works from your files, email it to a friend, no server needed.
+- **Or** open `index.html` (some browsers restrict local files; if the
+  chat doesn't load, serve the folder): `npx serve .` or
+  `python3 -m http.server` then visit the local address.
+
+## Teach it more
+
+- **More language:** add sentences to `CORPUS` in `brain.js`. Reuse words
+  where you can — a smaller vocabulary trains faster and learns better.
+  Words that appear only once are ignored by design.
+- **More knowledge:** add entries to `CAPITALS`, `DEFINITIONS` or
+  `TOPIC_FACTS` in `brain.js`. That's literally how you grow a small
+  AI's knowledge by hand.
+- After editing, rebuild the single file: `node build-standalone.mjs`
+- Run the tests: `node tests.mjs`
+
+## Files
+
+| File | What it is |
+|---|---|
+| `index.html` | Page structure |
+| `styles.css` | Dark chat UI, mobile-friendly, system fonts only |
+| `brain.js` | The AI: neural network + knowledge layer + router |
+| `app.js` | Chat interface, streaming effect, brain-status display |
+| `nova-standalone.html` | Everything inlined into one shareable file |
+| `build-standalone.mjs` | Regenerates the standalone file |
+| `tests.mjs` | Headless tests (maths, knowledge, memory, training, no-network scan) |
+| `render.yaml` | Render static-site config for free deployment |
+
+## Deploy free
+
+**Render (static site):** this repo includes `render.yaml`. In Render:
+New → Static Site → connect this repo → it publishes the repo root, no
+build command needed. Or use the Blueprint flow with `render.yaml`.
+
+**GitHub Pages:** Settings → Pages → deploy from branch `main`, root
+folder. Done.
+
+## Privacy
+
+Nothing you type leaves your device. There is no analytics, no tracking,
+and no server to send anything to. Conversation memory lives only in the
+page and disappears on reload.
+
+## Ideas to grow Nova next
+
+1. Bigger corpus + a second hidden layer (watch training time on phones)
+2. Attention instead of concatenated embeddings — the core idea behind
+   transformers, at toy scale
+3. Save the trained weights to `localStorage` so it doesn't retrain
+4. More knowledge: countries, elements, famous people, Hebrew phrases
+5. Voice input/output with the browser's built-in speech APIs (still no keys)

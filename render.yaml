@@ -1,0 +1,7 @@
+# Render static site for Nova — no build step, publish the repo root.
+services:
+  - type: web
+    name: nova-ai
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
