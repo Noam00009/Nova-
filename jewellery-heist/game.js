@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
@@ -1419,6 +1421,7 @@ function selectHero(i){
   body.add(duffel,shoulderStrap);
   if(window.__weaponModels) for(const w of window.__weaponModels) handR.add(w);
   document.querySelectorAll('.charBtn').forEach((b,j)=>b.classList.toggle('selected',j===i));
+  if(window.__realHeroSelect) window.__realHeroSelect(i);
 }
 selectHero(0);
 document.querySelectorAll('.charBtn').forEach((b,i)=>b.addEventListener('click',()=>selectHero(i)));
@@ -1668,6 +1671,313 @@ const npcs=NPC_DEFS.map((d,i)=>{
   npcs[0].phoneProp=phoneProp; npcs[0].phoneGlow=phoneGlow;
   phoneProp.visible=false; phoneGlow.visible=false;
 }
+
+// ---------- real rigged 3D human models (glTF) ----------
+// Models: three.js examples (Mixamo characters, MIT-licensed repo):
+// Xbot (male), Michelle (female, textured), Soldier (armoured guard).
+// The primitive people above remain only as an offline/CDN fallback.
+const MODEL_BASE='https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/';
+let realReady=false, realFailed=false;
+let playerReal=[], npcReal=[];
+const _v1=V3(),_v2=V3(),_v3=V3(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_q3=new THREE.Quaternion();
+function findBone(root,name){
+  let found=null;
+  root.traverse(o=>{ if(!found&&o.isBone&&o.name.replace(/[^a-zA-Z]/g,'').endsWith(name)) found=o; });
+  return found;
+}
+// Paint clothing zones onto the Xbot surface by bind-pose position, so the
+// realistic body wears a suit / varsity / denim outfit with skin head+hands.
+function paintOutfit(geo,o){
+  const g=geo.clone(), pos=g.attributes.position, n=pos.count;
+  const col=new Float32Array(n*3), c=new THREE.Color();
+  const skin=new THREE.Color(o.skin), top=new THREE.Color(o.top), sleeve=new THREE.Color(o.sleeve??o.top),
+        shirt=new THREE.Color(o.shirt??o.top), bottom=new THREE.Color(o.bottom),
+        shoe=new THREE.Color(o.shoe), hair=new THREE.Color(o.hair);
+  for(let i=0;i<n;i++){
+    const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i), ax=Math.abs(x);
+    if(y<.115) c.copy(shoe);
+    else if(y<.99) c.copy(bottom);
+    else if(ax>.66&&y>1.3&&y<1.58) c.copy(skin);                    // hands
+    else if(ax>.2&&y>1.3&&y<1.58) c.copy(sleeve);                   // arms
+    else if(y>=1.52){                                                // head + neck
+      c.copy(skin);
+      if(y>1.695&&z<.035) c.copy(hair);                              // hair zone
+      if(o.beard&&y<1.635&&z>.03&&ax<.075) c.copy(hair);             // beard zone
+    }
+    else if(ax<.062&&z>.045&&y>1.1) c.copy(shirt);                   // shirt front
+    else c.copy(top);
+    const v=.94+((i*2654435761)%100)/100*.1;                         // fabric variation
+    col[i*3]=c.r*v; col[i*3+1]=c.g*v; col[i*3+2]=c.b*v;
+  }
+  g.setAttribute('color',new THREE.BufferAttribute(col,3));
+  return g;
+}
+function headProps(bone,o){
+  // props ride the head bone; bone space is centimetres, so scale x100
+  const grp=new THREE.Group(); grp.scale.setScalar(100); bone.add(grp);
+  const hairM=new THREE.MeshStandardMaterial({color:o.hair,roughness:.85});
+  if(o.hairStyle==='slick'||o.hairStyle==='bun'||o.hairStyle==='long'){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.118,24,16,0,Math.PI*2,0,Math.PI*.55),hairM);
+    cap.scale.set(.92,1.05,1); cap.position.set(0,.105,-.018); cap.rotation.x=-.22;
+    cap.castShadow=true; grp.add(cap);
+  } else if(o.hairStyle==='buzz'){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.112,24,16,0,Math.PI*2,0,Math.PI*.62),hairM);
+    cap.scale.set(.92,1.02,1); cap.position.set(0,.098,-.012); grp.add(cap);
+  }
+  if(o.beard){
+    const beard=new THREE.Mesh(new THREE.SphereGeometry(.085,18,12),hairM);
+    beard.scale.set(.95,.85,.8); beard.position.set(0,-.015,.045); grp.add(beard);
+  }
+  // eyes + brows on the smooth realistic head
+  const eyeM=new THREE.MeshStandardMaterial({color:0x1a120c,roughness:.25});
+  for(const sx of [-1,1]){
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.0115,12,10),eyeM);
+    eye.position.set(sx*.033,.088,.102); grp.add(eye);
+    const brow=box(.038,.008,.01,hairM,sx*.034,.112,.1,false);
+    brow.rotation.z=sx*-.18; grp.add(brow);
+    const ear=new THREE.Mesh(new THREE.SphereGeometry(.02,10,8),
+      new THREE.MeshStandardMaterial({color:o.skin,roughness:.6}));
+    ear.scale.set(.45,1,.7); ear.position.set(sx*.093,.075,-.005); grp.add(ear);
+  }
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.016,.05,10),
+    new THREE.MeshStandardMaterial({color:o.skin,roughness:.6}));
+  nose.position.set(0,.055,.112); nose.rotation.x=Math.PI/2+.25; grp.add(nose);
+  return grp;
+}
+function makeRealChar(gltf,clips,o){
+  const root=SkeletonUtils.clone(gltf.scene);
+  const wrap=new THREE.Group(); wrap.add(root);
+  wrap.scale.setScalar(o.scale||1);
+  root.traverse(m=>{
+    if(!m.isMesh) return;
+    m.frustumCulled=false; m.castShadow=true; m.receiveShadow=false;
+    if(/joints/i.test(m.name)){ m.visible=false; return; }        // robot joint spheres
+    if(o.paint){ m.geometry=paintOutfit(m.geometry,o.paint);
+      m.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,envMapIntensity:.55}); }
+    else if(o.tint){ m.material=m.material.clone(); m.material.color=new THREE.Color(o.tint);
+      m.material.roughness=.68; }
+  });
+  const bones={};
+  for(const bn of ['Hips','Spine','Spine2','Neck','Head','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot'])
+    bones[bn]=findBone(root,bn);
+  if(o.headProps&&bones.Head) headProps(bones.Head,o.headProps);
+  // retargeted clips address .bones[...] so their mixer must root at the skinned mesh
+  let mixerRoot=root;
+  if(o.mixerMesh) root.traverse(m=>{ if(m.isSkinnedMesh&&mixerRoot===root) mixerRoot=m; });
+  const mixer=new THREE.AnimationMixer(mixerRoot);
+  const actions={};
+  for(const clip of clips){
+    const key=clip.name.toLowerCase();
+    const a=mixer.clipAction(clip); a.enabled=true; a.setEffectiveWeight(0); a.play();
+    actions[key]=a;
+  }
+  const idle=actions.idle||Object.values(actions)[0];
+  if(idle) idle.setEffectiveWeight(1);
+  return {wrap,root,mixer,actions,bones,current:'idle',speed:0,crouch:0,hands:0,procedural:!!o.procedural};
+}
+function fadeTo(ch,name,rate=1){
+  const next=ch.actions[name]||ch.actions.idle;
+  if(!next) return;
+  next.timeScale=rate;
+  if(ch.current===name) return;
+  const prev=ch.actions[ch.current];
+  next.reset(); next.setEffectiveWeight(1); next.fadeIn(.28); next.play();
+  if(prev&&prev!==next) prev.fadeOut(.28);
+  ch.current=name;
+}
+// Rotate a bone so its child direction points along a world direction.
+// Works regardless of Mixamo local-axis conventions.
+function aimBone(bone,child,dirWorld,weight){
+  if(!bone||!child||weight<=0) return;
+  bone.updateWorldMatrix(true,false); child.updateWorldMatrix(true,false);
+  bone.getWorldPosition(_v1); child.getWorldPosition(_v2);
+  _v3.subVectors(_v2,_v1).normalize();
+  _q1.setFromUnitVectors(_v3,dirWorld.clone().normalize());
+  _q2.identity().slerp(_q1,clamp(weight,0,1));
+  bone.getWorldQuaternion(_q3);
+  _q3.premultiply(_q2);
+  bone.parent.getWorldQuaternion(_q1).invert();
+  bone.quaternion.copy(_q1.multiply(_q3));
+}
+const PLAYER_OUTFITS=[
+  {skin:0xdfae87,top:0x2b2e36,sleeve:0x2b2e36,shirt:0xcfd9e2,bottom:0x262932,shoe:0x1c1512,hair:0x2e2018},
+  {skin:0x7c4c30,top:0x1e6b3a,sleeve:0xe3ddcc,shirt:0xf0eee8,bottom:0x2e3440,shoe:0xe8e6e1,hair:0x100c0a},
+  {skin:0xd8a37c,top:0x33506e,sleeve:0x33506e,shirt:0xe6e2d8,bottom:0x2c3e55,shoe:0x3a2a1c,hair:0x3a2a1c,beard:true},
+];
+const NPC_REAL=[
+  {model:'michelle',tint:0xf3d9de,scale:1.09},                                  // customer, rose tint
+  {model:'xbot',scale:.99,paint:{skin:0x8a5a3c,top:0x24507e,sleeve:0xe3ddcc,shirt:0xf0eee8,bottom:0x33363d,shoe:0xe8e6e1,hair:0x100c0a},
+   headProps:{hair:0x100c0a,hairStyle:'buzz',skin:0x8a5a3c}},                    // varsity customer
+  {model:'michelle',tint:0xd9e4f2,scale:1.06},                                   // customer, blue tint
+  {model:'xbot',scale:.98,paint:{skin:0xc98d64,top:0x3c4a5a,sleeve:0x3c4a5a,shirt:0xd8d4cc,bottom:0x2b2d33,shoe:0x1c1c20,hair:0x222222},
+   headProps:{hair:0x222222,hairStyle:'slick',skin:0xc98d64}},                   // denim customer
+  {model:'michelle',tint:0xffffff,scale:1.08},                                  // assistant
+  {model:'soldier',tint:0x8fa3c8,scale:1.0},                                    // guard, navy armour
+];
+async function loadRealCharacters(){
+  const manager=new THREE.LoadingManager();
+  const note=$('loadNote'), btn=$('btnStart');
+  manager.onProgress=(url,loaded,total)=>{
+    const pct=Math.round(loaded/total*100);
+    btn.textContent='Loading real 3D characters... '+pct+'%';
+    note.textContent='Downloading rigged human models ('+loaded+' of '+total+'). One time, then cached.';
+  };
+  const loader=new GLTFLoader(manager);
+  const load=name=>loader.loadAsync(MODEL_BASE+name+'.glb');
+  const [xbot,michelle,soldier]=await Promise.all([load('Xbot'),load('Michelle'),load('Soldier')]);
+  const xClips=xbot.animations;
+  // Michelle ships only a dance clip and clip retargeting breaks her axis
+  // conversion (verified headlessly), so she is posed procedurally per-frame
+  // with aimBone() instead: walk swing, idle sway, crouch, hands up.
+  const mClips=[];
+  const sClips=soldier.animations;
+  const models={xbot:{g:xbot,clips:xClips},michelle:{g:michelle,clips:mClips},soldier:{g:soldier,clips:sClips}};
+  // player variants
+  playerReal=PLAYER_OUTFITS.map((o,i)=>{
+    const ch=makeRealChar(xbot,xClips,{scale:.99,paint:o,
+      headProps:{hair:o.hair,skin:o.skin,beard:!!o.beard,
+        hairStyle:i===0?'slick':i===1?'buzz':'bald'}});
+    ch.wrap.visible=i===heroIndex;
+    player.add(ch.wrap);
+    return ch;
+  });
+  // NPCs
+  npcReal=NPC_REAL.map((o,i)=>{
+    const m=models[o.model];
+    const ch=makeRealChar(m.g,m.clips,{...o,procedural:o.model==='michelle'});
+    npcs[i].body.visible=false;                 // hide primitive person, keep bubble + blob
+    npcs[i].grp.add(ch.wrap);
+    return ch;
+  });
+  playerModels.forEach(m=>m.grp.visible=false);
+  // duffel + weapons become world-placed props following the rigged bones
+  player.add(duffel,shoulderStrap);
+  for(const w of weaponModels) scene.add(w);
+  realReady=true;
+  note.textContent='Real rigged 3D characters loaded.';
+  btn.disabled=false; btn.textContent='Start the job';
+}
+window.__realHeroSelect=i=>{
+  if(!realReady) return;
+  playerModels.forEach(m=>m.grp.visible=false);
+  playerReal.forEach((ch,j)=>ch.wrap.visible=j===i);
+};
+const realLoadPromise=Promise.race([
+  loadRealCharacters(),
+  new Promise((_,rej)=>setTimeout(()=>rej(new Error('model load timeout')),25000)),
+]).catch(err=>{
+  realFailed=true;
+  console.warn('Real character models unavailable, using fallback people.',err);
+  const note=$('loadNote'), btn=$('btnStart');
+  note.textContent='Character models could not load, using the built-in characters.';
+  btn.disabled=false; btn.textContent='Start the job';
+  playerReal.forEach(ch=>ch.wrap.visible=false);
+  npcReal.forEach(ch=>ch.wrap.visible=false);
+  npcs.forEach(n=>n.body.visible=true);
+  duffel.position.set(-.27,.98,-.17); duffel.rotation.set(0,.35,.14);
+  selectHero(heroIndex);
+});
+
+function poseProcedural(ch,npc,t){
+  const f=V3(Math.sin(npc.facing),0,Math.cos(npc.facing));
+  const side=V3(Math.cos(npc.facing),0,-Math.sin(npc.facing)); // character left
+  const down=V3(0,-1,0);
+  const swing=clamp(npc.speedNow/3,0,1)*.55, ph=npc.walkPhase, cr=npc.crouch;
+  const dir=(ang,out=0)=>down.clone().addScaledVector(f,Math.sin(ang)).addScaledVector(side,out).normalize();
+  const b=ch.bones;
+  aimBone(b.LeftUpLeg,b.LeftLeg,dir(Math.sin(ph)*swing+cr*1.15),1);
+  aimBone(b.RightUpLeg,b.RightLeg,dir(Math.sin(ph+Math.PI)*swing+cr*1.15),1);
+  aimBone(b.LeftLeg,b.LeftFoot,dir(Math.sin(ph)*swing-Math.max(0,-Math.cos(ph))*swing*.8-cr*1.5),1);
+  aimBone(b.RightLeg,b.RightFoot,dir(Math.sin(ph+Math.PI)*swing-Math.max(0,Math.cos(ph))*swing*.8-cr*1.5),1);
+  const sway=Math.sin(t*1.4+npc.seed)*.04;
+  aimBone(b.LeftArm,b.LeftForeArm,dir(Math.sin(ph+Math.PI)*swing*.7+sway,.16),1);
+  aimBone(b.RightArm,b.RightForeArm,dir(Math.sin(ph)*swing*.7-sway,-.16),1);
+  aimBone(b.LeftForeArm,b.LeftHand,dir(Math.sin(ph+Math.PI)*swing*.7+.3,.1),1);
+  aimBone(b.RightForeArm,b.RightHand,dir(Math.sin(ph)*swing*.7+.3,-.1),1);
+}
+function updateRealCharacters(dt,t,aimingPose,moving){
+  if(!realReady) return;
+  const fwd=V3(Math.sin(playerState.facing),0,Math.cos(playerState.facing));
+  // player
+  const pc=playerReal[heroIndex];
+  if(pc){
+    if(aimingPose) fadeTo(pc,'sneak_pose',1);
+    else if(moving>2.7) fadeTo(pc,'run',moving/4.6);
+    else if(moving>.35) fadeTo(pc,'walk',.7+moving/4.6);
+    else fadeTo(pc,'idle',1);
+    pc.mixer.update(dt);
+    if(aimingPose){
+      aimBone(pc.bones.RightArm,pc.bones.RightForeArm,fwd,.92);
+      aimBone(pc.bones.RightForeArm,pc.bones.RightHand,fwd,.92);
+      if(state.weapon>0||state.mode==='menu'){
+        aimBone(pc.bones.LeftArm,pc.bones.LeftForeArm,fwd.clone().add(V3(0,-.18,0)),.8);
+        aimBone(pc.bones.LeftForeArm,pc.bones.LeftHand,fwd,.8);
+      }
+    }
+    pc.wrap.position.y=0; pc.wrap.rotation.x=0;
+    // weapon follows the real right hand
+    const hand=pc.bones.RightHand;
+    if(hand){
+      hand.updateWorldMatrix(true,false);
+      hand.getWorldPosition(_v1);
+      for(const w of weaponModels){
+        w.position.copy(_v1).addScaledVector(fwd,.03); w.position.y-=.015;
+        w.rotation.order='YXZ';
+        w.rotation.y=playerState.facing;
+        w.rotation.x=aimingPose?clamp((camPitch-.3)*.75,-.15,.75)+playerState.recoil*.22:.95;
+        w.rotation.z=0;
+      }
+    }
+    // duffel rides the spine, behind the left hip
+    const spine=pc.bones.Spine2||pc.bones.Spine;
+    if(spine){
+      spine.updateWorldMatrix(true,false);
+      spine.getWorldPosition(_v1);
+      duffel.position.copy(player.worldToLocal(_v1.clone()));
+      duffel.position.x+=.17; duffel.position.y-=.44; duffel.position.z-=.2;
+      duffel.rotation.set(0,0,.14);
+      shoulderStrap.position.copy(duffel.position).add(V3(0,.42,0));
+      shoulderStrap.rotation.set(0,duffel.rotation.y,.55);
+    }
+  }
+  // NPCs
+  for(let i=0;i<npcs.length;i++){
+    const npc=npcs[i], ch=npcReal[i];
+    if(!ch) continue;
+    ch.crouch=npc.crouch; ch.hands=npc.hands;
+    if(ch.procedural) poseProcedural(ch,npc,t);
+    else{
+      if(npc.crouch>.45) fadeTo(ch,'sad_pose',1);
+      else if(npc.speedNow>2.2) fadeTo(ch,'run',npc.speedNow/3.4);
+      else if(npc.speedNow>.2) fadeTo(ch,'walk',.65+npc.speedNow/2.2);
+      else fadeTo(ch,'idle',1);
+      ch.mixer.update(dt);
+    }
+    ch.wrap.position.y=-npc.crouch*.36;
+    ch.wrap.rotation.x=npc.crouch*.3;
+    const up=V3(0,1,0);
+    if(npc.hands>.03){
+      const side=V3(Math.cos(npc.facing),0,-Math.sin(npc.facing));
+      aimBone(ch.bones.LeftArm,ch.bones.LeftForeArm,up.clone().addScaledVector(side,-.45),npc.hands);
+      aimBone(ch.bones.RightArm,ch.bones.RightForeArm,up.clone().addScaledVector(side,.45),npc.hands);
+      aimBone(ch.bones.LeftForeArm,ch.bones.LeftHand,up,npc.hands);
+      aimBone(ch.bones.RightForeArm,ch.bones.RightHand,up,npc.hands);
+    } else if(!state.alarm&&i===4){ // assistant polishing
+      const f=V3(Math.sin(npc.facing),0,Math.cos(npc.facing));
+      aimBone(ch.bones.RightArm,ch.bones.RightForeArm,
+        f.clone().add(V3(Math.sin(t*2.6)*.25,-.55,0)),.75);
+    } else if(!state.alarm&&i===5&&(t%13)>10.5){ // guard radio check
+      aimBone(ch.bones.LeftArm,ch.bones.LeftForeArm,V3(0,-.4,0).add(
+        V3(Math.sin(npc.facing),0,Math.cos(npc.facing)).multiplyScalar(.6)),.8);
+      aimBone(ch.bones.LeftForeArm,ch.bones.LeftHand,up,.85);
+    } else if(!state.alarm&&i===0&&npc.speedNow===0&&(t%17)>11){ // phone check
+      const f=V3(Math.sin(npc.facing),0,Math.cos(npc.facing));
+      aimBone(ch.bones.RightArm,ch.bones.RightForeArm,f.clone().add(V3(0,-.5,0)),.8);
+      aimBone(ch.bones.RightForeArm,ch.bones.RightHand,up,.8);
+    }
+  }
+}
+
 // persistent glass shards + bullet holes (instanced pools)
 const SHARD_MAX=260, HOLE_MAX=140;
 const shardMesh=new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.055),
@@ -2510,6 +2820,7 @@ function animate(){
   shoulderL.rotation.z=aimingPose&&twoHands?.55:.12;
   elbowL.rotation.x+=((aimingPose&&twoHands?-.5:-.3)-elbowL.rotation.x)*Math.min(1,dt*14);
   headGrp.rotation.y=state.mode==='menu'?Math.sin(t*.5)*.35:0;
+  updateRealCharacters(dt,t,aimingPose,moving);
 
   // jewellery idle motion + sparkle twinkle
   for(const c of cases){
@@ -2579,5 +2890,5 @@ applyQuality();
 camera.position.set(0,3.1,9.8);
 animate();
 const startBtn=$('btnStart');
-startBtn.disabled=false;
-startBtn.textContent='Start the job';
+startBtn.disabled=true;
+startBtn.textContent='Loading real 3D characters...';

@@ -63,3 +63,16 @@ The store is empty: nobody gets hurt, only glass.
 - NPCs restyled to match: varsity and denim customers, dresses, assistant
   blouse, guard uniform. Rim light and a warm face light so faces read;
   menu frames the hero waist-up with a two-handed pistol pose.
+
+
+## Characters (v3d7)
+
+People are real rigged glTF human models, not primitive shapes:
+Xbot (male, idle/walk/run/sneak/sad clips, vertex-painted outfits),
+Michelle (textured female, posed procedurally: walk swing, crouch, hands up) and
+Soldier (armoured security guard), from the three.js examples
+(https://github.com/mrdoob/three.js/tree/r160/examples/models/gltf,
+Mixamo characters, MIT-licensed repository), loaded via jsDelivr CDN.
+Outfits are recolours/vertex painting of the base models, not bespoke
+GTA outfits. If the model CDN is unreachable, the game falls back to
+the built-in primitive characters so it stays playable.

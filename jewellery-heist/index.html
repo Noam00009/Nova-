@@ -6,7 +6,7 @@
 <title>Jewellery Heist 3D — store scene</title>
 <meta name="description" content="An original real-time 3D browser mini game: a jewellery store, a character, weapons, glass cases and a getaway.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3Cpath d='M12 26 H52 M32 8 L24 26 L32 56 L40 26 L32 8' stroke='%23ffffff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=3d6">
+<link rel="stylesheet" href="styles.css?v=3d7">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -65,7 +65,7 @@
       <button class="charBtn" data-char="varsity"><strong>The Varsity</strong><span>Green varsity jacket, buzz cut</span></button>
       <button class="charBtn" data-char="denim"><strong>The Drifter</strong><span>Denim and shearling, beard</span></button>
     </div>
-    <button id="btnStart" class="primary" disabled>Loading 3D store...</button>
+    <button id="btnStart" class="primary" disabled>Loading real 3D characters...</button>
     <div class="row">
       <button id="btnQualityMenu">Resolution: Ultra</button>
       <button id="btnSoundMenu">Sound: On</button>
@@ -76,7 +76,7 @@
       <p>Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the glowing exit door. Shooting sets off the alarm and your wanted stars rise.</p>
     </div>
     <p id="loadNote" class="fine"></p>
-    <p class="fine">Original fan-made mini game. Nobody gets hurt, only glass. Customers flee and put their hands up; aim at the guard and he backs off.</p>
+    <p class="fine">Original fan-made mini game with real rigged 3D character models (three.js examples / Mixamo). Nobody gets hurt, only glass. Customers flee and put their hands up; aim at the guard and he backs off.</p>
   </div>
 </section>
 
@@ -89,13 +89,13 @@
   </div>
 </section>
 
-<script type="module" src="game.js?v=3d6"></script>
+<script type="module" src="game.js?v=3d7"></script>
 <script>
 setTimeout(function(){
   var b=document.getElementById('btnStart');
   if(b && b.disabled){
     b.textContent='Still loading... check your connection';
-    document.getElementById('loadNote').textContent='The 3D engine loads from a CDN. If this stays stuck, refresh or try a newer browser.';
+    document.getElementById('loadNote').textContent='The 3D engine and real character models load from a CDN. If this stays stuck, refresh or try a newer browser.';
   }
 },14000);
 </script>
