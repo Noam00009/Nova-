@@ -83,3 +83,32 @@ button:disabled{opacity:.55;cursor:wait}
 .charBtn span{font-size:.72rem;color:#c9c7c2;line-height:1.3}
 .charBtn.selected{background:linear-gradient(160deg,rgba(122,42,60,.85),rgba(52,56,64,.85));border-color:#c9a86a;box-shadow:0 6px 22px rgba(0,0,0,.45)}
 @media(max-width:560px){.charBtn strong{font-size:.8rem}.charBtn span{font-size:.64rem}}
+
+/* v3d6 portrait HUD: no overlaps on phones (checked at 390x844) */
+@media (max-width:560px) and (orientation:portrait){
+  #topbar{top:calc(env(safe-area-inset-top) + 8px);right:12px;gap:9px}
+  #loot{font-size:1.15rem}
+  #stars{font-size:1rem;letter-spacing:1px}
+  #timer{font-size:1rem}
+  #timerBar{width:56px}
+  #sysBtns{top:calc(env(safe-area-inset-top) + 8px);left:12px;right:auto;gap:6px}
+  #sysBtns button{padding:6px 9px;font-size:.68rem;border-radius:999px}
+  #objective{top:calc(env(safe-area-inset-top) + 52px);left:12px;right:12px;width:auto;transform:none}
+  #objectiveText{font-size:.84rem;margin:0 0 5px}
+  #checklist{font-size:.62rem;gap:9px;margin-top:5px;flex-wrap:nowrap;white-space:nowrap}
+  #toast{top:24%;font-size:1rem;max-width:88vw;white-space:normal;text-align:center}
+  #minimap{left:12px;bottom:calc(env(safe-area-inset-bottom) + 152px);width:104px;height:72px}
+  #bagBox{left:12px;bottom:calc(env(safe-area-inset-bottom) + 232px);width:104px}
+  #bagLabel{font-size:.58rem}
+  #prompt{bottom:calc(env(safe-area-inset-bottom) + 318px);max-width:86vw;white-space:normal;text-align:center;font-size:.78rem;padding:8px 14px}
+  #weaponBox{right:14px;bottom:calc(env(safe-area-inset-bottom) + 122px)}
+  #weaponIcon{width:56px;height:24px}
+  #weaponName{font-size:1rem}
+  #ammo{font-size:1.35rem}
+  #ammoPips{max-width:110px}
+  #reloadHint{font-size:.68rem;min-height:.85em}
+  #joystick{left:16px;bottom:calc(env(safe-area-inset-bottom) + 22px);width:112px;height:112px}
+  #buttons{right:12px;bottom:calc(env(safe-area-inset-bottom) + 18px);gap:9px}
+  #buttons button{width:62px;height:62px;font-size:.68rem}
+  #btnFire{width:84px;height:84px;font-size:.92rem}
+}
