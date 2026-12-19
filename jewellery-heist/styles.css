@@ -47,3 +47,9 @@ h2{margin:0 0 10px;font-size:2.2rem}
 #sysBtns{position:absolute;top:calc(env(safe-area-inset-top) + 52px);right:14px;display:flex;gap:8px}
 #sysBtns button{padding:7px 12px;border-radius:999px;font-size:.8rem;font-weight:700}
 @media(max-width:560px){#joystick{width:112px;height:112px}#buttons button{width:64px;height:64px}#btnFire{width:86px;height:86px}#weaponBox{bottom:calc(env(safe-area-inset-bottom) + 132px)}}
+#crosshair{position:fixed;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);z-index:15;pointer-events:none;filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+#crosshair::before,#crosshair::after{content:"";position:absolute;background:rgba(255,255,255,.92);border-radius:2px}
+#crosshair::before{left:50%;top:0;width:2px;height:100%;transform:translateX(-50%);background:linear-gradient(rgba(255,255,255,.95) 0 32%,transparent 32% 68%,rgba(255,255,255,.95) 68%)}
+#crosshair::after{top:50%;left:0;height:2px;width:100%;transform:translateY(-50%);background:linear-gradient(90deg,rgba(255,255,255,.95) 0 32%,transparent 32% 68%,rgba(255,255,255,.95) 68%)}
+#vignette{position:fixed;inset:0;pointer-events:none;z-index:5;background:radial-gradient(115% 90% at 50% 45%,transparent 62%,rgba(8,2,24,.42) 100%)}
+button:disabled{opacity:.55;cursor:wait}
