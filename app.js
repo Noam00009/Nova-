@@ -38,7 +38,7 @@
   var SOURCE_LABELS = {
     neural: { icon: 'brain', text: 'Nova Classic neural network' },
     research: { icon: 'globe', text: 'Researched on the web' },
-    v2: { icon: 'cpu', text: 'Nova v2 · Qwen2.5-0.5B on your device' },
+    v2: { icon: 'cpu', text: 'Nova v2 · real AI on your device' },
     knowledge: { icon: 'book', text: 'Built-in knowledge' },
     chat: { icon: 'nova', text: 'Nova Classic' }
   };
@@ -193,18 +193,18 @@
       'Chat with me, ask questions, or have me research a topic with sources.</p>' +
       '<div class="brain-card" id="brainCard">' +
       '<h2>' + ICONS.cpu + 'Nova’s real AI brain</h2>' +
-      '<p id="brainCardText">Right now I’m in Classic mode: friendly chat, ' +
-      'exact maths, facts I know, and Wikipedia research. Download my real ' +
-      'AI brain once (<strong>about 500 MB, best on Wi-Fi</strong>) and I ' +
-      'become a proper AI that answers, explains and remembers the ' +
-      'conversation — entirely on your device, free, no API key. ' +
-      'After the first download it loads automatically every visit. ' +
-      'Needs a modern browser (iPhone: iOS 26+ Safari for good speed); ' +
-      'on weaker devices Classic mode still chats fine.</p>' +
+      '<p id="brainCardText">My real AI brain is <strong>loading by ' +
+      'itself</strong> right now — no button to hunt for. First time ' +
+      'it downloads once (about 275 MB on phones, 500 MB on desktop, ' +
+      'best on Wi-Fi), then it is cached and wakes up fast every ' +
+      'visit. It runs entirely on your device, free, no API key. ' +
+      'Chat away meanwhile: maths, facts and research already work, ' +
+      'and the moment the brain is ready my answers get properly ' +
+      'smart. Cancel any time and it will not auto-load again.</p>' +
       '<div class="progress" aria-hidden="true"><div class="progress-bar" id="brainCardBar"></div></div>' +
       '<button class="btn btn-accent" id="v2HeroBtn" type="button">' +
-      'Download Nova’s real AI brain (~500 MB)</button>' +
-      '<p class="brain-card-status" id="brainCardStatus">Classic mode — real AI brain not loaded yet.</p>' +
+      'Cancel auto-load</button>' +
+      '<p class="brain-card-status" id="brainCardStatus">Waking up my real AI brain…</p>' +
       '</div>';
     chatEl.appendChild(welcome);
     renderSuggestions();
@@ -559,10 +559,10 @@
   inputEl.focus();
 
   /* ---------------- Nova v2: the real AI brain ----------------
-     Prominent first-run card + sidebar controls share one loader.
-     After a successful download the preference is remembered, so
-     return visits auto-load the cached model (orb shows progress).
-     Turning v2 off stores the preference and stops auto-loading. */
+     The real brain auto-loads on page open by default — no button
+     hunt. Cancelling or turning v2 off stores an opt-out; a failed
+     load is recorded so Nova never retry-loops. Classic chat keeps
+     working while the model downloads. */
   (function wireV2() {
     var btn = document.getElementById('v2LoadBtn');
     if (!btn || !window.NovaV2) return;
@@ -573,6 +573,10 @@
     var barEl2 = document.getElementById('v2Bar');
     var dotEl2 = document.getElementById('v2Dot');
     var pill = document.getElementById('modePill');
+    var strip = document.getElementById('v2Strip');
+    var stripBar = document.getElementById('v2StripBar');
+    var stripText = document.getElementById('v2StripText');
+    var stripCancel = document.getElementById('v2StripCancel');
     var planInfo = null;
     var loading = false;
 
@@ -589,17 +593,28 @@
       };
     }
     function setMode(state, detail) {
-      // state: classic | loading | loaded | unsupported
+      // state: classic | loading | loaded | unsupported | failed | off
       if (pill) {
         pill.className = 'pill' +
           (state === 'loaded' ? ' v2-on' : state === 'loading' ? ' v2-loading' : '');
         pill.textContent = state === 'loaded'
           ? 'Nova v2 loaded · real AI on your device'
           : state === 'loading'
-            ? 'Loading Nova’s real AI brain… ' + (detail || '')
+            ? 'Waking up real AI brain… ' + (detail || '')
             : state === 'unsupported'
               ? 'Classic mode · this device cannot run the real brain'
-              : 'Classic mode · real AI brain not loaded yet';
+              : state === 'failed'
+                ? 'Classic mode · real brain failed to load — tap retry'
+                : state === 'off'
+                  ? 'Classic mode · real brain auto-load is off'
+                  : 'Classic mode';
+      }
+      if (strip) {
+        strip.hidden = state !== 'loading';
+        if (state === 'loading' && stripText) {
+          stripText.textContent = 'Loading Nova’s real AI brain… ' +
+            (detail || 'chat works meanwhile');
+        }
       }
       var hero = heroEls();
       if (hero.card) hero.card.classList.toggle('loaded', state === 'loaded');
@@ -607,17 +622,24 @@
         hero.status.textContent = state === 'loaded'
           ? 'Nova v2 is loaded — I’m a real AI now. Ask me anything.'
           : state === 'loading'
-            ? 'Loading my real AI brain… ' + (detail || 'keep this tab open.')
+            ? 'Loading my real AI brain… ' + (detail || 'keep this tab open, chat works meanwhile.')
             : state === 'unsupported'
               ? 'This device/browser cannot run the real brain, so Classic mode is answering. Try a computer with Chrome, or iOS 26+ Safari.'
-              : 'Classic mode — real AI brain not loaded yet.';
+              : state === 'failed'
+                ? 'My real brain failed to load on this device (often memory). Classic mode is answering; I will not keep retrying by myself.'
+                : state === 'off'
+                  ? 'Auto-load is off. Classic mode is answering.'
+                  : 'Classic mode.';
       }
       if (hero.btn) {
-        hero.btn.hidden = state === 'loaded' || state === 'loading';
+        hero.btn.hidden = state === 'loaded';
         hero.btn.disabled = state === 'unsupported';
-        if (state === 'unsupported') {
-          hero.btn.textContent = 'Real AI brain not supported on this device';
-        }
+        hero.btn.textContent = state === 'loading'
+          ? 'Cancel auto-load'
+          : state === 'failed' ? 'Retry loading the real AI brain'
+          : state === 'unsupported'
+            ? 'Real AI brain not supported on this device'
+            : 'Load Nova’s real AI brain now';
       }
       if (offBtn) offBtn.hidden = state !== 'loaded';
     }
@@ -626,22 +648,35 @@
       planInfo = window.NovaV2.planDevice(caps);
       statsEl2.textContent = planInfo.note +
         (planInfo.supported
-          ? ' Download: ~' + planInfo.downloadMB + ' MB once, then cached and auto-loaded.'
+          ? ' Download: ~' + planInfo.downloadMB + ' MB once, then cached. It auto-loads on open unless you cancel or turn it off.'
           : '');
+      btn.textContent = 'Load Nova v2 now (~' + planInfo.downloadMB + ' MB)';
       if (!planInfo.supported) {
         btn.disabled = true;
         setMode('unsupported');
         return;
       }
       if (caps.mobile && planInfo.device === 'wasm') {
-        statsEl2.textContent += ' On this phone, v2 will probably be ' +
-          'very slow or crash the tab — a computer with WebGPU is ' +
-          'the best place to try it first.';
+        statsEl2.textContent += ' On this phone, v2 will be slow ' +
+          'on the CPU — the smaller phone model helps, and Classic ' +
+          'chat keeps working while it loads.';
       }
-      setMode(window.NovaV2.isLoaded() ? 'loaded' : 'classic');
-      // Return visit after a successful download: auto-load from cache.
-      if (window.NovaV2.shouldAutoLoad(storage()) &&
-          !window.NovaV2.isLoaded()) {
+      var pref = window.NovaV2.autoLoadState(storage());
+      if (window.NovaV2.isLoaded()) {
+        setMode('loaded');
+      } else if (pref === 'off') {
+        setMode('off');
+        statusEl2.textContent =
+          'Auto-load is off — Nova Classic is answering.';
+      } else if (pref === 'failed') {
+        // No retry loop: a previous load failed (often iOS memory).
+        setMode('failed');
+        btn.hidden = false;
+        btn.textContent = 'Retry loading Nova v2';
+        statusEl2.textContent = 'Nova v2 failed to load last time, ' +
+          'so it will not auto-load. Tap retry to try again.';
+      } else {
+        // Fresh user or explicit on: the real brain wakes by itself.
         loadV2(true);
       }
     });
@@ -654,10 +689,9 @@
       setOrbProgress(0);
       setOrb('downloading', true);
       dotEl2.className = 'dot training';
-      statusEl2.textContent = auto
-        ? 'Loading your cached Nova v2 brain…'
-        : 'Downloading the model… keep this tab open.';
-      setMode('loading', auto ? '(from cache)' : '');
+      statusEl2.textContent = 'Loading Nova’s real AI brain… ' +
+        'chat keeps working meanwhile.';
+      setMode('loading', '');
       window.NovaV2.loadModel(function (p) {
         if (p.totalMB > 0) {
           setOrbProgress(p.percent / 100);
@@ -667,6 +701,7 @@
           var detail = p.loadedMB.toFixed(0) + ' / ' +
             p.totalMB.toFixed(0) + ' MB (' + p.percent.toFixed(0) + '%)';
           statusEl2.textContent = 'Downloading… ' + detail;
+          if (stripBar) stripBar.style.width = p.percent.toFixed(1) + '%';
           setMode('loading', detail);
         }
       }).then(function (plan) {
@@ -681,17 +716,17 @@
         statusEl2.textContent = 'Nova v2 is loaded and answering.';
         statsEl2.textContent = 'Running on ' +
           (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM — slow)') +
-          '. Model: Qwen2.5-0.5B-Instruct (Apache-2.0), cached in ' +
+          '. Model: ' + plan.modelName + ' (Apache-2.0), cached in ' +
           'your browser and auto-loaded on future visits. Chat, ' +
           'explanations and creative work use v2; maths and known ' +
           'facts stay instant; research shows sources.';
         setMode('loaded');
         if (!auto) {
           addMessage('nova',
-            'That’s better — my real AI brain is loaded. I’m Nova v2 ' +
-            'now: a real open-weight model (Qwen2.5-0.5B) running on ' +
-            'your device, and I’ll remember our conversation as we ' +
-            'chat. Ask me anything.', 'v2', []);
+            'That’s better — my real AI brain is loaded (' +
+            plan.modelName + ', running on your device). I’ll ' +
+            'remember our conversation as we chat. Ask me anything.',
+            'v2', []);
         }
       }).catch(function (err) {
         loading = false;
@@ -699,19 +734,25 @@
         setOrbProgress(0);
         cancelBtn.hidden = true;
         if (/cancelled/.test(String(err && err.message))) {
+          // Explicit cancel = opt out. Never auto-load again.
           window.NovaV2.setAutoLoadPreference(storage(), false);
           btn.hidden = false;
           statusEl2.textContent =
-            'Download cancelled — Nova Classic is answering.';
-          setMode('classic');
+            'Auto-load cancelled — Nova Classic is answering. ' +
+            'It will not auto-load again unless you load it manually.';
+          setMode('off');
         } else {
+          // Record failure so we do not retry-loop on every visit
+          // (iOS memory limits make this a real failure mode).
+          window.NovaV2.recordLoadFailure(storage());
           btn.hidden = false;
-          btn.textContent = 'Try loading Nova v2 again';
+          btn.textContent = 'Retry loading Nova v2';
           dotEl2.className = 'dot';
-          statusEl2.textContent = 'Could not load v2: ' +
+          statusEl2.textContent = 'Could not load the real brain: ' +
             String(err && err.message || err) +
-            ' Nova Classic still works.';
-          setMode('classic');
+            ' Nova Classic still works, and Nova will not keep ' +
+            'retrying by itself.';
+          setMode('failed');
         }
       });
     }
@@ -719,6 +760,11 @@
     cancelBtn.addEventListener('click', function () {
       window.NovaV2.cancelLoad();
     });
+    if (stripCancel) {
+      stripCancel.addEventListener('click', function () {
+        window.NovaV2.cancelLoad();
+      });
+    }
     btn.addEventListener('click', function () { loadV2(false); });
     if (offBtn) {
       offBtn.addEventListener('click', function () {
@@ -731,14 +777,20 @@
     }
     // Hero card button is re-created with the welcome screen: delegate.
     chatEl.addEventListener('click', function (e) {
-      if (e.target && e.target.id === 'v2HeroBtn') loadV2(false);
+      if (e.target && e.target.id === 'v2HeroBtn') {
+        if (loading) window.NovaV2.cancelLoad();
+        else loadV2(false);
+      }
     });
     // Keep hero card in sync when welcome is re-shown.
     var origShowWelcome = showWelcome;
     showWelcome = function () {
       origShowWelcome();
+      var pref2 = window.NovaV2.autoLoadState(storage());
       setMode(window.NovaV2.isLoaded() ? 'loaded'
-        : loading ? 'loading' : 'classic');
+        : loading ? 'loading'
+        : pref2 === 'failed' ? 'failed'
+        : pref2 === 'off' ? 'off' : 'classic');
     };
   })();
 })();

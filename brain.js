@@ -822,6 +822,57 @@
     return 'evening';
   }
 
+
+  var FUN_FACTS = [
+    'Honey never spoils. Archaeologists found pots of honey in ancient Egyptian tombs, over 3,000 years old, that are still edible.',
+    'Octopuses have three hearts, and two of them stop beating when they swim.',
+    'There are more possible ways to shuffle a deck of cards than there are atoms on Earth. Every shuffle is probably unique in history.',
+    'Bananas are berries, botanically speaking. Strawberries are not.',
+    'The first oranges were not orange. Southeast Asian oranges were green, and the orange colour came from later breeding.',
+    'Sea otters hold hands while sleeping so they do not drift away from each other.',
+    'A day on Venus is longer than a year on Venus. It rotates that slowly.',
+    'Your body produces about 25 million new cells every second.',
+    'Wombat poop is cube-shaped. They stack it to mark territory.',
+    'The unicorn is the national animal of Scotland.',
+    'Hot water can freeze faster than cold water. It is called the Mpemba effect, and physicists still argue about exactly why.',
+    'There is a species of jellyfish that can revert to its baby form and start life again, potentially forever.',
+    'The dot over the letter i has a name: it is called a tittle.',
+    'Cows have best friends, and they get stressed when separated from them.',
+    'The shortest war in history lasted about 38 minutes, between Britain and Zanzibar in 1896.',
+    'A single strand of spaghetti is called a spaghetto.',
+    'Your nose can remember around 50,000 different scents.',
+    'The heart of a blue whale is so big that a small child could swim through its arteries.',
+    'Mantis shrimp can punch with the force of a bullet and see colours humans cannot imagine.',
+    'The first computer programmer was Ada Lovelace, in the 1840s, a century before modern computers existed.',
+    'Sound travels about 4.3 times faster in water than in air.',
+    'There are more trees on Earth than stars in the Milky Way: roughly three trillion trees.',
+    'A group of flamingos is called a flamboyance, which feels correct.',
+    'The inventor of the Pringles can is buried in one.',
+    'You share about 60 percent of your DNA with a banana.',
+    'The Moon is drifting away from Earth by about 3.8 centimetres every year.',
+    'Some turtles can breathe through their rear ends. Science calls it cloacal respiration; everyone else calls it unforgettable.',
+    'The Eiffel Tower grows about 15 centimetres taller in summer as the iron expands in the heat.'
+  ];
+  // Rotate facts without repeating within a session (state.factOrder).
+  function nextFact(state) {
+    state = state || {};
+    if (!state.factOrder || state.factIndex >= state.factOrder.length) {
+      var order = FUN_FACTS.map(function (_, i) { return i; });
+      // Deterministic-ish shuffle seeded by how many rounds we have done,
+      // so tests can assert no repeats without depending on Math.random.
+      var seed = (state.factRounds || 0) * 7 + 3;
+      for (var i = order.length - 1; i > 0; i--) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        var j = seed % (i + 1);
+        var t = order[i]; order[i] = order[j]; order[j] = t;
+      }
+      state.factOrder = order;
+      state.factIndex = 0;
+      state.factRounds = (state.factRounds || 0) + 1;
+    }
+    return FUN_FACTS[state.factOrder[state.factIndex++]];
+  }
+
   // Returns { text, source: 'chat' } for conversational input, else null.
   // `state` carries { name, counters } so variants rotate and the
   // user's name is used when known.
@@ -834,8 +885,15 @@
     if (!lower) return null;
     function pick(key, variants) {
       var i = state.counters[key] || 0;
+      var text = variants[i % variants.length];
+      // Never say the exact same canned line twice in a row.
+      if (text === state.lastChatText && variants.length > 1) {
+        i++;
+        text = variants[i % variants.length];
+      }
       state.counters[key] = i + 1;
-      return { text: variants[i % variants.length], source: 'chat' };
+      state.lastChatText = text;
+      return { text: text, source: 'chat' };
     }
     var part = dayPart(state.now);
 
@@ -852,7 +910,9 @@
       return pick('howareyou', [
         'Running smoothly, thanks' + name + ' — every neuron on this device is behaving. How are you doing?',
         'I\'m good. No servers to crash, no keys to expire — a very low-stress existence. How about you?',
-        'Functioning within normal parameters, which for me is a great day. How are you?'
+        'Functioning within normal parameters, which for me is a great day. How are you?',
+        'Pretty good, thanks. My real brain is waking up in the background, so I am about to get smarter. How about you?',
+        'All systems cheerful. What have you been up to today?'
       ]);
     }
     if (/^(?:hi|hello|hey|yo|hola|shalom|good (?:morning|afternoon|evening|night)|morning|afternoon|evening)(?: there| nova| friend)?$/.test(lower)) {
@@ -890,12 +950,12 @@
     if (/^(?:who|what) are you$/.test(lower) || /^what'?s your name$/.test(lower) ||
         /^tell me about yourself$/.test(lower)) {
       return pick('identity', [
-        'I\'m Nova — an AI that lives in your browser. My Classic brain is a tiny neural network written from scratch, and if you download Nova v2, a real open-weight model (Qwen2.5-0.5B) runs on your device too. No API keys either way. I\'m not human, and I\'m not Gemini or Muse — I\'m smaller, and I\'ll tell you when I don\'t know something.'
+        'I\'m Nova — an AI that lives in your browser. My Classic brain is a tiny neural network written from scratch, and my real AI brain (an open-weight model) loads automatically and runs on your device too. No API keys either way. I\'m not human, and I\'m not Gemini or Muse — I\'m smaller, and I\'ll tell you when I don\'t know something.'
       ]);
     }
     if (/^(?:what can you do|what do you do|your (?:abilities|features|skills)|help|what should i ask(?: you)?)$/.test(lower)) {
       return pick('abilities', [
-        'Plenty. Chat with me, ask questions, get maths done exactly, convert units, hear a joke, or have me research a topic on Wikipedia with sources. For real AI answers, download Nova v2 from the card on the home screen — it runs on your device, free, no API key. Try "explain gravity", "search for Marie Curie", or just tell me how your day is going.'
+        'Plenty. Chat with me, ask questions, get maths done exactly, convert units, hear a joke, or have me research a topic on Wikipedia with sources. My real AI brain loads by itself and runs on your device, free, no API key. Try "explain gravity", "search for Marie Curie", or just tell me how your day is going.'
       ]);
     }
     if (/^(?:are you (?:a )?(?:real|human|alive|conscious|sentient|an ai|a robot)|do you have feelings)$/.test(lower)) {
@@ -950,7 +1010,7 @@
     }
     if (/^(?:you(?:'re| are) (?:dumb|stupid|useless|bad|terrible|boring)|that(?:'s| was) (?:wrong|bad|useless))$/.test(lower)) {
       return pick('criticism', [
-        'Fair — I\'m a tiny AI and I get things wrong. Tell me what you actually needed and I\'ll try again, or download Nova v2 for the real model.',
+        'Fair — I\'m a tiny AI and I get things wrong. Tell me what you actually needed and I\'ll try again properly.',
         'Ouch, but noted. I\'d rather hear it straight. What should I have said?'
       ]);
     }
@@ -980,11 +1040,10 @@
         'That sounds rough. Small things sometimes help: water, fresh air, messaging a friend. I\'m here to chat as long as you like.'
       ]);
     }
-    if (/^(?:i'?m bored|entertain me|tell me something (?:interesting|fun|cool)|surprise me)$/.test(lower)) {
-      return pick('entertain', [
-        'Here\'s one: honey never spoils. Archaeologists found 3,000-year-old honey in Egyptian tombs that is still edible. Want another, or a joke instead?',
-        'Try this: there are more possible chess games than atoms in the observable universe. Your move — fact, joke, or story?'
-      ]);
+    if (/^(?:i'?m bored|entertain me|tell me something(?: interesting| fun| cool)?|surprise me|what can you tell me|tell me a fact|give me a fact|another fact|one more fact)$/.test(lower)) {
+      var fact = nextFact(state);
+      state.lastChatText = fact;
+      return { text: fact + ' Want another one?', source: 'chat' };
     }
     if (/^(?:can you help(?: me)?|i need help|help me)$/.test(lower)) {
       return pick('help', [
@@ -993,7 +1052,7 @@
     }
     if (/^(?:what should i do|any advice|give me advice)$/.test(lower)) {
       return pick('advice', [
-        'Depends on the problem — tell me what\'s going on and I\'ll think it through with you. If it\'s a big decision, download Nova v2 first; the real model gives much better advice than my Classic brain.'
+        'Depends on the problem — tell me what\'s going on and I\'ll think it through with you. For a big decision, give my real brain a moment to finish loading — it gives much better advice than Classic mode.'
       ]);
     }
     return null;
@@ -1010,6 +1069,7 @@
     this.jokeIndex = 0;
     this.lastTopic = null;
     this.chatCounters = {};
+    this.chatState = { counters: this.chatCounters };
   }
 
   // Returns { text, source } if confident, or null to let the LM try.
@@ -1712,8 +1772,7 @@
     return {
       text: 'I tried to research "' + topic + '" on Wikipedia and ' +
         'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
-        'answer. Check your connection and try again, load Nova v2 ' +
-        'for a real AI model, or ask me something from my built-in ' +
+        'answer. Check your connection and try again, ask me something from my built-in ' +
         'knowledge, like "what is gravity?".',
       source: 'research',
       sources: []
@@ -1728,7 +1787,7 @@
   NovaBrain.prototype._v2Reply = function (text, onToken) {
     var self = this;
     var messages = [{ role: 'system', content:
-      (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.') }];
+      (this.v2.systemPromptFor ? this.v2.systemPromptFor(this.v2.getPlan && this.v2.getPlan() && this.v2.getPlan().modelName) : (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.')) }];
     this.chatHistory.slice(-16).forEach(function (m) { messages.push(m); });
     messages.push({ role: 'user', content: text });
     return this.v2.generate(messages, {
@@ -1826,10 +1885,8 @@
 
     // 2. Conversation first: greetings, smalltalk, feelings, opinions.
     //    This layer never touches the network. ("What's up" lives here.)
-    var chat = conversationalReply(text, {
-      name: this.knowledge.memory.name,
-      counters: this.knowledge.chatCounters
-    });
+    this.knowledge.chatState.name = this.knowledge.memory.name;
+    var chat = conversationalReply(text, this.knowledge.chatState);
     if (chat) return Promise.resolve(chat);
 
     // 3. Built-in knowledge — fast, offline, exact (facts, maths,
@@ -1869,7 +1926,7 @@
               'reliable answer on Wikipedia or DuckDuckGo either ' +
               '(you may be offline). Try "search for ..." with a ' +
               'specific name, ask me maths or a joke, or download ' +
-              'Nova v2 — the real AI model that runs on your device.',
+              'Nova v2 once my real brain finishes loading.',
             source: 'chat',
             sources: []
           };
@@ -1883,22 +1940,18 @@
     // 7. No v2 yet: honest Classic chat. Never Wikipedia, never salad.
     if (isGeneralQuestion(text) || /\?$/.test(text)) {
       return Promise.resolve({
-        text: 'That\'s a question for a real AI brain, and my ' +
-          'Classic brain is honestly too small for it. Download ' +
-          'Nova v2 (the card on the home screen, about 500 MB once ' +
-          'on Wi-Fi) and I\'ll answer properly, right on your ' +
-          'device. Meanwhile I can do maths, facts I know, jokes, ' +
-          'and research with sources — try "search for Marie Curie".',
+        text: 'That one needs my real AI brain, which is still ' +
+          'loading in the background — ask me again in a bit and ' +
+          'I\'ll answer properly. Meanwhile I can do maths, facts ' +
+          'I know, jokes, and research with sources — try "search ' +
+          'for Marie Curie".',
         source: 'chat',
         sources: []
       });
     }
     return Promise.resolve({
-      text: 'I\'m listening' +
-        (this.knowledge.memory.name
-          ? ', ' + this.knowledge.memory.name : '') +
-        '. Tell me more, ask me a question, or download Nova v2 ' +
-        'for the real AI model that chats properly.',
+      text: nextFact(this.knowledge.chatState) +
+        ' Anyway — tell me more, or ask me anything.',
       source: 'chat',
       sources: []
     });
@@ -1915,10 +1968,8 @@
     }
 
     // 1. Conversation first (smalltalk never researches, never salads).
-    var chat = conversationalReply(text, {
-      name: this.knowledge.memory.name,
-      counters: this.knowledge.chatCounters
-    });
+    this.knowledge.chatState.name = this.knowledge.memory.name;
+    var chat = conversationalReply(text, this.knowledge.chatState);
     if (chat) return chat;
 
     // 2. Knowledge layer — exact and honest.
@@ -1949,7 +2000,7 @@
     // 4. Unknown questions: admit limits honestly, suggest known topics.
     if (isFactualQuestion(text) || isGeneralQuestion(text) || /\?$/.test(text)) {
       return {
-        text: 'I don\'t know that yet — my Classic knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, download Nova v2 for the real model, or ask "what is gravity?" / "write a story about the sea".',
+        text: 'I don\'t know that yet — my Classic knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, or ask "what is gravity?" / "write a story about the sea".',
         source: 'chat'
       };
     }
@@ -1991,6 +2042,8 @@
     escapeHtml: escapeHtml,
     isPlaceQuestion: isPlaceQuestion,
     conversationalReply: conversationalReply,
+    FUN_FACTS: FUN_FACTS,
+    nextFact: nextFact,
     isGeneralQuestion: isGeneralQuestion,
     needsSourcedAnswer: needsSourcedAnswer,
     isRelevantResearchResult: isRelevantResearchResult,

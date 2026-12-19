@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus optional Nova v2, a real open-weight model (Qwen2.5-0.5B, Apache-2.0) that runs on your device, with web research via Wikipedia and DuckDuckGo.">
+<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus Nova v2, a real open-weight model (SmolLM2-360M on phones, Qwen2.5-0.5B on desktop; Apache-2.0) that auto-loads and runs on your device, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#faf6f0">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb37c'/%3E%3Cstop offset='.5' stop-color='%23ff6b81'/%3E%3Cstop offset='1' stop-color='%239b6dd6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23faf6f0'/%3E%3Cpath d='M32 7c11 0 25 9 25 25S43 57 32 57 7 48 7 32 21 7 32 7Z' fill='url(%23g)'/%3E%3Cpath d='M32 17l3.4 9.6L45 30l-9.6 3.4L32 43l-3.4-9.6L19 30l9.6-3.4Z' fill='%23fff'/%3E%3C/svg%3E">
@@ -44,27 +44,28 @@
       <h2>Nova v2 · real AI model</h2>
       <div class="card">
         <p class="side-note lead">
-          Nova's real AI brain: <strong>Qwen2.5-0.5B-Instruct</strong>, a real
-          open-weight AI model (Apache-2.0, by the Qwen team — Nova is
-          the app around it). It downloads once
-          (<strong>~500&nbsp;MB</strong>, best on Wi-Fi), is cached by
+          Nova's real AI brain <strong>loads by itself</strong> when you
+          open this page: <strong>SmolLM2-360M</strong> on phones
+          (~275&nbsp;MB once) or <strong>Qwen2.5-0.5B</strong> on
+          desktop (~500&nbsp;MB once), both real open-weight models
+          (Apache-2.0 — Nova is the app around them). It is cached by
           your browser, then runs <strong>entirely on your device</strong>
-          — no API key, chat never leaves this page. Needs WebGPU for
-          good speed (iPhone: iOS 26+ Safari); otherwise it runs slowly
-          on the CPU and may run out of memory on phones. Text only,
-          English-first (Hebrew is much weaker), slower and less smart
-          than Gemini — but free and private.
+          — no API key, chat never leaves this page. Cancel any time
+          and it will not auto-load again. Needs WebGPU for good speed
+          (iPhone: iOS 26+ Safari); otherwise it runs slowly on the
+          CPU. Text only, English-first (Hebrew is much weaker),
+          slower and less smart than Gemini — but free and private.
         </p>
         <div class="status-row spaced">
           <span class="dot" id="v2Dot"></span>
-          <span id="v2Status">Not loaded — Nova Classic is answering.</span>
+          <span id="v2Status">Waking up the real AI brain…</span>
         </div>
         <div class="progress" aria-hidden="true"><div class="progress-bar" id="v2Bar"></div></div>
         <div class="stats" id="v2Stats"></div>
         <div class="actions">
           <button class="btn btn-accent" id="v2LoadBtn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5"/><path d="M4.5 19.5h15"/></svg>
-            Download and load Nova v2 (~500 MB)
+            Load Nova v2 now
           </button>
           <button class="btn btn-ghost" id="v2CancelBtn" type="button" hidden>Cancel download</button>
           <button class="btn btn-ghost" id="v2OffBtn" type="button" hidden>Turn off Nova v2 (stop auto-loading)</button>
@@ -151,7 +152,7 @@
       </div>
         <div class="topbar-text">
           <span class="topbar-name">Nova</span>
-          <span class="pill" id="modePill">Classic mode · real AI brain not loaded yet</span>
+          <span class="pill" id="modePill">Waking up Nova’s real AI brain…</span>
         </div>
       </div>
       <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off"></button>
@@ -159,6 +160,11 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15M9.5 6V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V6M6.5 6.5l.8 12.2A2 2 0 0 0 9.3 20.5h5.4a2 2 0 0 0 2-1.8l.8-12.2M10 10.5v6M14 10.5v6"/></svg>
       </button>
     </header>
+    <div class="load-strip" id="v2Strip" hidden>
+      <div class="load-strip-bar" aria-hidden="true"><div id="v2StripBar"></div></div>
+      <span class="load-strip-text" id="v2StripText">Loading Nova’s real AI brain…</span>
+      <button class="load-strip-cancel" id="v2StripCancel" type="button">Cancel</button>
+    </div>
 
     <section class="chat" id="chat" aria-live="polite"></section>
 

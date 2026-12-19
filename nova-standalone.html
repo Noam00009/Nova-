@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus optional Nova v2, a real open-weight model (Qwen2.5-0.5B, Apache-2.0) that runs on your device, with web research via Wikipedia and DuckDuckGo.">
+<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus Nova v2, a real open-weight model (SmolLM2-360M on phones, Qwen2.5-0.5B on desktop; Apache-2.0) that auto-loads and runs on your device, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#faf6f0">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb37c'/%3E%3Cstop offset='.5' stop-color='%23ff6b81'/%3E%3Cstop offset='1' stop-color='%239b6dd6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23faf6f0'/%3E%3Cpath d='M32 7c11 0 25 9 25 25S43 57 32 57 7 48 7 32 21 7 32 7Z' fill='url(%23g)'/%3E%3Cpath d='M32 17l3.4 9.6L45 30l-9.6 3.4L32 43l-3.4-9.6L19 30l9.6-3.4Z' fill='%23fff'/%3E%3C/svg%3E">
@@ -688,6 +688,27 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   .brain-card { padding: 17px 18px; }
 }
 
+/* Slim auto-load progress strip under the top bar */
+.load-strip { display: flex; align-items: center; gap: 10px; padding: 7px 14px;
+  background: rgba(255,255,255,.72); border-bottom: 1px solid var(--border);
+  font-size: 12.5px; color: var(--muted); }
+.load-strip[hidden] { display: none; }
+.load-strip-bar { flex: 1 1 auto; height: 5px; border-radius: 99px;
+  background: rgba(155,109,214,.18); overflow: hidden; min-width: 60px; }
+.load-strip-bar > div { height: 100%; width: 0%; border-radius: 99px;
+  background: linear-gradient(90deg, #ffb37c, #ff6b81, #9b6dd6);
+  transition: width .35s ease; }
+.load-strip-text { flex: 0 1 auto; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; font-weight: 600; }
+.load-strip-cancel { flex: 0 0 auto; border: 1px solid var(--border);
+  background: #fff; color: var(--text); border-radius: 99px;
+  padding: 4px 12px; font-size: 12.5px; font-weight: 650; cursor: pointer;
+  min-height: 32px; }
+.load-strip-cancel:hover { border-color: var(--accent-2); }
+@media (prefers-reduced-motion: reduce) {
+  .load-strip-bar > div { transition: none; }
+}
+
 </style>
 </head>
 <body data-orb="training">
@@ -725,27 +746,28 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       <h2>Nova v2 · real AI model</h2>
       <div class="card">
         <p class="side-note lead">
-          Nova's real AI brain: <strong>Qwen2.5-0.5B-Instruct</strong>, a real
-          open-weight AI model (Apache-2.0, by the Qwen team — Nova is
-          the app around it). It downloads once
-          (<strong>~500&nbsp;MB</strong>, best on Wi-Fi), is cached by
+          Nova's real AI brain <strong>loads by itself</strong> when you
+          open this page: <strong>SmolLM2-360M</strong> on phones
+          (~275&nbsp;MB once) or <strong>Qwen2.5-0.5B</strong> on
+          desktop (~500&nbsp;MB once), both real open-weight models
+          (Apache-2.0 — Nova is the app around them). It is cached by
           your browser, then runs <strong>entirely on your device</strong>
-          — no API key, chat never leaves this page. Needs WebGPU for
-          good speed (iPhone: iOS 26+ Safari); otherwise it runs slowly
-          on the CPU and may run out of memory on phones. Text only,
-          English-first (Hebrew is much weaker), slower and less smart
-          than Gemini — but free and private.
+          — no API key, chat never leaves this page. Cancel any time
+          and it will not auto-load again. Needs WebGPU for good speed
+          (iPhone: iOS 26+ Safari); otherwise it runs slowly on the
+          CPU. Text only, English-first (Hebrew is much weaker),
+          slower and less smart than Gemini — but free and private.
         </p>
         <div class="status-row spaced">
           <span class="dot" id="v2Dot"></span>
-          <span id="v2Status">Not loaded — Nova Classic is answering.</span>
+          <span id="v2Status">Waking up the real AI brain…</span>
         </div>
         <div class="progress" aria-hidden="true"><div class="progress-bar" id="v2Bar"></div></div>
         <div class="stats" id="v2Stats"></div>
         <div class="actions">
           <button class="btn btn-accent" id="v2LoadBtn" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5"/><path d="M4.5 19.5h15"/></svg>
-            Download and load Nova v2 (~500 MB)
+            Load Nova v2 now
           </button>
           <button class="btn btn-ghost" id="v2CancelBtn" type="button" hidden>Cancel download</button>
           <button class="btn btn-ghost" id="v2OffBtn" type="button" hidden>Turn off Nova v2 (stop auto-loading)</button>
@@ -832,7 +854,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       </div>
         <div class="topbar-text">
           <span class="topbar-name">Nova</span>
-          <span class="pill" id="modePill">Classic mode · real AI brain not loaded yet</span>
+          <span class="pill" id="modePill">Waking up Nova’s real AI brain…</span>
         </div>
       </div>
       <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off"></button>
@@ -840,6 +862,11 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15M9.5 6V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V6M6.5 6.5l.8 12.2A2 2 0 0 0 9.3 20.5h5.4a2 2 0 0 0 2-1.8l.8-12.2M10 10.5v6M14 10.5v6"/></svg>
       </button>
     </header>
+    <div class="load-strip" id="v2Strip" hidden>
+      <div class="load-strip-bar" aria-hidden="true"><div id="v2StripBar"></div></div>
+      <span class="load-strip-text" id="v2StripText">Loading Nova’s real AI brain…</span>
+      <button class="load-strip-cancel" id="v2StripCancel" type="button">Cancel</button>
+    </div>
 
     <section class="chat" id="chat" aria-live="polite"></section>
 
@@ -1681,6 +1708,57 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     return 'evening';
   }
 
+
+  var FUN_FACTS = [
+    'Honey never spoils. Archaeologists found pots of honey in ancient Egyptian tombs, over 3,000 years old, that are still edible.',
+    'Octopuses have three hearts, and two of them stop beating when they swim.',
+    'There are more possible ways to shuffle a deck of cards than there are atoms on Earth. Every shuffle is probably unique in history.',
+    'Bananas are berries, botanically speaking. Strawberries are not.',
+    'The first oranges were not orange. Southeast Asian oranges were green, and the orange colour came from later breeding.',
+    'Sea otters hold hands while sleeping so they do not drift away from each other.',
+    'A day on Venus is longer than a year on Venus. It rotates that slowly.',
+    'Your body produces about 25 million new cells every second.',
+    'Wombat poop is cube-shaped. They stack it to mark territory.',
+    'The unicorn is the national animal of Scotland.',
+    'Hot water can freeze faster than cold water. It is called the Mpemba effect, and physicists still argue about exactly why.',
+    'There is a species of jellyfish that can revert to its baby form and start life again, potentially forever.',
+    'The dot over the letter i has a name: it is called a tittle.',
+    'Cows have best friends, and they get stressed when separated from them.',
+    'The shortest war in history lasted about 38 minutes, between Britain and Zanzibar in 1896.',
+    'A single strand of spaghetti is called a spaghetto.',
+    'Your nose can remember around 50,000 different scents.',
+    'The heart of a blue whale is so big that a small child could swim through its arteries.',
+    'Mantis shrimp can punch with the force of a bullet and see colours humans cannot imagine.',
+    'The first computer programmer was Ada Lovelace, in the 1840s, a century before modern computers existed.',
+    'Sound travels about 4.3 times faster in water than in air.',
+    'There are more trees on Earth than stars in the Milky Way: roughly three trillion trees.',
+    'A group of flamingos is called a flamboyance, which feels correct.',
+    'The inventor of the Pringles can is buried in one.',
+    'You share about 60 percent of your DNA with a banana.',
+    'The Moon is drifting away from Earth by about 3.8 centimetres every year.',
+    'Some turtles can breathe through their rear ends. Science calls it cloacal respiration; everyone else calls it unforgettable.',
+    'The Eiffel Tower grows about 15 centimetres taller in summer as the iron expands in the heat.'
+  ];
+  // Rotate facts without repeating within a session (state.factOrder).
+  function nextFact(state) {
+    state = state || {};
+    if (!state.factOrder || state.factIndex >= state.factOrder.length) {
+      var order = FUN_FACTS.map(function (_, i) { return i; });
+      // Deterministic-ish shuffle seeded by how many rounds we have done,
+      // so tests can assert no repeats without depending on Math.random.
+      var seed = (state.factRounds || 0) * 7 + 3;
+      for (var i = order.length - 1; i > 0; i--) {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        var j = seed % (i + 1);
+        var t = order[i]; order[i] = order[j]; order[j] = t;
+      }
+      state.factOrder = order;
+      state.factIndex = 0;
+      state.factRounds = (state.factRounds || 0) + 1;
+    }
+    return FUN_FACTS[state.factOrder[state.factIndex++]];
+  }
+
   // Returns { text, source: 'chat' } for conversational input, else null.
   // `state` carries { name, counters } so variants rotate and the
   // user's name is used when known.
@@ -1693,8 +1771,15 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     if (!lower) return null;
     function pick(key, variants) {
       var i = state.counters[key] || 0;
+      var text = variants[i % variants.length];
+      // Never say the exact same canned line twice in a row.
+      if (text === state.lastChatText && variants.length > 1) {
+        i++;
+        text = variants[i % variants.length];
+      }
       state.counters[key] = i + 1;
-      return { text: variants[i % variants.length], source: 'chat' };
+      state.lastChatText = text;
+      return { text: text, source: 'chat' };
     }
     var part = dayPart(state.now);
 
@@ -1711,7 +1796,9 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       return pick('howareyou', [
         'Running smoothly, thanks' + name + ' — every neuron on this device is behaving. How are you doing?',
         'I\'m good. No servers to crash, no keys to expire — a very low-stress existence. How about you?',
-        'Functioning within normal parameters, which for me is a great day. How are you?'
+        'Functioning within normal parameters, which for me is a great day. How are you?',
+        'Pretty good, thanks. My real brain is waking up in the background, so I am about to get smarter. How about you?',
+        'All systems cheerful. What have you been up to today?'
       ]);
     }
     if (/^(?:hi|hello|hey|yo|hola|shalom|good (?:morning|afternoon|evening|night)|morning|afternoon|evening)(?: there| nova| friend)?$/.test(lower)) {
@@ -1749,12 +1836,12 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     if (/^(?:who|what) are you$/.test(lower) || /^what'?s your name$/.test(lower) ||
         /^tell me about yourself$/.test(lower)) {
       return pick('identity', [
-        'I\'m Nova — an AI that lives in your browser. My Classic brain is a tiny neural network written from scratch, and if you download Nova v2, a real open-weight model (Qwen2.5-0.5B) runs on your device too. No API keys either way. I\'m not human, and I\'m not Gemini or Muse — I\'m smaller, and I\'ll tell you when I don\'t know something.'
+        'I\'m Nova — an AI that lives in your browser. My Classic brain is a tiny neural network written from scratch, and my real AI brain (an open-weight model) loads automatically and runs on your device too. No API keys either way. I\'m not human, and I\'m not Gemini or Muse — I\'m smaller, and I\'ll tell you when I don\'t know something.'
       ]);
     }
     if (/^(?:what can you do|what do you do|your (?:abilities|features|skills)|help|what should i ask(?: you)?)$/.test(lower)) {
       return pick('abilities', [
-        'Plenty. Chat with me, ask questions, get maths done exactly, convert units, hear a joke, or have me research a topic on Wikipedia with sources. For real AI answers, download Nova v2 from the card on the home screen — it runs on your device, free, no API key. Try "explain gravity", "search for Marie Curie", or just tell me how your day is going.'
+        'Plenty. Chat with me, ask questions, get maths done exactly, convert units, hear a joke, or have me research a topic on Wikipedia with sources. My real AI brain loads by itself and runs on your device, free, no API key. Try "explain gravity", "search for Marie Curie", or just tell me how your day is going.'
       ]);
     }
     if (/^(?:are you (?:a )?(?:real|human|alive|conscious|sentient|an ai|a robot)|do you have feelings)$/.test(lower)) {
@@ -1809,7 +1896,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     }
     if (/^(?:you(?:'re| are) (?:dumb|stupid|useless|bad|terrible|boring)|that(?:'s| was) (?:wrong|bad|useless))$/.test(lower)) {
       return pick('criticism', [
-        'Fair — I\'m a tiny AI and I get things wrong. Tell me what you actually needed and I\'ll try again, or download Nova v2 for the real model.',
+        'Fair — I\'m a tiny AI and I get things wrong. Tell me what you actually needed and I\'ll try again properly.',
         'Ouch, but noted. I\'d rather hear it straight. What should I have said?'
       ]);
     }
@@ -1839,11 +1926,10 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         'That sounds rough. Small things sometimes help: water, fresh air, messaging a friend. I\'m here to chat as long as you like.'
       ]);
     }
-    if (/^(?:i'?m bored|entertain me|tell me something (?:interesting|fun|cool)|surprise me)$/.test(lower)) {
-      return pick('entertain', [
-        'Here\'s one: honey never spoils. Archaeologists found 3,000-year-old honey in Egyptian tombs that is still edible. Want another, or a joke instead?',
-        'Try this: there are more possible chess games than atoms in the observable universe. Your move — fact, joke, or story?'
-      ]);
+    if (/^(?:i'?m bored|entertain me|tell me something(?: interesting| fun| cool)?|surprise me|what can you tell me|tell me a fact|give me a fact|another fact|one more fact)$/.test(lower)) {
+      var fact = nextFact(state);
+      state.lastChatText = fact;
+      return { text: fact + ' Want another one?', source: 'chat' };
     }
     if (/^(?:can you help(?: me)?|i need help|help me)$/.test(lower)) {
       return pick('help', [
@@ -1852,7 +1938,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     }
     if (/^(?:what should i do|any advice|give me advice)$/.test(lower)) {
       return pick('advice', [
-        'Depends on the problem — tell me what\'s going on and I\'ll think it through with you. If it\'s a big decision, download Nova v2 first; the real model gives much better advice than my Classic brain.'
+        'Depends on the problem — tell me what\'s going on and I\'ll think it through with you. For a big decision, give my real brain a moment to finish loading — it gives much better advice than Classic mode.'
       ]);
     }
     return null;
@@ -1869,6 +1955,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     this.jokeIndex = 0;
     this.lastTopic = null;
     this.chatCounters = {};
+    this.chatState = { counters: this.chatCounters };
   }
 
   // Returns { text, source } if confident, or null to let the LM try.
@@ -2571,8 +2658,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     return {
       text: 'I tried to research "' + topic + '" on Wikipedia and ' +
         'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
-        'answer. Check your connection and try again, load Nova v2 ' +
-        'for a real AI model, or ask me something from my built-in ' +
+        'answer. Check your connection and try again, ask me something from my built-in ' +
         'knowledge, like "what is gravity?".',
       source: 'research',
       sources: []
@@ -2587,7 +2673,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   NovaBrain.prototype._v2Reply = function (text, onToken) {
     var self = this;
     var messages = [{ role: 'system', content:
-      (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.') }];
+      (this.v2.systemPromptFor ? this.v2.systemPromptFor(this.v2.getPlan && this.v2.getPlan() && this.v2.getPlan().modelName) : (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.')) }];
     this.chatHistory.slice(-16).forEach(function (m) { messages.push(m); });
     messages.push({ role: 'user', content: text });
     return this.v2.generate(messages, {
@@ -2685,10 +2771,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 
     // 2. Conversation first: greetings, smalltalk, feelings, opinions.
     //    This layer never touches the network. ("What's up" lives here.)
-    var chat = conversationalReply(text, {
-      name: this.knowledge.memory.name,
-      counters: this.knowledge.chatCounters
-    });
+    this.knowledge.chatState.name = this.knowledge.memory.name;
+    var chat = conversationalReply(text, this.knowledge.chatState);
     if (chat) return Promise.resolve(chat);
 
     // 3. Built-in knowledge — fast, offline, exact (facts, maths,
@@ -2728,7 +2812,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
               'reliable answer on Wikipedia or DuckDuckGo either ' +
               '(you may be offline). Try "search for ..." with a ' +
               'specific name, ask me maths or a joke, or download ' +
-              'Nova v2 — the real AI model that runs on your device.',
+              'Nova v2 once my real brain finishes loading.',
             source: 'chat',
             sources: []
           };
@@ -2742,22 +2826,18 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     // 7. No v2 yet: honest Classic chat. Never Wikipedia, never salad.
     if (isGeneralQuestion(text) || /\?$/.test(text)) {
       return Promise.resolve({
-        text: 'That\'s a question for a real AI brain, and my ' +
-          'Classic brain is honestly too small for it. Download ' +
-          'Nova v2 (the card on the home screen, about 500 MB once ' +
-          'on Wi-Fi) and I\'ll answer properly, right on your ' +
-          'device. Meanwhile I can do maths, facts I know, jokes, ' +
-          'and research with sources — try "search for Marie Curie".',
+        text: 'That one needs my real AI brain, which is still ' +
+          'loading in the background — ask me again in a bit and ' +
+          'I\'ll answer properly. Meanwhile I can do maths, facts ' +
+          'I know, jokes, and research with sources — try "search ' +
+          'for Marie Curie".',
         source: 'chat',
         sources: []
       });
     }
     return Promise.resolve({
-      text: 'I\'m listening' +
-        (this.knowledge.memory.name
-          ? ', ' + this.knowledge.memory.name : '') +
-        '. Tell me more, ask me a question, or download Nova v2 ' +
-        'for the real AI model that chats properly.',
+      text: nextFact(this.knowledge.chatState) +
+        ' Anyway — tell me more, or ask me anything.',
       source: 'chat',
       sources: []
     });
@@ -2774,10 +2854,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     }
 
     // 1. Conversation first (smalltalk never researches, never salads).
-    var chat = conversationalReply(text, {
-      name: this.knowledge.memory.name,
-      counters: this.knowledge.chatCounters
-    });
+    this.knowledge.chatState.name = this.knowledge.memory.name;
+    var chat = conversationalReply(text, this.knowledge.chatState);
     if (chat) return chat;
 
     // 2. Knowledge layer — exact and honest.
@@ -2808,7 +2886,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     // 4. Unknown questions: admit limits honestly, suggest known topics.
     if (isFactualQuestion(text) || isGeneralQuestion(text) || /\?$/.test(text)) {
       return {
-        text: 'I don\'t know that yet — my Classic knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, download Nova v2 for the real model, or ask "what is gravity?" / "write a story about the sea".',
+        text: 'I don\'t know that yet — my Classic knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, or ask "what is gravity?" / "write a story about the sea".',
         source: 'chat'
       };
     }
@@ -2850,6 +2928,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     escapeHtml: escapeHtml,
     isPlaceQuestion: isPlaceQuestion,
     conversationalReply: conversationalReply,
+    FUN_FACTS: FUN_FACTS,
+    nextFact: nextFact,
     isGeneralQuestion: isGeneralQuestion,
     needsSourcedAnswer: needsSourcedAnswer,
     isRelevantResearchResult: isRelevantResearchResult,
@@ -2869,41 +2949,61 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 /*
  * Nova v2 — a real open-weight AI model running in the browser.
  *
- * The model is Qwen2.5-0.5B-Instruct by Alibaba Cloud's Qwen team,
- * released under the Apache-2.0 licence. Nova did NOT write or train
- * this model — Nova is the app around it. The ONNX build
- * (onnx-community/Qwen2.5-0.5B-Instruct) is downloaded once from the
- * Hugging Face CDN, cached by the browser, and then runs entirely on
- * the user's device via Transformers.js (WebGPU when available, WASM
- * CPU fallback). No API keys, no inference server: chat text never
- * leaves the device when v2 answers.
+ * Nova v2 auto-loads a real open-weight model on page open (unless
+ * the user cancelled/turned it off, or a previous load failed).
+ * Nova did NOT write or train these models — Nova is the app around
+ * them. Weights download once from the Hugging Face CDN, are cached
+ * by the browser, then run entirely on the user's device via
+ * Transformers.js (WebGPU when available, WASM CPU fallback). No API
+ * keys, no inference server: chat text never leaves the device.
  *
- * Sizes verified against the Hugging Face hub API on 2026-12-19:
- *   onnx/model_q4f16.onnx  ~483 MB  (WebGPU + shader-f16)
- *   onnx/model_quantized.onnx (q8) ~512 MB (WASM / no f16)
- * plus ~12 MB of tokenizer/config files.
+ * Model choice (sizes verified via HF hub API, 2026-12-19):
+ *   Mobile: SmolLM2-360M-Instruct (HuggingFaceTB, Apache-2.0) —
+ *     q4f16 273 MB / q8 365 MB. Chosen for phones: ~44% smaller
+ *     download and far less memory than Qwen, so it actually loads
+ *     and chats on iPhone. English-first; Hebrew is weak.
+ *   Desktop: Qwen2.5-0.5B-Instruct (Qwen team, Apache-2.0) —
+ *     q4f16 483 MB / q8 512 MB. Qwen has no smaller usable quant
+ *     (its q4 build is 786 MB, larger than q4f16), and it follows
+ *     instructions / multilingual prompts better where memory allows.
+ * plus a few MB of tokenizer/config files.
  */
 (function (global) {
   'use strict';
 
-  var MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
-  var MODEL_NAME = 'Qwen2.5-0.5B-Instruct';
+  var MODELS = {
+    mobile: {
+      id: 'HuggingFaceTB/SmolLM2-360M-Instruct',
+      name: 'SmolLM2-360M-Instruct', licence: 'Apache-2.0',
+      downloadMB: { q4f16: 275, q8: 367 }
+    },
+    desktop: {
+      id: 'onnx-community/Qwen2.5-0.5B-Instruct',
+      name: 'Qwen2.5-0.5B-Instruct', licence: 'Apache-2.0',
+      downloadMB: { q4f16: 495, q8: 524 }
+    }
+  };
+  var MODEL_ID = MODELS.desktop.id;
+  var MODEL_NAME = MODELS.desktop.name;
   var MODEL_LICENCE = 'Apache-2.0';
   var LIBRARY_URL =
     'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
-  var DOWNLOAD_MB = { q4f16: 495, q8: 524 }; // weights + tokenizer, approx
+  var DOWNLOAD_MB = MODELS.desktop.downloadMB;
+  function systemPromptFor(modelName) {
+    return 'You are Nova, a friendly AI assistant running entirely ' +
+      'inside the user\'s browser (your model is the open-weight ' +
+      (modelName || MODEL_NAME) + '). Chat like a person: warm, ' +
+      'natural and concise, not like an encyclopedia. Remember the ' +
+      'conversation so far and answer follow-ups in context. Be ' +
+      'honest about uncertainty: if you do not know something, say ' +
+      'so instead of inventing facts. You are not human, and you ' +
+      'are not Gemini, ChatGPT or Muse — never claim to be. You ' +
+      'have no internet access in this mode and your knowledge may ' +
+      'be out of date; for current facts, suggest the user ask ' +
+      'Nova to search, which researches Wikipedia with sources.';
+  }
 
-  var SYSTEM_PROMPT =
-    'You are Nova, a friendly AI assistant running entirely inside the ' +
-    'user\'s browser (your model is the open-weight Qwen2.5-0.5B-Instruct). ' +
-    'Chat like a person: warm, natural and concise, not like an ' +
-    'encyclopedia. Remember the conversation so far and answer ' +
-    'follow-ups in context. Be honest about uncertainty: if you do ' +
-    'not know something, say so instead of inventing facts. You are ' +
-    'not human, and you are not Gemini, ChatGPT or Muse — never claim ' +
-    'to be. You have no internet access in this mode and your ' +
-    'knowledge may be out of date; for current facts, suggest the ' +
-    'user ask Nova to search, which researches Wikipedia with sources.';
+  var SYSTEM_PROMPT = systemPromptFor(MODEL_NAME);
 
   /* ---------------------------------------------------------------- *
    * Device detection (pure logic, unit-tested)
@@ -2911,35 +3011,47 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
    * ---------------------------------------------------------------- */
   function planDevice(caps) {
     caps = caps || {};
+    var model = caps.mobile ? MODELS.mobile : MODELS.desktop;
+    var base = {
+      modelId: model.id, modelName: model.name,
+      modelLicence: model.licence, mobile: !!caps.mobile
+    };
+    function plan(extra) {
+      Object.keys(base).forEach(function (k) { extra[k] = base[k]; });
+      return extra;
+    }
     if (caps.webgpu && caps.shaderF16) {
-      return {
+      return plan({
         supported: true, device: 'webgpu', dtype: 'q4f16',
-        downloadMB: DOWNLOAD_MB.q4f16, speed: 'fast',
-        note: 'WebGPU detected — the model will run on your GPU.'
-      };
+        downloadMB: model.downloadMB.q4f16, speed: 'fast',
+        note: 'WebGPU detected — ' + model.name +
+          ' will run on your GPU.'
+      });
     }
     if (caps.webgpu) {
-      return {
+      return plan({
         supported: true, device: 'webgpu', dtype: 'q8',
-        downloadMB: DOWNLOAD_MB.q8, speed: 'medium',
-        note: 'WebGPU detected (no fp16 shaders) — using the q8 build.'
-      };
+        downloadMB: model.downloadMB.q8, speed: 'medium',
+        note: 'WebGPU detected (no fp16 shaders) — using the q8 ' +
+          'build of ' + model.name + '.'
+      });
     }
     if (caps.wasm) {
-      return {
+      return plan({
         supported: true, device: 'wasm', dtype: 'q8',
-        downloadMB: DOWNLOAD_MB.q8, speed: 'slow',
-        note: 'No WebGPU in this browser — the model will run on the ' +
-          'CPU (WASM). Expect it to be slow, and on a phone it may ' +
-          'run out of memory. Nova Classic still works either way.'
-      };
+        downloadMB: model.downloadMB.q8, speed: 'slow',
+        note: 'No WebGPU in this browser — ' + model.name +
+          ' will run on the CPU (WASM). Expect it to be slow, and ' +
+          'on a phone it may run out of memory. Nova Classic still ' +
+          'works either way.'
+      });
     }
-    return {
+    return plan({
       supported: false, device: null, dtype: null, downloadMB: 0,
       speed: 'none',
       note: 'This browser cannot run the v2 model (no WebGPU or WASM). ' +
         'Nova Classic and web research still work.'
-    };
+    });
   }
 
   // Probe the real browser. Returns caps for planDevice().
@@ -2973,16 +3085,32 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
    * the first download) stores 'off' so Nova never nags or surprises.
    * ---------------------------------------------------------------- */
   var PREF_KEY = 'nova-v2-autoload';
-  function shouldAutoLoad(storage) {
+  // States: 'on' (explicit), 'off' (user cancelled/turned off),
+  // 'failed' (last auto-load failed — do not retry-loop), null (fresh
+  // user). Fresh users default to auto-load ON: the real brain should
+  // just wake up, not hide behind a button.
+  function autoLoadState(storage) {
     try {
-      return !!storage && storage.getItem(PREF_KEY) === 'on';
-    } catch (e) { return false; }
+      if (!storage) return null;
+      var v = storage.getItem(PREF_KEY);
+      return (v === 'on' || v === 'off' || v === 'failed') ? v : null;
+    } catch (e) { return null; }
+  }
+  function shouldAutoLoad(storage) {
+    var state = autoLoadState(storage);
+    return state === 'on' || state === null;
   }
   function setAutoLoadPreference(storage, on) {
     try {
       if (storage) storage.setItem(PREF_KEY, on ? 'on' : 'off');
     } catch (e) { /* private mode etc. — preference just won't stick */ }
     return !!on;
+  }
+  function recordLoadFailure(storage) {
+    try {
+      if (storage) storage.setItem(PREF_KEY, 'failed');
+    } catch (e) { /* ignore */ }
+    return 'failed';
   }
 
   /* ---------------------------------------------------------------- *
@@ -3018,7 +3146,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           lib.env.remoteHost = 'https://huggingface.co/';
         }
         var fileProgress = {};
-        return lib.pipeline('text-generation', MODEL_ID, {
+        return lib.pipeline('text-generation', plan.modelId || MODEL_ID, {
           device: plan.device,
           dtype: plan.dtype,
           progress_callback: function (p) {
@@ -3120,7 +3248,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   }
 
   function chatMessages(history, userText) {
-    var messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+    var messages = [{ role: 'system', content: systemPromptFor(state.plan && state.plan.modelName) }];
     (history || []).slice(-16).forEach(function (m) {
       messages.push({ role: m.role, content: m.content });
     });
@@ -3416,6 +3544,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     MODEL_LICENCE: MODEL_LICENCE,
     LIBRARY_URL: LIBRARY_URL,
     DOWNLOAD_MB: DOWNLOAD_MB,
+    MODELS: MODELS,
+    systemPromptFor: systemPromptFor,
     SYSTEM_PROMPT: SYSTEM_PROMPT,
     planDevice: planDevice,
     detectCaps: detectCaps,
@@ -3425,7 +3555,9 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     chatMessages: chatMessages,
     PREF_KEY: PREF_KEY,
     shouldAutoLoad: shouldAutoLoad,
+    autoLoadState: autoLoadState,
     setAutoLoadPreference: setAutoLoadPreference,
+    recordLoadFailure: recordLoadFailure,
     isLoaded: isLoaded,
     getStatus: getStatus,
     getPlan: getPlan,
@@ -3853,7 +3985,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   var SOURCE_LABELS = {
     neural: { icon: 'brain', text: 'Nova Classic neural network' },
     research: { icon: 'globe', text: 'Researched on the web' },
-    v2: { icon: 'cpu', text: 'Nova v2 · Qwen2.5-0.5B on your device' },
+    v2: { icon: 'cpu', text: 'Nova v2 · real AI on your device' },
     knowledge: { icon: 'book', text: 'Built-in knowledge' },
     chat: { icon: 'nova', text: 'Nova Classic' }
   };
@@ -4008,18 +4140,18 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       'Chat with me, ask questions, or have me research a topic with sources.</p>' +
       '<div class="brain-card" id="brainCard">' +
       '<h2>' + ICONS.cpu + 'Nova’s real AI brain</h2>' +
-      '<p id="brainCardText">Right now I’m in Classic mode: friendly chat, ' +
-      'exact maths, facts I know, and Wikipedia research. Download my real ' +
-      'AI brain once (<strong>about 500 MB, best on Wi-Fi</strong>) and I ' +
-      'become a proper AI that answers, explains and remembers the ' +
-      'conversation — entirely on your device, free, no API key. ' +
-      'After the first download it loads automatically every visit. ' +
-      'Needs a modern browser (iPhone: iOS 26+ Safari for good speed); ' +
-      'on weaker devices Classic mode still chats fine.</p>' +
+      '<p id="brainCardText">My real AI brain is <strong>loading by ' +
+      'itself</strong> right now — no button to hunt for. First time ' +
+      'it downloads once (about 275 MB on phones, 500 MB on desktop, ' +
+      'best on Wi-Fi), then it is cached and wakes up fast every ' +
+      'visit. It runs entirely on your device, free, no API key. ' +
+      'Chat away meanwhile: maths, facts and research already work, ' +
+      'and the moment the brain is ready my answers get properly ' +
+      'smart. Cancel any time and it will not auto-load again.</p>' +
       '<div class="progress" aria-hidden="true"><div class="progress-bar" id="brainCardBar"></div></div>' +
       '<button class="btn btn-accent" id="v2HeroBtn" type="button">' +
-      'Download Nova’s real AI brain (~500 MB)</button>' +
-      '<p class="brain-card-status" id="brainCardStatus">Classic mode — real AI brain not loaded yet.</p>' +
+      'Cancel auto-load</button>' +
+      '<p class="brain-card-status" id="brainCardStatus">Waking up my real AI brain…</p>' +
       '</div>';
     chatEl.appendChild(welcome);
     renderSuggestions();
@@ -4374,10 +4506,10 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   inputEl.focus();
 
   /* ---------------- Nova v2: the real AI brain ----------------
-     Prominent first-run card + sidebar controls share one loader.
-     After a successful download the preference is remembered, so
-     return visits auto-load the cached model (orb shows progress).
-     Turning v2 off stores the preference and stops auto-loading. */
+     The real brain auto-loads on page open by default — no button
+     hunt. Cancelling or turning v2 off stores an opt-out; a failed
+     load is recorded so Nova never retry-loops. Classic chat keeps
+     working while the model downloads. */
   (function wireV2() {
     var btn = document.getElementById('v2LoadBtn');
     if (!btn || !window.NovaV2) return;
@@ -4388,6 +4520,10 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     var barEl2 = document.getElementById('v2Bar');
     var dotEl2 = document.getElementById('v2Dot');
     var pill = document.getElementById('modePill');
+    var strip = document.getElementById('v2Strip');
+    var stripBar = document.getElementById('v2StripBar');
+    var stripText = document.getElementById('v2StripText');
+    var stripCancel = document.getElementById('v2StripCancel');
     var planInfo = null;
     var loading = false;
 
@@ -4404,17 +4540,28 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       };
     }
     function setMode(state, detail) {
-      // state: classic | loading | loaded | unsupported
+      // state: classic | loading | loaded | unsupported | failed | off
       if (pill) {
         pill.className = 'pill' +
           (state === 'loaded' ? ' v2-on' : state === 'loading' ? ' v2-loading' : '');
         pill.textContent = state === 'loaded'
           ? 'Nova v2 loaded · real AI on your device'
           : state === 'loading'
-            ? 'Loading Nova’s real AI brain… ' + (detail || '')
+            ? 'Waking up real AI brain… ' + (detail || '')
             : state === 'unsupported'
               ? 'Classic mode · this device cannot run the real brain'
-              : 'Classic mode · real AI brain not loaded yet';
+              : state === 'failed'
+                ? 'Classic mode · real brain failed to load — tap retry'
+                : state === 'off'
+                  ? 'Classic mode · real brain auto-load is off'
+                  : 'Classic mode';
+      }
+      if (strip) {
+        strip.hidden = state !== 'loading';
+        if (state === 'loading' && stripText) {
+          stripText.textContent = 'Loading Nova’s real AI brain… ' +
+            (detail || 'chat works meanwhile');
+        }
       }
       var hero = heroEls();
       if (hero.card) hero.card.classList.toggle('loaded', state === 'loaded');
@@ -4422,17 +4569,24 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         hero.status.textContent = state === 'loaded'
           ? 'Nova v2 is loaded — I’m a real AI now. Ask me anything.'
           : state === 'loading'
-            ? 'Loading my real AI brain… ' + (detail || 'keep this tab open.')
+            ? 'Loading my real AI brain… ' + (detail || 'keep this tab open, chat works meanwhile.')
             : state === 'unsupported'
               ? 'This device/browser cannot run the real brain, so Classic mode is answering. Try a computer with Chrome, or iOS 26+ Safari.'
-              : 'Classic mode — real AI brain not loaded yet.';
+              : state === 'failed'
+                ? 'My real brain failed to load on this device (often memory). Classic mode is answering; I will not keep retrying by myself.'
+                : state === 'off'
+                  ? 'Auto-load is off. Classic mode is answering.'
+                  : 'Classic mode.';
       }
       if (hero.btn) {
-        hero.btn.hidden = state === 'loaded' || state === 'loading';
+        hero.btn.hidden = state === 'loaded';
         hero.btn.disabled = state === 'unsupported';
-        if (state === 'unsupported') {
-          hero.btn.textContent = 'Real AI brain not supported on this device';
-        }
+        hero.btn.textContent = state === 'loading'
+          ? 'Cancel auto-load'
+          : state === 'failed' ? 'Retry loading the real AI brain'
+          : state === 'unsupported'
+            ? 'Real AI brain not supported on this device'
+            : 'Load Nova’s real AI brain now';
       }
       if (offBtn) offBtn.hidden = state !== 'loaded';
     }
@@ -4441,22 +4595,35 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       planInfo = window.NovaV2.planDevice(caps);
       statsEl2.textContent = planInfo.note +
         (planInfo.supported
-          ? ' Download: ~' + planInfo.downloadMB + ' MB once, then cached and auto-loaded.'
+          ? ' Download: ~' + planInfo.downloadMB + ' MB once, then cached. It auto-loads on open unless you cancel or turn it off.'
           : '');
+      btn.textContent = 'Load Nova v2 now (~' + planInfo.downloadMB + ' MB)';
       if (!planInfo.supported) {
         btn.disabled = true;
         setMode('unsupported');
         return;
       }
       if (caps.mobile && planInfo.device === 'wasm') {
-        statsEl2.textContent += ' On this phone, v2 will probably be ' +
-          'very slow or crash the tab — a computer with WebGPU is ' +
-          'the best place to try it first.';
+        statsEl2.textContent += ' On this phone, v2 will be slow ' +
+          'on the CPU — the smaller phone model helps, and Classic ' +
+          'chat keeps working while it loads.';
       }
-      setMode(window.NovaV2.isLoaded() ? 'loaded' : 'classic');
-      // Return visit after a successful download: auto-load from cache.
-      if (window.NovaV2.shouldAutoLoad(storage()) &&
-          !window.NovaV2.isLoaded()) {
+      var pref = window.NovaV2.autoLoadState(storage());
+      if (window.NovaV2.isLoaded()) {
+        setMode('loaded');
+      } else if (pref === 'off') {
+        setMode('off');
+        statusEl2.textContent =
+          'Auto-load is off — Nova Classic is answering.';
+      } else if (pref === 'failed') {
+        // No retry loop: a previous load failed (often iOS memory).
+        setMode('failed');
+        btn.hidden = false;
+        btn.textContent = 'Retry loading Nova v2';
+        statusEl2.textContent = 'Nova v2 failed to load last time, ' +
+          'so it will not auto-load. Tap retry to try again.';
+      } else {
+        // Fresh user or explicit on: the real brain wakes by itself.
         loadV2(true);
       }
     });
@@ -4469,10 +4636,9 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       setOrbProgress(0);
       setOrb('downloading', true);
       dotEl2.className = 'dot training';
-      statusEl2.textContent = auto
-        ? 'Loading your cached Nova v2 brain…'
-        : 'Downloading the model… keep this tab open.';
-      setMode('loading', auto ? '(from cache)' : '');
+      statusEl2.textContent = 'Loading Nova’s real AI brain… ' +
+        'chat keeps working meanwhile.';
+      setMode('loading', '');
       window.NovaV2.loadModel(function (p) {
         if (p.totalMB > 0) {
           setOrbProgress(p.percent / 100);
@@ -4482,6 +4648,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           var detail = p.loadedMB.toFixed(0) + ' / ' +
             p.totalMB.toFixed(0) + ' MB (' + p.percent.toFixed(0) + '%)';
           statusEl2.textContent = 'Downloading… ' + detail;
+          if (stripBar) stripBar.style.width = p.percent.toFixed(1) + '%';
           setMode('loading', detail);
         }
       }).then(function (plan) {
@@ -4496,17 +4663,17 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         statusEl2.textContent = 'Nova v2 is loaded and answering.';
         statsEl2.textContent = 'Running on ' +
           (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM — slow)') +
-          '. Model: Qwen2.5-0.5B-Instruct (Apache-2.0), cached in ' +
+          '. Model: ' + plan.modelName + ' (Apache-2.0), cached in ' +
           'your browser and auto-loaded on future visits. Chat, ' +
           'explanations and creative work use v2; maths and known ' +
           'facts stay instant; research shows sources.';
         setMode('loaded');
         if (!auto) {
           addMessage('nova',
-            'That’s better — my real AI brain is loaded. I’m Nova v2 ' +
-            'now: a real open-weight model (Qwen2.5-0.5B) running on ' +
-            'your device, and I’ll remember our conversation as we ' +
-            'chat. Ask me anything.', 'v2', []);
+            'That’s better — my real AI brain is loaded (' +
+            plan.modelName + ', running on your device). I’ll ' +
+            'remember our conversation as we chat. Ask me anything.',
+            'v2', []);
         }
       }).catch(function (err) {
         loading = false;
@@ -4514,19 +4681,25 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         setOrbProgress(0);
         cancelBtn.hidden = true;
         if (/cancelled/.test(String(err && err.message))) {
+          // Explicit cancel = opt out. Never auto-load again.
           window.NovaV2.setAutoLoadPreference(storage(), false);
           btn.hidden = false;
           statusEl2.textContent =
-            'Download cancelled — Nova Classic is answering.';
-          setMode('classic');
+            'Auto-load cancelled — Nova Classic is answering. ' +
+            'It will not auto-load again unless you load it manually.';
+          setMode('off');
         } else {
+          // Record failure so we do not retry-loop on every visit
+          // (iOS memory limits make this a real failure mode).
+          window.NovaV2.recordLoadFailure(storage());
           btn.hidden = false;
-          btn.textContent = 'Try loading Nova v2 again';
+          btn.textContent = 'Retry loading Nova v2';
           dotEl2.className = 'dot';
-          statusEl2.textContent = 'Could not load v2: ' +
+          statusEl2.textContent = 'Could not load the real brain: ' +
             String(err && err.message || err) +
-            ' Nova Classic still works.';
-          setMode('classic');
+            ' Nova Classic still works, and Nova will not keep ' +
+            'retrying by itself.';
+          setMode('failed');
         }
       });
     }
@@ -4534,6 +4707,11 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     cancelBtn.addEventListener('click', function () {
       window.NovaV2.cancelLoad();
     });
+    if (stripCancel) {
+      stripCancel.addEventListener('click', function () {
+        window.NovaV2.cancelLoad();
+      });
+    }
     btn.addEventListener('click', function () { loadV2(false); });
     if (offBtn) {
       offBtn.addEventListener('click', function () {
@@ -4546,14 +4724,20 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     }
     // Hero card button is re-created with the welcome screen: delegate.
     chatEl.addEventListener('click', function (e) {
-      if (e.target && e.target.id === 'v2HeroBtn') loadV2(false);
+      if (e.target && e.target.id === 'v2HeroBtn') {
+        if (loading) window.NovaV2.cancelLoad();
+        else loadV2(false);
+      }
     });
     // Keep hero card in sync when welcome is re-shown.
     var origShowWelcome = showWelcome;
     showWelcome = function () {
       origShowWelcome();
+      var pref2 = window.NovaV2.autoLoadState(storage());
       setMode(window.NovaV2.isLoaded() ? 'loaded'
-        : loading ? 'loading' : 'classic');
+        : loading ? 'loading'
+        : pref2 === 'failed' ? 'failed'
+        : pref2 === 'off' ? 'off' : 'classic');
     };
   })();
 })();

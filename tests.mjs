@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const {
-  NovaBrain, evaluateMath, research, parseResearchIntent,
+  NovaBrain, FUN_FACTS, evaluateMath, research, parseResearchIntent,
   cleanResearchQuery, escapeHtml, isPlaceQuestion, parseFollowUp,
   scoreResearchCandidate, shapeResearchAnswer
 } = require(join(here, 'brain.js'));
@@ -656,7 +656,7 @@ console.log('Actual-AI routing: conversation first, research last');
     /scatter/i.test(sky.text) && routeFetchCalls === 0);
   const advice = await routeBrain.replyAsync('Should I study tonight?');
   check('advice question without v2 -> honest chat, no research',
-    advice.source === 'chat' && /Nova v2/.test(advice.text) &&
+    advice.source === 'chat' && /real AI brain/.test(advice.text) && !/download Nova v2/i.test(advice.text) &&
     routeFetchCalls === 0);
   const coding = await routeBrain.replyAsync('Write code for a todo app');
   check('coding request without v2 -> honest chat, no research',
@@ -749,38 +749,96 @@ console.log('Actual-AI routing: conversation first, research last');
     /not human/i.test(V2.SYSTEM_PROMPT) &&
     /concise/i.test(V2.SYSTEM_PROMPT));
 
+  // Model choice: smaller SmolLM on mobile, Qwen on desktop
+  const mobilePlan = V2.planDevice(
+    { webgpu: true, shaderF16: true, wasm: true, mobile: true });
+  const desktopPlan = V2.planDevice(
+    { webgpu: true, shaderF16: true, wasm: true, mobile: false });
+  check('mobile plan uses SmolLM2-360M q4f16 (~275 MB)',
+    mobilePlan.modelId === 'HuggingFaceTB/SmolLM2-360M-Instruct' &&
+    mobilePlan.dtype === 'q4f16' && mobilePlan.downloadMB === 275);
+  check('desktop plan keeps Qwen2.5-0.5B q4f16 (~495 MB)',
+    desktopPlan.modelId === 'onnx-community/Qwen2.5-0.5B-Instruct' &&
+    desktopPlan.downloadMB === 495);
+  check('mobile WASM plan uses q8 SmolLM (~367 MB), still smaller',
+    V2.planDevice({ wasm: true, mobile: true }).downloadMB === 367);
+  check('system prompt names the loaded model',
+    /SmolLM2-360M/.test(V2.systemPromptFor(mobilePlan.modelName)));
+
+  // De-canned Classic: facts bank rotation, no repeats, no nagging
+  const factBrain = new NovaBrain({ fetch: async () => { throw new Error('no'); } });
+  const seenFacts = new Set();
+  let factRepeat = false;
+  for (let i = 0; i < 12; i++) {
+    const r = await factBrain.replyAsync(
+      i === 0 ? 'What can you tell me' : 'tell me something');
+    if (seenFacts.has(r.text)) factRepeat = true;
+    seenFacts.add(r.text);
+  }
+  check('facts bank: 12 asks, no repeated fact', !factRepeat &&
+    seenFacts.size === 12);
+  check('facts bank is large', FUN_FACTS.length >= 24);
+  const howBrain = new NovaBrain({});
+  const howReplies = [];
+  for (let i = 0; i < 5; i++) {
+    howReplies.push((await howBrain.replyAsync('How are you')).text);
+  }
+  check('how-are-you replies vary, never same twice in a row',
+    new Set(howReplies).size >= 4 &&
+    howReplies.every((t, i) => i === 0 || t !== howReplies[i - 1]));
+  const brainSrc = readFileSync(join(here, 'brain.js'), 'utf8');
+  check('Classic replies no longer nag to download Nova v2',
+    !/download Nova v2/i.test(brainSrc));
+
   // Auto-load preference with mocked storage
   const fakeStorage = {
     data: {},
     getItem(k) { return this.data[k] ?? null; },
     setItem(k, v) { this.data[k] = v; }
   };
-  check('auto-load off by default (first visit)',
-    V2.shouldAutoLoad(fakeStorage) === false);
+  check('auto-load ON by default (fresh user, no button hunt)',
+    V2.shouldAutoLoad(fakeStorage) === true &&
+    V2.autoLoadState(fakeStorage) === null);
   V2.setAutoLoadPreference(fakeStorage, true);
   check('auto-load remembered after download',
     V2.shouldAutoLoad(fakeStorage) === true);
   V2.setAutoLoadPreference(fakeStorage, false);
-  check('turning v2 off stops auto-load',
-    V2.shouldAutoLoad(fakeStorage) === false);
-  check('auto-load survives broken storage',
-    V2.shouldAutoLoad(null) === false &&
-    V2.shouldAutoLoad({ getItem() { throw new Error('x'); } }) === false);
+  check('turning v2 off / cancelling stops auto-load (opt-out)',
+    V2.shouldAutoLoad(fakeStorage) === false &&
+    V2.autoLoadState(fakeStorage) === 'off');
+  V2.recordLoadFailure(fakeStorage);
+  check('failed load recorded: no retry-loop on next visit',
+    V2.shouldAutoLoad(fakeStorage) === false &&
+    V2.autoLoadState(fakeStorage) === 'failed');
+  V2.setAutoLoadPreference(fakeStorage, true);
+  check('manual successful load re-enables auto-load after failure',
+    V2.shouldAutoLoad(fakeStorage) === true);
+  check('auto-load survives broken storage (defaults on, no crash)',
+    V2.shouldAutoLoad(null) === true &&
+    V2.shouldAutoLoad({ getItem() { throw new Error('x'); } }) === true &&
+    V2.autoLoadState(null) === null);
 
   // First-run card + mode pill present in shipped UI
   const indexHtml = readFileSync(join(here, 'index.html'), 'utf8');
   const appJs = readFileSync(join(here, 'app.js'), 'utf8');
-  check('first-run real-brain card in welcome screen',
+  check('first-run real-brain card says it loads by itself',
     appJs.includes('brain-card') &&
     appJs.includes('Nova’s real AI brain') &&
     appJs.includes('v2HeroBtn') &&
-    appJs.includes('500 MB'));
+    appJs.includes('loading by') &&
+    appJs.includes('275 MB'));
   check('header mode pill shows Classic vs v2 loaded',
     indexHtml.includes('id="modePill"') &&
     appJs.includes('Nova v2 loaded') &&
     appJs.includes('Classic mode'));
-  check('auto-load wired on return visits',
-    appJs.includes('shouldAutoLoad') && appJs.includes('loadV2(true)'));
+  check('auto-load wired on page open (fresh + return visits)',
+    appJs.includes('autoLoadState') && appJs.includes('loadV2(true)') &&
+    appJs.includes('recordLoadFailure') &&
+    appJs.includes('v2StripCancel'));
+  check('slim progress strip with cancel in header area',
+    indexHtml.includes('id="v2Strip"') &&
+    indexHtml.includes('id="v2StripBar"') &&
+    indexHtml.includes('id="v2StripCancel"'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

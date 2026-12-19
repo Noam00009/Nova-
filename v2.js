@@ -1,41 +1,61 @@
 /*
  * Nova v2 — a real open-weight AI model running in the browser.
  *
- * The model is Qwen2.5-0.5B-Instruct by Alibaba Cloud's Qwen team,
- * released under the Apache-2.0 licence. Nova did NOT write or train
- * this model — Nova is the app around it. The ONNX build
- * (onnx-community/Qwen2.5-0.5B-Instruct) is downloaded once from the
- * Hugging Face CDN, cached by the browser, and then runs entirely on
- * the user's device via Transformers.js (WebGPU when available, WASM
- * CPU fallback). No API keys, no inference server: chat text never
- * leaves the device when v2 answers.
+ * Nova v2 auto-loads a real open-weight model on page open (unless
+ * the user cancelled/turned it off, or a previous load failed).
+ * Nova did NOT write or train these models — Nova is the app around
+ * them. Weights download once from the Hugging Face CDN, are cached
+ * by the browser, then run entirely on the user's device via
+ * Transformers.js (WebGPU when available, WASM CPU fallback). No API
+ * keys, no inference server: chat text never leaves the device.
  *
- * Sizes verified against the Hugging Face hub API on 2026-12-19:
- *   onnx/model_q4f16.onnx  ~483 MB  (WebGPU + shader-f16)
- *   onnx/model_quantized.onnx (q8) ~512 MB (WASM / no f16)
- * plus ~12 MB of tokenizer/config files.
+ * Model choice (sizes verified via HF hub API, 2026-12-19):
+ *   Mobile: SmolLM2-360M-Instruct (HuggingFaceTB, Apache-2.0) —
+ *     q4f16 273 MB / q8 365 MB. Chosen for phones: ~44% smaller
+ *     download and far less memory than Qwen, so it actually loads
+ *     and chats on iPhone. English-first; Hebrew is weak.
+ *   Desktop: Qwen2.5-0.5B-Instruct (Qwen team, Apache-2.0) —
+ *     q4f16 483 MB / q8 512 MB. Qwen has no smaller usable quant
+ *     (its q4 build is 786 MB, larger than q4f16), and it follows
+ *     instructions / multilingual prompts better where memory allows.
+ * plus a few MB of tokenizer/config files.
  */
 (function (global) {
   'use strict';
 
-  var MODEL_ID = 'onnx-community/Qwen2.5-0.5B-Instruct';
-  var MODEL_NAME = 'Qwen2.5-0.5B-Instruct';
+  var MODELS = {
+    mobile: {
+      id: 'HuggingFaceTB/SmolLM2-360M-Instruct',
+      name: 'SmolLM2-360M-Instruct', licence: 'Apache-2.0',
+      downloadMB: { q4f16: 275, q8: 367 }
+    },
+    desktop: {
+      id: 'onnx-community/Qwen2.5-0.5B-Instruct',
+      name: 'Qwen2.5-0.5B-Instruct', licence: 'Apache-2.0',
+      downloadMB: { q4f16: 495, q8: 524 }
+    }
+  };
+  var MODEL_ID = MODELS.desktop.id;
+  var MODEL_NAME = MODELS.desktop.name;
   var MODEL_LICENCE = 'Apache-2.0';
   var LIBRARY_URL =
     'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/+esm';
-  var DOWNLOAD_MB = { q4f16: 495, q8: 524 }; // weights + tokenizer, approx
+  var DOWNLOAD_MB = MODELS.desktop.downloadMB;
+  function systemPromptFor(modelName) {
+    return 'You are Nova, a friendly AI assistant running entirely ' +
+      'inside the user\'s browser (your model is the open-weight ' +
+      (modelName || MODEL_NAME) + '). Chat like a person: warm, ' +
+      'natural and concise, not like an encyclopedia. Remember the ' +
+      'conversation so far and answer follow-ups in context. Be ' +
+      'honest about uncertainty: if you do not know something, say ' +
+      'so instead of inventing facts. You are not human, and you ' +
+      'are not Gemini, ChatGPT or Muse — never claim to be. You ' +
+      'have no internet access in this mode and your knowledge may ' +
+      'be out of date; for current facts, suggest the user ask ' +
+      'Nova to search, which researches Wikipedia with sources.';
+  }
 
-  var SYSTEM_PROMPT =
-    'You are Nova, a friendly AI assistant running entirely inside the ' +
-    'user\'s browser (your model is the open-weight Qwen2.5-0.5B-Instruct). ' +
-    'Chat like a person: warm, natural and concise, not like an ' +
-    'encyclopedia. Remember the conversation so far and answer ' +
-    'follow-ups in context. Be honest about uncertainty: if you do ' +
-    'not know something, say so instead of inventing facts. You are ' +
-    'not human, and you are not Gemini, ChatGPT or Muse — never claim ' +
-    'to be. You have no internet access in this mode and your ' +
-    'knowledge may be out of date; for current facts, suggest the ' +
-    'user ask Nova to search, which researches Wikipedia with sources.';
+  var SYSTEM_PROMPT = systemPromptFor(MODEL_NAME);
 
   /* ---------------------------------------------------------------- *
    * Device detection (pure logic, unit-tested)
@@ -43,35 +63,47 @@
    * ---------------------------------------------------------------- */
   function planDevice(caps) {
     caps = caps || {};
+    var model = caps.mobile ? MODELS.mobile : MODELS.desktop;
+    var base = {
+      modelId: model.id, modelName: model.name,
+      modelLicence: model.licence, mobile: !!caps.mobile
+    };
+    function plan(extra) {
+      Object.keys(base).forEach(function (k) { extra[k] = base[k]; });
+      return extra;
+    }
     if (caps.webgpu && caps.shaderF16) {
-      return {
+      return plan({
         supported: true, device: 'webgpu', dtype: 'q4f16',
-        downloadMB: DOWNLOAD_MB.q4f16, speed: 'fast',
-        note: 'WebGPU detected — the model will run on your GPU.'
-      };
+        downloadMB: model.downloadMB.q4f16, speed: 'fast',
+        note: 'WebGPU detected — ' + model.name +
+          ' will run on your GPU.'
+      });
     }
     if (caps.webgpu) {
-      return {
+      return plan({
         supported: true, device: 'webgpu', dtype: 'q8',
-        downloadMB: DOWNLOAD_MB.q8, speed: 'medium',
-        note: 'WebGPU detected (no fp16 shaders) — using the q8 build.'
-      };
+        downloadMB: model.downloadMB.q8, speed: 'medium',
+        note: 'WebGPU detected (no fp16 shaders) — using the q8 ' +
+          'build of ' + model.name + '.'
+      });
     }
     if (caps.wasm) {
-      return {
+      return plan({
         supported: true, device: 'wasm', dtype: 'q8',
-        downloadMB: DOWNLOAD_MB.q8, speed: 'slow',
-        note: 'No WebGPU in this browser — the model will run on the ' +
-          'CPU (WASM). Expect it to be slow, and on a phone it may ' +
-          'run out of memory. Nova Classic still works either way.'
-      };
+        downloadMB: model.downloadMB.q8, speed: 'slow',
+        note: 'No WebGPU in this browser — ' + model.name +
+          ' will run on the CPU (WASM). Expect it to be slow, and ' +
+          'on a phone it may run out of memory. Nova Classic still ' +
+          'works either way.'
+      });
     }
-    return {
+    return plan({
       supported: false, device: null, dtype: null, downloadMB: 0,
       speed: 'none',
       note: 'This browser cannot run the v2 model (no WebGPU or WASM). ' +
         'Nova Classic and web research still work.'
-    };
+    });
   }
 
   // Probe the real browser. Returns caps for planDevice().
@@ -105,16 +137,32 @@
    * the first download) stores 'off' so Nova never nags or surprises.
    * ---------------------------------------------------------------- */
   var PREF_KEY = 'nova-v2-autoload';
-  function shouldAutoLoad(storage) {
+  // States: 'on' (explicit), 'off' (user cancelled/turned off),
+  // 'failed' (last auto-load failed — do not retry-loop), null (fresh
+  // user). Fresh users default to auto-load ON: the real brain should
+  // just wake up, not hide behind a button.
+  function autoLoadState(storage) {
     try {
-      return !!storage && storage.getItem(PREF_KEY) === 'on';
-    } catch (e) { return false; }
+      if (!storage) return null;
+      var v = storage.getItem(PREF_KEY);
+      return (v === 'on' || v === 'off' || v === 'failed') ? v : null;
+    } catch (e) { return null; }
+  }
+  function shouldAutoLoad(storage) {
+    var state = autoLoadState(storage);
+    return state === 'on' || state === null;
   }
   function setAutoLoadPreference(storage, on) {
     try {
       if (storage) storage.setItem(PREF_KEY, on ? 'on' : 'off');
     } catch (e) { /* private mode etc. — preference just won't stick */ }
     return !!on;
+  }
+  function recordLoadFailure(storage) {
+    try {
+      if (storage) storage.setItem(PREF_KEY, 'failed');
+    } catch (e) { /* ignore */ }
+    return 'failed';
   }
 
   /* ---------------------------------------------------------------- *
@@ -150,7 +198,7 @@
           lib.env.remoteHost = 'https://huggingface.co/';
         }
         var fileProgress = {};
-        return lib.pipeline('text-generation', MODEL_ID, {
+        return lib.pipeline('text-generation', plan.modelId || MODEL_ID, {
           device: plan.device,
           dtype: plan.dtype,
           progress_callback: function (p) {
@@ -252,7 +300,7 @@
   }
 
   function chatMessages(history, userText) {
-    var messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+    var messages = [{ role: 'system', content: systemPromptFor(state.plan && state.plan.modelName) }];
     (history || []).slice(-16).forEach(function (m) {
       messages.push({ role: m.role, content: m.content });
     });
@@ -548,6 +596,8 @@
     MODEL_LICENCE: MODEL_LICENCE,
     LIBRARY_URL: LIBRARY_URL,
     DOWNLOAD_MB: DOWNLOAD_MB,
+    MODELS: MODELS,
+    systemPromptFor: systemPromptFor,
     SYSTEM_PROMPT: SYSTEM_PROMPT,
     planDevice: planDevice,
     detectCaps: detectCaps,
@@ -557,7 +607,9 @@
     chatMessages: chatMessages,
     PREF_KEY: PREF_KEY,
     shouldAutoLoad: shouldAutoLoad,
+    autoLoadState: autoLoadState,
     setAutoLoadPreference: setAutoLoadPreference,
+    recordLoadFailure: recordLoadFailure,
     isLoaded: isLoaded,
     getStatus: getStatus,
     getPlan: getPlan,

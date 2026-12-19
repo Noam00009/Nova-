@@ -23,20 +23,35 @@
     }
   }
 
+  function storage() {
+    try { return window.localStorage; } catch (e) { return null; }
+  }
   V2.detectCaps().then(function (caps) {
     var plan = V2.planDevice(caps);
     deviceEl.textContent = plan.note + (plan.supported
       ? ' Download: ~' + plan.downloadMB + ' MB once, then cached.'
       : '');
-    if (!plan.supported) loadBtn.disabled = true;
+    if (!plan.supported) { loadBtn.disabled = true; return; }
     if (caps.mobile && plan.device === 'wasm') {
-      deviceEl.textContent += ' On this phone v2 will probably be ' +
-        'very slow or crash the tab — try a computer with WebGPU first.';
+      deviceEl.textContent += ' On this phone v2 will be slow on ' +
+        'the CPU; the smaller phone model helps.';
+    }
+    var pref = V2.autoLoadState(storage());
+    if (pref === 'off') {
+      statusEl.textContent = 'Auto-load is off (you cancelled or ' +
+        'turned it off in chat). Load manually to run the benchmark.';
+    } else if (pref === 'failed') {
+      statusEl.textContent = 'Nova v2 failed to load last time, so ' +
+        'it will not auto-load. Tap load to retry.';
+      loadBtn.textContent = 'Retry loading Nova v2';
+    } else if (!V2.isLoaded()) {
+      loadModel();
     }
   });
 
   cancelBtn.addEventListener('click', function () {
     setOrb('idle', 0);
+    V2.setAutoLoadPreference(storage(), false);
     V2.cancelLoad();
     statusEl.textContent = 'Download cancelled.';
     loadBtn.hidden = false;
@@ -44,7 +59,7 @@
     barEl.style.width = '0%';
   });
 
-  loadBtn.addEventListener('click', function () {
+  function loadModel() {
     loadBtn.hidden = true;
     cancelBtn.hidden = false;
     statusEl.textContent = 'Downloading the model… keep this tab open.';
@@ -61,21 +76,29 @@
       setOrb('idle', 1);
       cancelBtn.hidden = true;
       barEl.style.width = '100%';
-      statusEl.textContent = 'Nova v2 loaded on ' +
+      V2.setAutoLoadPreference(storage(), true);
+      statusEl.textContent = 'Nova v2 loaded (' + plan.modelName + ') on ' +
         (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM)') +
         '. Now run the benchmark.';
       runBtn.disabled = false;
     }).catch(function (err) {
       setOrb('idle', 0);
       cancelBtn.hidden = true;
-      if (!/cancelled/.test(String(err && err.message))) {
+      if (/cancelled/.test(String(err && err.message))) {
+        statusEl.textContent = 'Auto-load cancelled — it will not ' +
+          'auto-load again unless you load it manually.';
         loadBtn.hidden = false;
-        loadBtn.textContent = 'Try loading Nova v2 again';
+      } else {
+        V2.recordLoadFailure(storage());
+        loadBtn.hidden = false;
+        loadBtn.textContent = 'Retry loading Nova v2';
         statusEl.textContent = 'Could not load v2: ' +
-          String(err && err.message || err);
+          String(err && err.message || err) +
+          ' Nova will not keep retrying by itself.';
       }
     });
-  });
+  }
+  loadBtn.addEventListener('click', loadModel);
 
   function el(tag, cls, text) {
     var node = document.createElement(tag);

@@ -108,45 +108,54 @@ gets a natural conversational reply and **never** touches Wikipedia
 advice, coding and general questions go to Nova v2 when loaded >
 clearly factual entity lookups ("Who was Nikola Tesla?", "Where is
 Frankfurt?", unknown capitals) are researched with sources > anything
-else gets an honest Classic chat reply suggesting the v2 download —
+else gets an honest Classic chat reply while the real brain loads —
 never Wikipedia junk (a relevance guard discards pop-culture
 mismatches like the SNL sketch that once answered "What's up"), and
 never neural word salad dressed up as an answer.
 
-## Nova v2 — a real open-weight model (optional, ~500 MB)
+## Nova v2 — a real open-weight model (auto-loads)
 
-Nova Classic (above) is a hand-written toy. **Nova v2** adds a real AI
-model: **Qwen2.5-0.5B-Instruct** by Alibaba Cloud's Qwen team,
-released under the **Apache-2.0** licence. To be clear: Nova did
-**not** write or train this model — Nova is the app around it. The
-ONNX build (`onnx-community/Qwen2.5-0.5B-Instruct`) downloads once
-from the Hugging Face CDN, is cached by your browser, and then runs
-**entirely on your device** via Transformers.js — still no API key,
-still $0, and chat text never leaves the page when v2 answers.
+Nova Classic (above) is a hand-written toy. **Nova v2** is a real AI
+model that **loads by itself when the page opens** — no button hunt.
+Nova did **not** write or train these models; Nova is the app around
+them. Weights download once from the Hugging Face CDN, are cached by
+your browser, then run **entirely on your device** via
+Transformers.js — no API key, $0, chat text never leaves the page
+when v2 answers. Classic chat, maths, facts and research keep
+working while it downloads; the header pill, orb ring and a slim
+progress strip (with Cancel) show progress, and replies switch to
+v2 with conversation history the moment it is ready.
 
-- **Download:** ~495 MB on WebGPU devices (q4f16 build), ~524 MB
-  otherwise (q8 build), verified against the Hugging Face hub API on
-  2026-12-19. Best on Wi-Fi; opt-in from the prominent "Nova's real
-  AI brain" card on the home screen (or the sidebar), with progress
-  and cancel. After a successful download the preference is
-  remembered: return visits **auto-load the cached model** (the orb
-  shows progress, the header pill switches from "Classic mode" to
-  "Nova v2 loaded"). Turning v2 off in the sidebar stops auto-loading.
+**Model choice by device** (sizes verified via the HF hub API,
+2026-12-19):
+
+- **Phones: SmolLM2-360M-Instruct** (HuggingFaceTB, Apache-2.0) —
+  q4f16 **~275 MB**, q8 ~367 MB. About 44% smaller than Qwen, far
+  less memory, so it actually loads and chats on iPhone.
+- **Desktop: Qwen2.5-0.5B-Instruct** (Qwen team, Apache-2.0) —
+  q4f16 **~495 MB**, q8 ~524 MB. Qwen has no smaller usable quant
+  (its q4 build is 786 MB, larger than q4f16), and it follows
+  instructions and multilingual prompts better where memory allows.
+
+- **Opt-out and failure handling:** cancelling the download or
+  turning v2 off in the sidebar stores an explicit opt-out and it
+  never auto-loads again. If a load fails (iOS memory limits are a
+  real failure mode), the failure is recorded and Nova does **not**
+  retry-loop on every visit — Classic answers, with a manual retry
+  button. A manual successful load re-enables auto-load.
 - **Requirements:** WebGPU for good speed (Chrome/Edge desktop &
   Android, Safari 26 / iOS 26+). Without WebGPU it falls back to
-  CPU/WASM — slow, and on phones it may run out of memory and crash
-  the tab. Nova Classic keeps working regardless.
+  CPU/WASM — slow. Nova Classic keeps working regardless.
 - **Routing:** smalltalk, facts and maths stay instant Classic;
   explicit search and factual lookups research with sources;
   everything else — chat, explanations, advice, coding, creative
-  writing — goes to v2 (labelled "Nova v2") once loaded, with the
-  last ~8 turns of conversation as context so follow-ups work. If v2
-  fails, Nova falls back to Classic instead of crashing.
-- **Honest limits vs Gemini:** 0.5B parameters vs Gemini's far larger
-  scale. Text only (no images/audio), English-first — **Hebrew is
-  much weaker** — slower, shallower reasoning, knowledge frozen at
-  training time, and it can still hallucinate. It is a real model,
-  not a Gemini equal.
+  writing — goes to v2 once loaded, with the last ~8 turns as
+  context. If v2 fails, Nova falls back to Classic.
+- **Honest limits vs Gemini:** 0.36–0.5B parameters vs Gemini's far
+  larger scale. Text only, English-first — **Hebrew is much
+  weaker**, especially on the phone model — slower, shallower
+  reasoning, frozen knowledge, can hallucinate. A real model, not a
+  Gemini equal.
 
 ### The Trace-jobs benchmark (`benchmark.html`)
 
