@@ -20,3 +20,10 @@ Shooting triggers the alarm and your wanted stars rise.
   rate struggles.
 
 The store is empty: nobody gets hurt, only glass.
+
+
+## Update: NPCs + Ultra graphics
+
+- 6 NPCs: 4 customers browsing, a shop assistant behind the counter, and a security guard patrolling the door. On alarm, customers flee to corners and put their hands up, the assistant ducks, and the guard approaches shouting; aiming at him makes him back off with hands up. Nobody can be hurt.
+- Ultra quality mode: up to 3x device pixel ratio, 4096 shadow map, 2048 mirror floor, max anisotropic filtering, denser sparkles, with FPS auto-degrade Ultra -> High -> Balanced.
+- Higher-resolution procedural textures (1024 marble/wall, 2048 sunset/neon), wood/carpet/velvet textures with bump, clearcoat glass and counters, columns, ceiling coffers, and a street outside with palms, buildings and a parked sports car. Glow sprites fake bloom (real post-processing bloom is too costly on phones).
