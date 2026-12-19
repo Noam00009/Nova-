@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Jewellery Heist — store scene</title>
+<meta name="description" content="An original high-resolution browser mini game: a jewellery store, a character, weapons, glass cases and a getaway.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3Cpath d='M12 26 H52 M32 8 L24 26 L32 56 L40 26 L32 8' stroke='%23ffffff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="game" aria-label="Jewellery Heist game canvas"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="topbar">
+    <div id="loot">$0</div>
+    <div id="stars" aria-label="Wanted level"></div>
+    <div id="timer">2:00</div>
+  </div>
+  <div id="objective">
+    <div id="objectiveTitle">The job</div>
+    <div id="objectiveText">Smash the cases, grab the jewellery</div>
+    <div id="objectiveBar"><div id="objectiveFill"></div></div>
+  </div>
+  <div id="weaponBox">
+    <div id="weaponName">Pistol</div>
+    <div id="ammo">12 / 12</div>
+    <div id="reloadHint">R to reload</div>
+  </div>
+  <div id="toast" class="hidden"></div>
+  <div id="joystick"><div id="stick"></div></div>
+  <div id="buttons">
+    <button id="btnWeapon" aria-label="Switch weapon">WEAPON</button>
+    <button id="btnReload" aria-label="Reload">RELOAD</button>
+    <button id="btnFire" aria-label="Fire">FIRE</button>
+  </div>
+  <div id="sysBtns">
+    <button id="btnPause" aria-label="Pause">II</button>
+    <button id="btnSound" aria-label="Toggle sound">Sound on</button>
+    <button id="btnQuality" aria-label="Toggle resolution quality">High res</button>
+  </div>
+</div>
+
+<section id="menu">
+  <div class="panel">
+    <svg class="gem" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L54 25 L32 58 L10 25 Z" fill="#7fe7ff"/><path d="M10 25 H54 M32 6 L23 25 L32 58 L41 25 L32 6" stroke="#fff" stroke-width="2.5" fill="none"/></svg>
+    <h1>JEWELLERY<br><span>HEIST</span></h1>
+    <p class="tag">One store. One character. Three weapons. Smash the glass cases, grab the jewellery, and get out the door before the lockdown timer ends.</p>
+    <button id="btnStart" class="primary">Start the job</button>
+    <div class="row">
+      <button id="btnQualityMenu">Resolution: High</button>
+      <button id="btnSoundMenu">Sound: On</button>
+    </div>
+    <div class="how">
+      <p><strong>Phone:</strong> left thumb joystick to walk, drag on the right side to aim, hold FIRE to shoot.</p>
+      <p><strong>Keyboard and mouse:</strong> WASD or arrows to walk, mouse to aim, click to shoot, 1 / 2 / 3 or Q to switch weapon, R to reload, P to pause.</p>
+      <p>Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the exit door at the bottom. Shooting sets off the alarm and your wanted stars rise.</p>
+    </div>
+    <p class="fine">Original fan-made mini game. The store is empty — nobody gets hurt, only glass.</p>
+  </div>
+</section>
+
+<section id="overlay" class="hidden">
+  <div class="panel small">
+    <h2 id="overlayTitle">Paused</h2>
+    <p id="overlayText"></p>
+    <button id="btnResume" class="primary">Resume</button>
+    <button id="btnRestart">Restart</button>
+  </div>
+</section>
+
+<script src="game.js"></script>
+</body>
+</html>
