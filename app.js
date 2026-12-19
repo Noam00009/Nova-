@@ -39,6 +39,7 @@
   var ICONS = {
     nova: icon('<path d="M11 3.5 12.6 8.4 17.5 10l-4.9 1.6L11 16.5 9.4 11.6 4.5 10l4.9-1.6Z" fill="currentColor" stroke="none"/><circle cx="18.2" cy="17.8" r="1.6" fill="currentColor" stroke="none"/>'),
     user: icon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/>'),
+    cloud: icon('<path d="M7 18h9.5a4 4 0 0 0 .8-7.9A6 6 0 0 0 5.6 12 3.6 3.6 0 0 0 7 18Z"/><circle cx="17.5" cy="6.5" r="2.2"/>'),
     globe: icon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z"/>'),
     cpu: icon('<rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10.2" y="10.2" width="3.6" height="3.6" rx="1"/><path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3"/>'),
     brain: icon('<path d="M9.5 4.5A3 3 0 0 0 6.8 7 3.4 3.4 0 0 0 5 10.2c0 .6.2 1.2.5 1.7A3.4 3.4 0 0 0 8 17.6c.5.2 1 .3 1.5.2V6.1c0-.9.1-1.5 0-1.6Z"/><path d="M14.5 4.5A3 3 0 0 1 17.2 7 3.4 3.4 0 0 1 19 10.2c0 .6-.2 1.2-.5 1.7A3.4 3.4 0 0 1 16 17.6c-.5.2-1 .3-1.5.2V6.1c0-.9-.1-1.5 0-1.6Z"/>'),
@@ -52,6 +53,7 @@
   var SOURCE_LABELS = {
     neural: { icon: 'brain', text: 'Nova Classic neural network' },
     research: { icon: 'globe', text: 'Researched on the web' },
+    weather: { icon: 'cloud', text: 'Weather data: Open-Meteo' },
     v2: { icon: 'cpu', text: 'Nova v2 · real AI on your device' },
     knowledge: { icon: 'book', text: 'Built-in knowledge' },
     chat: { icon: 'nova', text: 'Nova Classic' }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus Nova v2, a real open-weight model (SmolLM2-135M on phones, Qwen2.5-0.5B on desktop; Apache-2.0) that auto-loads and runs on your device, with web research via Wikipedia and DuckDuckGo.">
+<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus Nova v2, a real open-weight model (SmolLM2-135M on phones, Qwen2.5-0.5B on desktop; Apache-2.0) that auto-loads and runs on your device, with web research via Wikipedia and DuckDuckGo and real weather via Open-Meteo.">
 <meta name="theme-color" content="#faf6f0">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb37c'/%3E%3Cstop offset='.5' stop-color='%23ff6b81'/%3E%3Cstop offset='1' stop-color='%239b6dd6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23faf6f0'/%3E%3Cpath d='M32 7c11 0 25 9 25 25S43 57 32 57 7 48 7 32 21 7 32 7Z' fill='url(%23g)'/%3E%3Cpath d='M32 17l3.4 9.6L45 30l-9.6 3.4L32 43l-3.4-9.6L19 30l9.6-3.4Z' fill='%23fff'/%3E%3C/svg%3E">
@@ -832,7 +832,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       My brain is code written from scratch — a small neural network that
       trains on your device, plus hand-written knowledge. For questions I
       don’t know, I research Wikipedia and DuckDuckGo (free sources; real
-      Google Search needs a paid key). Only research questions leave
+      Google Search needs a paid key). Only research and weather questions leave
       this page. My JARVIS-style voice is your device’s own speech —
       a butler-style imitation, not the film voice.</p>
       <p class="honest">Honest note: I’m a tiny learning project, not a
@@ -880,7 +880,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
         </button>
       </form>
-      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia and DuckDuckGo. Voice uses your device’s built-in speech. It can be wrong — check important facts.</p>
+      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia and DuckDuckGo, weather questions to Open-Meteo. Voice uses your device’s built-in speech. It can be wrong — check important facts.</p>
     </div>
   </main>
 </div>
@@ -891,7 +891,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
  * The entire "brain" of Nova, written from scratch. No API keys, no servers
  * of our own. The neural network and knowledge layer run locally (browser
  * or Node); the only network calls are optional web research to free,
- * no-key sources (Wikipedia and DuckDuckGo) when a question needs them.
+ * no-key sources (Wikipedia, DuckDuckGo and Open-Meteo weather) when a
+ * question needs them.
  *
  * Nova has two parts that work together:
  *
@@ -1969,6 +1970,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   function KnowledgeLayer() {
     this.memory = {
       name: null,
+      home: null,
       favoriteColor: null,
       favoriteFood: null,
       age: null,
@@ -1997,6 +1999,17 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       return this._say(this.memory.name
         ? 'Your name is ' + this.memory.name + '. I remembered!'
         : 'You haven\'t told me yet. Say "my name is ..." and I\'ll remember it.');
+    }
+    m = input.match(/^i live in ([a-z][a-z .'-]*)$/i);
+    if (m) {
+      this.memory.home = m[1].trim();
+      return this._say('Noted — you live in ' + this.memory.home +
+        '. I can use that for weather questions.');
+    }
+    if (/where do i live/.test(lower)) {
+      return this._say(this.memory.home
+        ? 'You live in ' + this.memory.home + '. You told me earlier.'
+        : 'You haven\'t told me yet. Say "I live in ..." and I\'ll remember it.');
     }
     m = lower.match(/my favou?rite colou?r is ([a-z]+)/);
     if (m) {
@@ -2039,7 +2052,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       return this._say('Goodbye' + (this.memory.name ? ', ' + this.memory.name : '') + '! Come back any time — I\'ll be right here in your browser.');
     }
     if (/(who|what) are you/.test(lower) || /your name/.test(lower)) {
-      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. My brain runs 100% in your browser: no servers, no API keys. For questions I don\'t know, I can research on Wikipedia and DuckDuckGo (free sources — real Google Search needs a paid key). I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
+      return this._say('I\'m Nova — a tiny AI written from scratch in JavaScript. I have a small neural network brain that learned language from a little book of sentences, plus a hand-written knowledge layer. My brain runs 100% in your browser: no servers, no API keys. For questions I don\'t know, I can research on Wikipedia and DuckDuckGo and check real weather via Open-Meteo (free sources — real Google Search needs a paid key). I\'m honest about my limits though — I\'m nowhere near as knowledgeable as Gemini or ChatGPT.');
     }
     if (/what can you do|your (abilities|features|skills)|^help$/.test(lower)) {
       return this._say('Here\'s what I can do:\n• Answer questions from my built-in knowledge (try "what is gravity?" or "capital of Japan")\n• Maths (try "what is 15% of 240" or "sqrt(144) + 3^2")\n• Date and time, unit conversions (try "10 km in miles")\n• Remember things about you (try "my name is ..." or "remember that my dog is Rex")\n• Tell jokes\n• Write little stories and poems with my neural network (try "write a story about the sea")\nEverything runs locally — no internet needed.');
@@ -2631,6 +2644,230 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       });
   }
 
+
+  /* ------------------------------------------------------------------ *
+   * 7b. Real weather: Open-Meteo (free, no API key, CORS-enabled)
+   * ------------------------------------------------------------------ *
+   * Weather is live data. The tiny phone model must NEVER answer it
+   * from imagination (it once rambled about being born in Israel
+   * when asked for today's weather). Weather intents route here,
+   * before v2/Classic, and failures are honest.
+   */
+  var OPEN_METEO_GEOCODE = 'https://geocoding-api.open-meteo.com/v1/search';
+  var OPEN_METEO_FORECAST = 'https://api.open-meteo.com/v1/forecast';
+
+  var WMO_CODES = {
+    0: 'clear sky', 1: 'mainly clear', 2: 'partly cloudy', 3: 'overcast',
+    45: 'foggy', 48: 'foggy with rime', 51: 'light drizzle',
+    53: 'drizzle', 55: 'dense drizzle', 56: 'freezing drizzle',
+    57: 'freezing drizzle', 61: 'light rain', 63: 'rain',
+    65: 'heavy rain', 66: 'freezing rain', 67: 'freezing rain',
+    71: 'light snow', 73: 'snow', 75: 'heavy snow', 77: 'snow grains',
+    80: 'light rain showers', 81: 'rain showers', 82: 'heavy rain showers',
+    85: 'snow showers', 86: 'snow showers', 95: 'thunderstorms',
+    96: 'thunderstorms with hail', 99: 'thunderstorms with hail'
+  };
+
+  function describeWeatherCode(code) {
+    return WMO_CODES[code] || 'changeable conditions';
+  }
+
+  function cleanWeatherPlace(raw) {
+    var place = String(raw || '').trim().replace(/[?.!]+$/g, '');
+    place = place.replace(/\s+(?:today|tomorrow|tonight|now|right now|this week|next week|this weekend|please)$/i, '');
+    place = place.replace(/^(?:the\s+)?(?:city of\s+)?/i, '');
+    return place.trim();
+  }
+
+  // parseWeatherIntent(input) ->
+  //   { place: string|null, when: 'today'|'tomorrow'|'week', rain: bool }
+  //   or null when it is not a weather question.
+  function parseWeatherIntent(input) {
+    var text = String(input || '').trim();
+    var lower = text.toLowerCase();
+    if (!lower) return null;
+    // Definitions/explanations are not live weather.
+    if (/^(?:what is|explain|define|describe)\s+(?:the\s+)?weather\??$/.test(lower)) return null;
+    var isWeather = /\b(?:weather|forecast|temperature|temp)\b/.test(lower) ||
+      /\bwill it (?:rain|snow)\b/.test(lower) ||
+      /\bis it (?:raining|snowing|sunny|hot|cold|warm|windy)\b/.test(lower) ||
+      /\bhow (?:hot|cold|warm|windy|humid) is it\b/.test(lower) ||
+      /\brain (?:today|tomorrow|this week)\b/.test(lower) ||
+      /\bchance of rain\b/.test(lower);
+    if (!isWeather) return null;
+    var when = /\btomorrow\b/.test(lower) ? 'tomorrow'
+      : /\b(?:this week|next week|7 days|seven days|week ahead)\b/.test(lower) ? 'week'
+      : /\bforecast\b/.test(lower) && !/\b(?:today|now|right now|tonight)\b/.test(lower) ? 'week'
+      : 'today';
+    var place = null;
+    var m = text.match(/\b(?:in|for|at)\s+([a-z][a-z .'-]*?)(?:\s+(?:today|tomorrow|tonight|now|right now|this week|next week|this weekend|please))?[?.!]?$/i) ||
+      text.match(/\bwill it (?:rain|snow)\s+(?:in\s+)?([a-z][a-z .'-]*?)(?:\s+(?:today|tomorrow|this week))?[?.!]?$/i) ||
+      text.match(/\bis it (?:raining|snowing|sunny|hot|cold|warm|windy)\s+(?:in\s+)?([a-z][a-z .'-]*?)(?:\s+(?:today|now|right now))?[?.!]?$/i) ||
+      text.match(/\bhow (?:hot|cold|warm|windy|humid) is it\s+(?:in\s+)?([a-z][a-z .'-]*?)(?:\s+(?:today|now|right now))?[?.!]?$/i);
+    if (m) place = cleanWeatherPlace(m[1]);
+    if (place && /^(?:today|tomorrow|now|tonight|the|it|there)$/i.test(place)) place = null;
+    return { place: place || null, when: when,
+      rain: /\b(?:rain|snow|raining|snowing)\b/.test(lower) };
+  }
+
+  function roundTemp(n) {
+    return (n == null || isNaN(n)) ? null : Math.round(n);
+  }
+
+  function geocodePlace(place, fetchImpl) {
+    var url = OPEN_METEO_GEOCODE + '?name=' + encodeURIComponent(place) +
+      '&count=5&language=en&format=json';
+    return fetchJson(url, fetchImpl).then(function (data) {
+      var results = (data && data.results) || [];
+      if (!results.length) return null;
+      // Prefer an exact name match with the largest population.
+      var wanted = place.toLowerCase();
+      var exact = results.filter(function (r) {
+        return String(r.name || '').toLowerCase() === wanted;
+      });
+      var pool = exact.length ? exact : results;
+      pool.sort(function (a, b) {
+        return (b.population || 0) - (a.population || 0);
+      });
+      return pool[0];
+    });
+  }
+
+  function fetchPlaceWeather(place, fetchImpl) {
+    return geocodePlace(place, fetchImpl).then(function (geo) {
+      if (!geo) return { error: 'not-found', place: place };
+      var url = OPEN_METEO_FORECAST +
+        '?latitude=' + geo.latitude + '&longitude=' + geo.longitude +
+        '&current=temperature_2m,weather_code,wind_speed_10m' +
+        '&daily=temperature_2m_max,temperature_2m_min,' +
+        'precipitation_probability_max,weather_code' +
+        '&timezone=auto&forecast_days=7';
+      return fetchJson(url, fetchImpl).then(function (data) {
+        if (!data || !data.current || !data.daily) {
+          return { error: 'network', place: place };
+        }
+        return {
+          name: geo.name, country: geo.country || '',
+          current: data.current, daily: data.daily
+        };
+      });
+    }).catch(function () {
+      return { error: 'network', place: place };
+    });
+  }
+
+  function weatherDayLine(result, index) {
+    var daily = result.daily;
+    var hi = roundTemp(daily.temperature_2m_max[index]);
+    var lo = roundTemp(daily.temperature_2m_min[index]);
+    var rain = daily.precipitation_probability_max
+      ? daily.precipitation_probability_max[index] : null;
+    var line = describeWeatherCode(daily.weather_code[index]);
+    if (hi != null) line += ', high ' + hi + '°C';
+    if (lo != null) line += ', low ' + lo + '°C';
+    if (rain != null) line += ', rain chance ' + Math.round(rain) + '%';
+    return line;
+  }
+
+  function formatWeatherAnswer(intent, results, note) {
+    var when = intent.when;
+    var lines = [];
+    if (note) lines.push(note);
+    results.forEach(function (r) {
+      var label = r.name + (r.country ? ', ' + r.country : '');
+      if (when === 'week') {
+        var days = [];
+        for (var i = 0; i < Math.min(7, r.daily.time.length); i++) {
+          var day = new Date(r.daily.time[i] + 'T12:00:00Z')
+            .toLocaleDateString('en-GB',
+              { weekday: 'short', timeZone: 'UTC' });
+          days.push(day + ': ' + weatherDayLine(r, i));
+        }
+        lines.push('Forecast for ' + label + ' this week:\n' +
+          days.join('\n'));
+      } else if (when === 'tomorrow') {
+        var rainT = r.daily.precipitation_probability_max
+          ? r.daily.precipitation_probability_max[1] : null;
+        var prefix = '';
+        if (intent.rain && rainT != null) {
+          prefix = (rainT >= 50 ? 'Rain is likely' :
+            rainT >= 25 ? 'Rain is possible' : 'Rain is unlikely') +
+            ' in ' + r.name + ' tomorrow (' + Math.round(rainT) +
+            '% chance). ';
+        }
+        lines.push(prefix + 'In ' + label + ' tomorrow: ' +
+          weatherDayLine(r, 1) + '.');
+      } else {
+        var rain0 = r.daily.precipitation_probability_max
+          ? r.daily.precipitation_probability_max[0] : null;
+        var prefix0 = '';
+        if (intent.rain && rain0 != null) {
+          prefix0 = (rain0 >= 50 ? 'Rain is likely' :
+            rain0 >= 25 ? 'Rain is possible' : 'Rain is unlikely') +
+            ' in ' + r.name + ' today (' + Math.round(rain0) +
+            '% chance). ';
+        }
+        var now = roundTemp(r.current.temperature_2m);
+        var wind = r.current.wind_speed_10m;
+        lines.push(prefix0 + 'In ' + label + ' today: ' +
+          (now != null ? now + '°C and ' : '') +
+          describeWeatherCode(r.current.weather_code) +
+          ', high ' + roundTemp(r.daily.temperature_2m_max[0]) +
+          '°C, low ' + roundTemp(r.daily.temperature_2m_min[0]) + '°C' +
+          (wind != null ? ', wind ' + Math.round(wind) + ' km/h' : '') +
+          (rain0 != null ? ', rain chance ' + Math.round(rain0) + '%' : '') +
+          '.');
+      }
+    });
+    return lines.join('\n');
+  }
+
+  // weatherLookup(intent, fetchImpl) -> Promise<reply>
+  // Country queries: Israel gets three cities; other known countries
+  // use their capital and say so. Never invents weather.
+  function weatherLookup(intent, fetchImpl) {
+    var place = intent.place;
+    var key = String(place || '').toLowerCase();
+    var places = null;
+    var note = null;
+    if (key === 'israel') {
+      places = ['Jerusalem', 'Tel Aviv', 'Haifa'];
+      note = 'Weather in Israel ' +
+        (intent.when === 'week' ? 'this week' : intent.when) +
+        ' (three cities):';
+    } else if (CAPITALS[key]) {
+      places = [CAPITALS[key]];
+      note = 'Showing ' + CAPITALS[key] + ', the capital of ' +
+        capitalize(place) + '. Ask for a specific city any time.';
+    } else {
+      places = [place];
+    }
+    return Promise.all(places.map(function (p) {
+      return fetchPlaceWeather(p, fetchImpl);
+    })).then(function (results) {
+      var bad = results.filter(function (r) { return r.error; })[0];
+      if (bad) {
+        return {
+          text: bad.error === 'not-found'
+            ? 'I couldn\'t find a place called "' + bad.place +
+              '" in the weather data. Check the spelling, or try a ' +
+              'nearby city — I won\'t guess the weather.'
+            : 'I couldn\'t reach the weather service (Open-Meteo) ' +
+              'just now, so I don\'t know the real weather in ' +
+              bad.place + '. I won\'t make it up — try again in a bit.',
+          source: 'weather',
+          sources: [{ title: 'Open-Meteo', url: 'https://open-meteo.com/' }]
+        };
+      }
+      return {
+        text: formatWeatherAnswer(intent, results, note),
+        source: 'weather',
+        sourceName: 'Open-Meteo',
+        sources: [{ title: 'Open-Meteo', url: 'https://open-meteo.com/' }]
+      };
+    });
+  }
+
   /* ------------------------------------------------------------------ *
    * 8. The router: NovaBrain
    * ------------------------------------------------------------------ */
@@ -2642,6 +2879,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     this.fetchImpl = options.fetch || null; // injectable for tests
     this.hasResearched = false;
     this.lastResearch = null; // { topic, place, title, alternative }
+    this.lastWeatherPlace = null;
     // Optional Nova v2 (real open model). Shape:
     // { isLoaded(), generate(messages, {temperature, onToken}) }
     this.v2 = options.v2 || null;
@@ -2651,6 +2889,10 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 
   NovaBrain.prototype.research = function (query, options) {
     return research(query, this.fetchImpl, options);
+  };
+
+  NovaBrain.prototype.weather = function (intent) {
+    return weatherLookup(intent, this.fetchImpl);
   };
 
   // Wrap a research result as a chat reply, with a one-time privacy note.
@@ -2790,6 +3032,28 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     // note — never research, never the tiny model guessing Hebrew.
     if (isHebrewText(text)) return Promise.resolve(englishOnlyReply());
 
+    // 0a. Weather is live data: real Open-Meteo data, before v2 or
+    //     Classic can invent it. No place -> last weather place,
+    //     remembered home, or ask which city.
+    var weatherIntent = parseWeatherIntent(text);
+    if (weatherIntent) {
+      if (!weatherIntent.place) {
+        weatherIntent.place = this.lastWeatherPlace ||
+          this.knowledge.memory.home || null;
+      }
+      if (!weatherIntent.place) {
+        return Promise.resolve({
+          text: 'Which city should I check the weather for? ' +
+            'For example: "weather in Jerusalem". You can also ' +
+            'tell me "I live in ..." and I will remember it.',
+          source: 'weather',
+          sources: []
+        });
+      }
+      this.lastWeatherPlace = weatherIntent.place;
+      return this.weather(weatherIntent);
+    }
+
     // 0. Short follow-ups ("the place", "tell me more") use the last
     //    research topic — they must never fall through to the tiny
     //    neural net, which would answer with word salad.
@@ -2920,6 +3184,22 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     }
     if (isHebrewText(text)) return englishOnlyReply();
 
+    // Weather needs live data; the sync path cannot fetch, so it
+    // must not invent conditions.
+    var syncWeather = parseWeatherIntent(text);
+    if (syncWeather) {
+      return {
+        text: syncWeather.place
+          ? 'Weather is live data, so I check Open-Meteo for ' +
+            syncWeather.place + ' rather than guessing. Ask me in ' +
+            'the chat and I will fetch the real forecast.'
+          : 'Which city should I check the weather for? For ' +
+            'example: "weather in Jerusalem".',
+        source: 'weather',
+        sources: []
+      };
+    }
+
     // 1. Conversation first (smalltalk never researches, never salads).
     this.knowledge.chatState.name = this.knowledge.memory.name;
     var chat = conversationalReply(text, this.knowledge.chatState);
@@ -3004,7 +3284,11 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     isHebrewText: isHebrewText,
     englishOnlyReply: englishOnlyReply,
     scoreResearchCandidate: scoreResearchCandidate,
-    shapeResearchAnswer: shapeResearchAnswer
+    shapeResearchAnswer: shapeResearchAnswer,
+    parseWeatherIntent: parseWeatherIntent,
+    describeWeatherCode: describeWeatherCode,
+    weatherLookup: weatherLookup,
+    formatWeatherAnswer: formatWeatherAnswer
   };
 
   if (typeof module !== 'undefined' && module.exports) {
@@ -3438,6 +3722,25 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     for (var i = 0; i < sentences.length; i++) {
       counts[sentences[i]] = (counts[sentences[i]] || 0) + 1;
       if (counts[sentences[i]] >= 3) return false;
+    }
+    // Rambling life-story derailment (weather screenshot: "we were
+    // all born in Israel 6 years ago... everything goes white").
+    if (/\bwe were all born\b/i.test(body) ||
+        /\bborn in [a-z ]{2,30} \d+ years ago\b/i.test(body) ||
+        /\bwhen i was (?:a )?(?:child|kid|young|little)\b/i.test(body) ||
+        /\bmy childhood\b/i.test(body)) {
+      if (!/\b(?:childhood|born|when you were|your life|story)\b/i
+          .test(String(userText || ''))) return false;
+    }
+    // Long ramble in reply to a short factual question: tiny models
+    // filling space instead of answering. Creative/long requests
+    // are exempt.
+    var userWords = String(userText || '').trim().split(/\s+/)
+      .filter(Boolean);
+    var wantsLong = /\b(?:story|poem|essay|letter|in detail|detailed|list|steps|explain|describe|write|continue)\b/i
+      .test(String(userText || ''));
+    if (words.length > 120 && userWords.length <= 12 && !wantsLong) {
+      return false;
     }
     if (words.length >= 40) {
       var unique = {};
@@ -4271,6 +4574,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   var ICONS = {
     nova: icon('<path d="M11 3.5 12.6 8.4 17.5 10l-4.9 1.6L11 16.5 9.4 11.6 4.5 10l4.9-1.6Z" fill="currentColor" stroke="none"/><circle cx="18.2" cy="17.8" r="1.6" fill="currentColor" stroke="none"/>'),
     user: icon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/>'),
+    cloud: icon('<path d="M7 18h9.5a4 4 0 0 0 .8-7.9A6 6 0 0 0 5.6 12 3.6 3.6 0 0 0 7 18Z"/><circle cx="17.5" cy="6.5" r="2.2"/>'),
     globe: icon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z"/>'),
     cpu: icon('<rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10.2" y="10.2" width="3.6" height="3.6" rx="1"/><path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3"/>'),
     brain: icon('<path d="M9.5 4.5A3 3 0 0 0 6.8 7 3.4 3.4 0 0 0 5 10.2c0 .6.2 1.2.5 1.7A3.4 3.4 0 0 0 8 17.6c.5.2 1 .3 1.5.2V6.1c0-.9.1-1.5 0-1.6Z"/><path d="M14.5 4.5A3 3 0 0 1 17.2 7 3.4 3.4 0 0 1 19 10.2c0 .6-.2 1.2-.5 1.7A3.4 3.4 0 0 1 16 17.6c-.5.2-1 .3-1.5.2V6.1c0-.9-.1-1.5 0-1.6Z"/>'),
@@ -4284,6 +4588,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   var SOURCE_LABELS = {
     neural: { icon: 'brain', text: 'Nova Classic neural network' },
     research: { icon: 'globe', text: 'Researched on the web' },
+    weather: { icon: 'cloud', text: 'Weather data: Open-Meteo' },
     v2: { icon: 'cpu', text: 'Nova v2 · real AI on your device' },
     knowledge: { icon: 'book', text: 'Built-in knowledge' },
     chat: { icon: 'nova', text: 'Nova Classic' }

@@ -5,7 +5,8 @@ completely from scratch. There are no API keys and no AI services: its
 brain (a neural network + hand-written knowledge) runs locally in your
 browser and works offline. For questions it doesn't know, Nova can
 research the web through free, no-key sources — Wikipedia and
-DuckDuckGo — and answers with a source link.
+DuckDuckGo — and check real weather through Open-Meteo, answering
+with a source link.
 
 > Live version: https://nova-ai-h7bb.onrender.com
 
@@ -104,9 +105,26 @@ to invent an answer. Explicit search requests ("Can you search
 trace v4 app", "find information about X") always research, even
 with Nova v2 loaded.
 
+### 4. Real weather (Open-Meteo)
+
+Ask `What's the weather in Israel today`, `will it rain in Haifa
+tomorrow`, `temperature in London`, or `forecast for Paris` and Nova
+fetches live data from Open-Meteo (free, no API key, CORS-enabled):
+geocoding for the place, then current conditions plus a 7-day daily
+forecast. Answers are short and factual — current temperature and
+conditions, high/low, wind, rain chance — with a "Weather data:
+Open-Meteo" label and link. A country query uses its capital and
+says so (Israel gets Jerusalem, Tel Aviv and Haifa). No place named
+means Nova asks which city, unless you taught it "I live in ..." or
+asked about a place earlier. Unknown places and network failures get
+honest answers. Weather is live data, so it is **never** handed to
+the tiny phone model to invent — that once produced a ramble about
+being born in Israel instead of a forecast.
+
 ### The router
 
-Conversation first, research last. Explicit search requests research
+Weather first (live Open-Meteo data), conversation next, research
+last. Explicit search requests research
 > smalltalk ("What's up", "how are you", thanks, opinions, feelings)
 gets a natural conversational reply and **never** touches Wikipedia
 > built-in knowledge (exact, fast, offline) > creative, explanation,
@@ -245,6 +263,7 @@ to transcribe it; Nova itself receives only the text.
 - `Tell me a joke`
 - `Write a story about the sea`
 - `Search for Marie Curie` · `Who was Nikola Tesla?` (web research)
+- `What's the weather in Israel today?` · `Will it rain in Haifa tomorrow?` (real weather)
 
 ## Run it
 
@@ -281,7 +300,7 @@ to transcribe it; Nova itself receives only the text.
 | `app.js` | Chat interface, streaming effect, brain-status display |
 | `nova-standalone.html` | Everything inlined into one shareable file |
 | `build-standalone.mjs` | Regenerates the standalone file |
-| `tests.mjs` | Headless tests (maths, knowledge, memory, training, mocked research, allowed-hosts scan) |
+| `tests.mjs` | Headless tests (maths, knowledge, memory, training, mocked research + weather, allowed-hosts scan) |
 | `render.yaml` | Render static-site config for free deployment |
 
 ## Deploy free
@@ -303,7 +322,8 @@ Face (the library from jsDelivr) and then runs locally — your chats
 with v2 never leave the device. The other exception is web research — when you ask
 Nova to search, or ask a factual question it doesn't know, the cleaned-up
 topic is sent to Wikipedia (and possibly DuckDuckGo) so it can look
-the answer up. Nova tells you the first time this happens. Everything
+the answer up. Weather questions similarly send only the place name
+to Open-Meteo. Nova tells you the first time research happens. Everything
 else you type stays on your device, and conversation memory disappears
 on reload.
 

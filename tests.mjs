@@ -15,7 +15,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const {
   NovaBrain, FUN_FACTS, evaluateMath, research, parseResearchIntent,
   cleanResearchQuery, escapeHtml, isPlaceQuestion, parseFollowUp,
-  isHebrewText, scoreResearchCandidate, shapeResearchAnswer
+  isHebrewText, scoreResearchCandidate, shapeResearchAnswer,
+  parseWeatherIntent, describeWeatherCode, weatherLookup
 } = require(join(here, 'brain.js'));
 
 let passed = 0;
@@ -105,8 +106,9 @@ const hosts = [...sources.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)]
   .map((m) => m[1].toLowerCase())
   .filter((h) => h !== 'www.w3.org');
 const allowedHosts = new Set(['en.wikipedia.org', 'api.duckduckgo.com',
-  'cdn.jsdelivr.net', 'huggingface.co']);
-check('only allowed hosts in code (research + model/library CDN)',
+  'cdn.jsdelivr.net', 'huggingface.co', 'open-meteo.com',
+  'geocoding-api.open-meteo.com', 'api.open-meteo.com']);
+check('only allowed hosts in code (research + weather + model/library CDN)',
   hosts.length > 0 && hosts.every((h) => allowedHosts.has(h)),
   `hosts=${[...new Set(hosts)].join(',')}`);
 
@@ -1147,6 +1149,209 @@ console.log('English-only by design (Hebrew out of scope)');
   check('UI copy says English-only by design, no Hebrew-weak caveat',
     /English-only by design/.test(indexHtml) &&
     !/Hebrew is much weaker/.test(indexHtml + readme));
+}
+
+
+console.log('Real weather via Open-Meteo (mocked fetch)');
+{
+  // Intent parsing variants.
+  const w1 = parseWeatherIntent("What's the weather in Israel today");
+  check('weather intent: Israel today',
+    w1 && w1.place === 'Israel' && w1.when === 'today' && !w1.rain);
+  const w2 = parseWeatherIntent('will it rain in Haifa tomorrow');
+  check('weather intent: rain tomorrow in Haifa',
+    w2 && w2.place === 'Haifa' && w2.when === 'tomorrow' && w2.rain);
+  const w3 = parseWeatherIntent('temperature in London');
+  check('weather intent: temperature in London',
+    w3 && w3.place === 'London' && w3.when === 'today');
+  const w4 = parseWeatherIntent('forecast for Paris');
+  check('weather intent: forecast for Paris is the week',
+    w4 && w4.place === 'Paris' && w4.when === 'week');
+  const w5 = parseWeatherIntent("what's the weather");
+  check('weather intent: no place asks which city',
+    w5 && w5.place === null);
+  check('weather definition is not live weather',
+    parseWeatherIntent('what is weather') === null &&
+    parseWeatherIntent('explain gravity') === null);
+  check('WMO codes map to plain English',
+    describeWeatherCode(0) === 'clear sky' &&
+    describeWeatherCode(3) === 'overcast' &&
+    describeWeatherCode(61) === 'light rain' &&
+    describeWeatherCode(95) === 'thunderstorms');
+
+  // Mocked Open-Meteo: geocoding + forecast per city.
+  const geoData = {
+    Jerusalem: { name: 'Jerusalem', country: 'Israel',
+      latitude: 31.769, longitude: 35.216, population: 971800 },
+    'Tel Aviv': { name: 'Tel Aviv', country: 'Israel',
+      latitude: 32.081, longitude: 34.781, population: 432892 },
+    Haifa: { name: 'Haifa', country: 'Israel',
+      latitude: 32.813, longitude: 34.999, population: 285316 },
+    Paris: { name: 'Paris', country: 'France',
+      latitude: 48.857, longitude: 2.352, population: 2138551 }
+  };
+  const fcData = {
+    '31.769': { current: { temperature_2m: 10.6, weather_code: 1,
+        wind_speed_10m: 13 },
+      daily: { time: ['2026-12-19', '2026-12-20', '2026-12-21',
+          '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'],
+        temperature_2m_max: [10.8, 12, 12.7, 15, 16.5, 20.4, 21.9],
+        temperature_2m_min: [4.3, 6.2, 6.2, 7.6, 10.9, 14, 14.9],
+        precipitation_probability_max: [0, 0, 10, 20, 0, 0, 0],
+        weather_code: [3, 3, 2, 1, 0, 0, 1] } },
+    '32.081': { current: { temperature_2m: 18.2, weather_code: 2,
+        wind_speed_10m: 3.7 },
+      daily: { time: ['2026-12-19', '2026-12-20'],
+        temperature_2m_max: [18.8, 19.1],
+        temperature_2m_min: [6.4, 5.1],
+        precipitation_probability_max: [0, 0],
+        weather_code: [3, 3] } },
+    '32.813': { current: { temperature_2m: 16.1, weather_code: 2,
+        wind_speed_10m: 14 },
+      daily: { time: ['2026-12-19', '2026-12-20'],
+        temperature_2m_max: [16.4, 17],
+        temperature_2m_min: [7.2, 6],
+        precipitation_probability_max: [5, 80],
+        weather_code: [2, 61] } },
+    '48.857': { current: { temperature_2m: 12.1, weather_code: 80,
+        wind_speed_10m: 18 },
+      daily: { time: ['2026-12-19', '2026-12-20'],
+        temperature_2m_max: [12.4, 11],
+        temperature_2m_min: [8.1, 7],
+        precipitation_probability_max: [100, 60],
+        weather_code: [80, 61] } }
+  };
+  const weatherFetch = async (url) => {
+    const u = String(url);
+    if (u.includes('geocoding-api.open-meteo.com')) {
+      const name = decodeURIComponent(
+        (u.match(/[?&]name=([^&]+)/) || [])[1] || '');
+      const hit = geoData[name];
+      return mockResponse(hit ? { results: [hit] } : {});
+    }
+    if (u.includes('api.open-meteo.com')) {
+      const lat = (u.match(/[?&]latitude=([^&]+)/) || [])[1];
+      const hit = fcData[lat];
+      if (!hit) throw new Error('no forecast mock for ' + lat);
+      return mockResponse(hit);
+    }
+    throw new Error('unexpected weather fetch: ' + u);
+  };
+
+  const israel = await weatherLookup(
+    { place: 'Israel', when: 'today', rain: false }, weatherFetch);
+  check('Israel today: three cities, real-shaped answer, source chip',
+    israel.source === 'weather' &&
+    /three cities/.test(israel.text) &&
+    /In Jerusalem, Israel today: 11°C and mainly clear, high 11°C, low 4°C, wind 13 km\/h, rain chance 0%\./.test(israel.text) &&
+    /In Tel Aviv, Israel today: 18°C and partly cloudy/.test(israel.text) &&
+    /In Haifa, Israel today: 16°C/.test(israel.text) &&
+    israel.sources[0].title === 'Open-Meteo' &&
+    israel.sources[0].url === 'https://open-meteo.com/',
+    israel.text);
+
+  const tomorrow = await weatherLookup(
+    { place: 'Haifa', when: 'tomorrow', rain: true }, weatherFetch);
+  check('rain tomorrow: likely, with chance and conditions',
+    /Rain is likely in Haifa tomorrow \(80% chance\)/.test(tomorrow.text) &&
+    /light rain, high 17°C, low 6°C/.test(tomorrow.text),
+    tomorrow.text);
+
+  const france = await weatherLookup(
+    { place: 'France', when: 'today', rain: false }, weatherFetch);
+  check('country query uses capital and says so',
+    /Showing Paris, the capital of France/.test(france.text) &&
+    /In Paris, France today: 12°C and light rain showers/.test(france.text),
+    france.text);
+
+  const week = await weatherLookup(
+    { place: 'Jerusalem', when: 'week', rain: false }, weatherFetch);
+  check('week forecast lists days with high/low/rain chance',
+    /Forecast for Jerusalem, Israel this week:/.test(week.text) &&
+    /Sat: overcast, high 11°C, low 4°C, rain chance 0%/.test(week.text) &&
+    /Thu: clear sky, high 20°C/.test(week.text),
+    week.text);
+
+  const unknown = await weatherLookup(
+    { place: 'Zzzqqqville', when: 'today', rain: false }, weatherFetch);
+  check('unknown place: honest not-found, no invented weather',
+    /couldn't find a place called "Zzzqqqville"/.test(unknown.text) &&
+    /won't guess/.test(unknown.text));
+
+  const dead = await weatherLookup(
+    { place: 'Jerusalem', when: 'today', rain: false },
+    async () => { throw new Error('offline'); });
+  check('network failure: honest, never invented',
+    /couldn't reach the weather service/.test(dead.text) &&
+    /won't make it up/.test(dead.text));
+
+  // Routing: weather never reaches v2, even when v2 is loaded.
+  let weatherV2Calls = 0;
+  const weatherBrain = new NovaBrain({
+    fetch: weatherFetch,
+    v2: {
+      isLoaded: () => true,
+      generate: async () => {
+        weatherV2Calls++;
+        return { text: 'we were all born in Israel 6 years ago',
+          tokens: 1, seconds: 0.1 };
+      }
+    }
+  });
+  const routed = await weatherBrain.replyAsync(
+    "What's the weather in Israel today");
+  check('weather routing beats v2 (screenshot regression)',
+    routed.source === 'weather' && weatherV2Calls === 0 &&
+    /Jerusalem/.test(routed.text) && !/born in Israel/.test(routed.text));
+  const noPlace = await new NovaBrain({ fetch: weatherFetch })
+    .replyAsync("what's the weather");
+  check('weather with no place asks which city',
+    /Which city/.test(noPlace.text) && noPlace.source === 'weather');
+  const homeBrain = new NovaBrain({ fetch: weatherFetch });
+  homeBrain.reply('I live in Haifa');
+  const homeWeather = await homeBrain.replyAsync("what's the weather");
+  check('remembered home place is used for weather',
+    /In Haifa, Israel today/.test(homeWeather.text), homeWeather.text);
+  const lastPlace = await weatherBrain.replyAsync(
+    'will it rain tomorrow');
+  check('last weather place is reused',
+    /Jerusalem|Tel Aviv|Haifa|Israel/.test(lastPlace.text) &&
+    lastPlace.source === 'weather', lastPlace.text);
+
+  // Sanity guard: the exact screenshot ramble is rejected.
+  const screenshotRamble =
+    "That's another question that needs doing because we don't have " +
+    'our own weather systems yet but then again we were all born in ' +
+    'Israel 6 years ago instead of yesterday, so if someone doesn\'t ' +
+    'ask what the weather is going on ... well let me see, if we ' +
+    'asked last night why did he get sick at the beach... maybe ' +
+    'next week I\'ll find out whether his illness was due to an ' +
+    'allergy or something else entirely.... And yes, it does look ' +
+    'like rain tomorrow... kinda reminds us of when one day ' +
+    'suddenly everything goes white. So even though it may sound ' +
+    'crazy, it actually happened—but since we didn\'t ask the AI ' +
+    'the correct answer, it would never know.';
+  const V2mod = require(join(here, 'v2.js'));
+  check('guard rejects weather screenshot ramble',
+    !V2mod.isCoherentReply(screenshotRamble,
+      "What's the weather in Israel today"));
+  check('guard still accepts a long creative reply when asked',
+    V2mod.isCoherentReply(
+      ('Mira untied the little boat before dawn and pushed away ' +
+      'from the wooden pier while gulls circled overhead crying ' +
+      'softly. Salt spray stung her cheeks as canvas filled with ' +
+      'a steady northern breeze carrying smells of pine, tar and ' +
+      'distant rain. She steered between black rocks, watched ' +
+      'silver fish leap beside the hull, and laughed when a seal ' +
+      'surfaced near the stern. By noon the lighthouse stood tall ' +
+      'ahead, its lamp dark, gulls nesting along iron railings. ' +
+      'Mira ate bread and plums, drank cold water, checked the ' +
+      'compass, then trimmed the sail for the long reach home. ' +
+      'Clouds gathered purple over the hills, thunder muttered far ' +
+      'away, yet the harbour lights soon appeared through dusk, ' +
+      'guiding her safely between bobbing buoys toward family ' +
+      'waiting on the quay with lanterns, blankets and hot soup.'),
+      'write a story about a boat'));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

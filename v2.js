@@ -422,6 +422,25 @@
       counts[sentences[i]] = (counts[sentences[i]] || 0) + 1;
       if (counts[sentences[i]] >= 3) return false;
     }
+    // Rambling life-story derailment (weather screenshot: "we were
+    // all born in Israel 6 years ago... everything goes white").
+    if (/\bwe were all born\b/i.test(body) ||
+        /\bborn in [a-z ]{2,30} \d+ years ago\b/i.test(body) ||
+        /\bwhen i was (?:a )?(?:child|kid|young|little)\b/i.test(body) ||
+        /\bmy childhood\b/i.test(body)) {
+      if (!/\b(?:childhood|born|when you were|your life|story)\b/i
+          .test(String(userText || ''))) return false;
+    }
+    // Long ramble in reply to a short factual question: tiny models
+    // filling space instead of answering. Creative/long requests
+    // are exempt.
+    var userWords = String(userText || '').trim().split(/\s+/)
+      .filter(Boolean);
+    var wantsLong = /\b(?:story|poem|essay|letter|in detail|detailed|list|steps|explain|describe|write|continue)\b/i
+      .test(String(userText || ''));
+    if (words.length > 120 && userWords.length <= 12 && !wantsLong) {
+      return false;
+    }
     if (words.length >= 40) {
       var unique = {};
       words.forEach(function (w) { unique[w.toLowerCase()] = 1; });
