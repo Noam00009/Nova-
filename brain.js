@@ -1066,21 +1066,139 @@
       /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/i.test(text);
   }
 
-  // Keep answers short: first ~3 sentences, at most ~500 characters.
-  function trimExtract(text, maxChars) {
+  // Is the user asking where something is? ("Where is frankford")
+  function isPlaceQuestion(input) {
+    var text = String(input || '').trim();
+    return /^where(?:'s|\s+is|\s+are|\s+was|\s+were)?\b/i.test(text) ||
+      /\b(?:in which|which) (?:country|city|town|state|region) is\b/i.test(text) ||
+      /^(?:the )?location of\b/i.test(text);
+  }
+
+  // Short follow-ups that only make sense with conversation context.
+  // Returns { kind: 'place' | 'other' | 'expand' } or null.
+  function parseFollowUp(input) {
+    var text = String(input || '').trim().toLowerCase()
+      .replace(/[?.!]+$/g, '').trim();
+    if (/^(?:no,?\s*)?(?:i mean\s+)?(?:the\s+)?(?:place|city|town|location)$/.test(text) ||
+        /^(?:no,?\s*)?i mean the (?:place|city|town|location)$/.test(text)) {
+      return { kind: 'place' };
+    }
+    if (/^(?:the )?other one$/.test(text) || /^the other$/.test(text)) {
+      return { kind: 'other' };
+    }
+    if (/^(?:tell me )?more$/.test(text) || /^tell me more(?: about (?:it|that))?$/.test(text) ||
+        /^(?:why|when|how|what else|and then|go on)$/.test(text)) {
+      return { kind: 'expand' };
+    }
+    return null;
+  }
+
+  function normalizeTitle(text) {
+    return String(text || '').toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  function editDistance(a, b) {
+    var m = a.length, n = b.length;
+    if (!m) return n;
+    if (!n) return m;
+    var prev = [], cur = [], i, j;
+    for (j = 0; j <= n; j++) prev[j] = j;
+    for (i = 1; i <= m; i++) {
+      cur[0] = i;
+      for (j = 1; j <= n; j++) {
+        cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1,
+          prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      }
+      var swap = prev; prev = cur; cur = swap;
+    }
+    return prev[n];
+  }
+
+  var PLACE_HINTS = /\b(neighborhood|neighbourhood|city|town|village|district|borough|suburb|municipality|capital|county|province|region|island|located|situated|former borough|hamlet|settlement)\b/i;
+  var NON_PLACE_HINTS = /\b(football team|soccer team|baseball team|basketball team|sports team|professional .* team|film|movie|album|song|novel|book|band|company|corporation|footballer|player|actor|singer|politician|ship|stadium|school|university|station|airport|transit center)\b/i;
+
+  // Score a Wikipedia candidate for a query. Exact/near title matches win;
+  // for place questions, place articles beat teams/people/events even when
+  // Wikipedia ranks those higher (e.g. "Frankford Yellow Jackets" must not
+  // beat "Frankford, Philadelphia" for "where is frankford").
+  function scoreResearchCandidate(query, candidate, index, placeIntent) {
+    var q = normalizeTitle(query);
+    var title = String((candidate && candidate.title) || '');
+    var t = normalizeTitle(title);
+    var score = Math.max(0, 8 - (index || 0)); // small search-rank bonus
+    if (t === q) {
+      score += 100;
+    } else if (t.indexOf(q + ' ') === 0) {
+      // "Frankford, Philadelphia" (comma qualifier, normalises to a space)
+      // vs "Frankford Yellow Jackets" (extra descriptive words).
+      var rest = title.slice(query.length).trim();
+      var extraWords = t.slice(q.length).trim().split(' ').filter(Boolean).length;
+      if (/^[,\(]/.test(rest)) score += 85;
+      else score += 25 - 18 * extraWords;
+    } else if (t.indexOf(q) !== -1) {
+      score += 10;
+    }
+    var blurb = ((candidate && candidate.description) || '') + ' ' +
+      String((candidate && candidate.extract) || '').slice(0, 300);
+    if (placeIntent) {
+      if (PLACE_HINTS.test(blurb)) score += 45;
+      if (NON_PLACE_HINTS.test(blurb)) score -= 60;
+    }
+    return score;
+  }
+
+  function splitSentences(text) {
     var clean = String(text || '').replace(/\s+/g, ' ').trim();
-    if (!clean) return '';
-    var sentences = clean.match(/[^.!?]+[.!?]+/g) || [clean];
+    if (!clean) return [];
+    // Protect decimal numbers ("2.7 million") from the sentence split.
+    clean = clean.replace(/(\d)\.(\d)/g, '$1\u0001$2');
+    return (clean.match(/[^.!?]+(?:[.!?]+|$)/g) || [clean])
+      .map(function (x) {
+        return x.replace(/\u0001/g, '.').trim();
+      })
+      .filter(Boolean);
+  }
+
+  // Shape a research answer: lead with the direct answer, then at most
+  // ~2 supporting sentences. No walls of text.
+  function shapeResearchAnswer(text, options) {
+    options = options || {};
+    var sentences = splitSentences(text);
+    if (!sentences.length) return '';
+    var maxSentences = options.expand ? 5 : 3;
+    var maxChars = options.expand ? 750 : (options.place ? 380 : 500);
+    var ordered = sentences.slice();
+    if (options.place) {
+      // Lead with the first sentence that actually says where it is.
+      var leadIndex = -1;
+      for (var i = 0; i < sentences.length; i++) {
+        if (/\b(?:is|was) (?:a|an|the)\b[^.!?]*\b(?:neighborhood|neighbourhood|city|town|village|district|borough|suburb|municipality|capital|county|region|island|state|province)\b/i.test(sentences[i]) ||
+            /\b(?:located|situated) in\b/i.test(sentences[i])) {
+          leadIndex = i;
+          break;
+        }
+      }
+      if (leadIndex > 0) {
+        ordered = [sentences[leadIndex]].concat(
+          sentences.filter(function (_, j) { return j !== leadIndex; }));
+      }
+    }
     var out = '';
-    for (var i = 0; i < sentences.length && i < 3; i++) {
-      if (out && (out + sentences[i]).length > (maxChars || 500)) break;
-      out += sentences[i];
+    for (var k = 0; k < ordered.length && k < maxSentences; k++) {
+      var next = out ? out + ' ' + ordered[k] : ordered[k];
+      if (out && next.length > maxChars) break;
+      out = next;
     }
-    out = out.trim();
-    if (out.length > (maxChars || 500)) {
-      out = out.slice(0, maxChars || 500).replace(/\s+\S*$/, '') + '…';
+    if (out.length > maxChars) {
+      out = out.slice(0, maxChars).replace(/\s+\S*$/, '') + '…';
     }
-    return out;
+    return out.trim();
+  }
+
+  // Backwards-compatible shortener (kept for existing callers/tests).
+  function trimExtract(text, maxChars) {
+    return shapeResearchAnswer(text, {});
   }
 
   function fetchJson(url, fetchImpl, timeoutMs) {
@@ -1105,38 +1223,121 @@
     });
   }
 
-  function wikipediaResearch(query, fetchImpl) {
-    var searchUrl = WIKIPEDIA_API + '?action=query&list=search&format=json' +
-      '&origin=*&srlimit=3&srsearch=' + encodeURIComponent(query);
-    return fetchJson(searchUrl, fetchImpl).then(function (data) {
-      var hits = (data && data.query && data.query.search) || [];
-      if (!hits.length) return null;
-      // Try hits in order, skipping disambiguation pages.
-      var attempt = function (index) {
-        if (index >= hits.length) return null;
-        var title = hits[index].title;
-        var url = WIKIPEDIA_SUMMARY +
-          encodeURIComponent(title.replace(/ /g, '_'));
-        return fetchJson(url, fetchImpl).then(function (page) {
-          if (!page || page.type === 'disambiguation' || !page.extract) {
-            return attempt(index + 1);
-          }
-          var pageUrl = (page.content_urls && page.content_urls.desktop &&
-            page.content_urls.desktop.page) ||
-            ('https://en.wikipedia.org/wiki/' +
-              encodeURIComponent(title.replace(/ /g, '_')));
-          return {
-            answer: trimExtract(page.extract),
-            sources: [{ title: page.title || title, url: pageUrl }],
-            sourceName: 'Wikipedia'
-          };
-        }, function () { return attempt(index + 1); });
+  function fetchSummary(title, fetchImpl) {
+    var url = WIKIPEDIA_SUMMARY +
+      encodeURIComponent(title.replace(/ /g, '_'));
+    return fetchJson(url, fetchImpl).then(function (page) {
+      if (!page || page.type === 'disambiguation' || !page.extract) {
+        return null;
+      }
+      var pageUrl = (page.content_urls && page.content_urls.desktop &&
+        page.content_urls.desktop.page) ||
+        ('https://en.wikipedia.org/wiki/' +
+          encodeURIComponent(title.replace(/ /g, '_')));
+      return {
+        title: page.title || title,
+        description: page.description || '',
+        extract: page.extract,
+        url: pageUrl
       };
-      return attempt(0);
+    }, function () { return null; });
+  }
+
+  function wikipediaSearch(query, fetchImpl, limit) {
+    var searchUrl = WIKIPEDIA_API + '?action=query&list=search&format=json' +
+      '&origin=*&srlimit=' + (limit || 5) +
+      '&srsearch=' + encodeURIComponent(query);
+    return fetchJson(searchUrl, fetchImpl).then(function (data) {
+      return ((data && data.query && data.query.search) || [])
+        .map(function (hit) { return hit.title; });
     });
   }
 
-  function duckDuckGoResearch(query, fetchImpl) {
+  // A prominent place with a close spelling ("frankford" -> "Frankfurt")
+  // is worth a "did you mean" note. Uses Wikipedia's fuzzy search (~).
+  function findSpellingAlternative(query, chosenTitle, fetchImpl) {
+    if (/\s/.test(query) || query.length < 5) {
+      return Promise.resolve(null);
+    }
+    return wikipediaSearch(query + '~', fetchImpl, 5)
+      .then(function (titles) {
+        var attempts = titles.slice(0, 3).map(function (title) {
+          return fetchSummary(title, fetchImpl);
+        });
+        return Promise.all(attempts);
+      })
+      .then(function (pages) {
+        for (var i = 0; i < pages.length; i++) {
+          var page = pages[i];
+          if (!page) continue;
+          var base = normalizeTitle(page.title.split(',')[0]);
+          if (base === normalizeTitle(query)) continue;
+          if (normalizeTitle(page.title) === normalizeTitle(chosenTitle)) continue;
+          if (editDistance(base, normalizeTitle(query)) > 2) continue;
+          var prominent = /\b(largest|most populous|capital|major) (city|town)\b/i
+            .test(page.description) ||
+            /\bcapital (?:and largest )?city\b/i.test(page.extract.slice(0, 200));
+          if (!prominent) continue;
+          return {
+            title: page.title,
+            description: page.description,
+            url: page.url
+          };
+        }
+        return null;
+      })
+      .catch(function () { return null; });
+  }
+
+  function wikipediaResearch(query, fetchImpl, options) {
+    options = options || {};
+    var placeIntent = !!options.place;
+    return wikipediaSearch(query, fetchImpl, placeIntent ? 8 : 5)
+      .then(function (titles) {
+        if (!titles.length) return null;
+        // Score the top candidates properly instead of taking hit #1
+        // (hit #1 is often a disambiguation page or the wrong topic).
+        var attempts = titles.slice(0, 5).map(function (title, index) {
+          return fetchSummary(title, fetchImpl).then(function (page) {
+            if (!page) return null;
+            page.score = scoreResearchCandidate(query, page, index, placeIntent);
+            return page;
+          });
+        });
+        return Promise.all(attempts);
+      })
+      .then(function (pages) {
+        if (!pages) return null;
+        var candidates = pages.filter(Boolean);
+        if (!candidates.length) return null;
+        candidates.sort(function (a, b) { return b.score - a.score; });
+        var best = candidates[0];
+        var result = {
+          answer: shapeResearchAnswer(best.extract, options),
+          sources: [{ title: best.title, url: best.url }],
+          sourceName: 'Wikipedia'
+        };
+        if (!placeIntent) return result;
+        return findSpellingAlternative(query, best.title, fetchImpl)
+          .then(function (alternative) {
+            if (alternative) {
+              result.alternative = alternative;
+              result.answer += '\n\nDid you mean ' + alternative.title +
+                (alternative.description
+                  ? ' (' + alternative.description.charAt(0).toLowerCase() +
+                    alternative.description.slice(1) + ')'
+                  : '') +
+                '? Say "the other one" and I\'ll look at that instead.';
+              result.sources.push({
+                title: alternative.title, url: alternative.url
+              });
+            }
+            return result;
+          });
+      });
+  }
+
+  function duckDuckGoResearch(query, fetchImpl, options) {
     var url = DUCKDUCKGO_API + '?format=json&no_html=1&skip_disambig=1&q=' +
       encodeURIComponent(query);
     return fetchJson(url, fetchImpl).then(function (data) {
@@ -1145,7 +1346,7 @@
       var sourceUrl = data.AbstractURL || data.DefinitionURL || '';
       if (!text) return null;
       return {
-        answer: trimExtract(text),
+        answer: shapeResearchAnswer(text, options || {}),
         sources: sourceUrl
           ? [{ title: data.Heading || query, url: sourceUrl }] : [],
         sourceName: 'DuckDuckGo'
@@ -1153,16 +1354,19 @@
     });
   }
 
-  // research(query, fetchImpl?) -> Promise<{answer, sources, sourceName}|null>
-  // Never throws: network problems simply resolve to null.
-  function research(query, fetchImpl) {
+  // research(query, fetchImpl?, options?) -> Promise<result|null>
+  // options: { place: bool, expand: bool }. Place intent is also
+  // detected from the raw query ("where is X"). Never throws.
+  function research(query, fetchImpl, options) {
+    options = options || {};
+    if (options.place == null) options.place = isPlaceQuestion(query);
     var topic = cleanResearchQuery(query);
     if (!topic) return Promise.resolve(null);
-    return wikipediaResearch(topic, fetchImpl)
+    return wikipediaResearch(topic, fetchImpl, options)
       .catch(function () { return null; })
       .then(function (result) {
         if (result && result.answer) return result;
-        return duckDuckGoResearch(topic, fetchImpl)
+        return duckDuckGoResearch(topic, fetchImpl, options)
           .catch(function () { return null; });
       })
       .then(function (result) {
@@ -1180,19 +1384,31 @@
     this.temperature = options.temperature == null ? 0.7 : options.temperature;
     this.fetchImpl = options.fetch || null; // injectable for tests
     this.hasResearched = false;
+    this.lastResearch = null; // { topic, place, title, alternative }
     // Optional Nova v2 (real open model). Shape:
     // { isLoaded(), generate(messages, {temperature, onToken}) }
     this.v2 = options.v2 || null;
     this.v2History = [];
   }
 
-  NovaBrain.prototype.research = function (query) {
-    return research(query, this.fetchImpl);
+  NovaBrain.prototype.research = function (query, options) {
+    return research(query, this.fetchImpl, options);
   };
 
   // Wrap a research result as a chat reply, with a one-time privacy note.
-  NovaBrain.prototype._researchReply = function (result) {
-    var text = '🌐 From ' + result.sourceName + ':\n' + result.answer;
+  NovaBrain.prototype._researchReply = function (result, context) {
+    context = context || {};
+    if (context.topic) {
+      this.lastResearch = {
+        topic: context.topic,
+        place: !!context.place,
+        title: (result.sources && result.sources[0] &&
+          result.sources[0].title) || context.topic,
+        alternative: result.alternative || null
+      };
+    }
+    var text = (context.prefix || '') +
+      '🌐 From ' + result.sourceName + ':\n' + result.answer;
     if (!this.hasResearched) {
       this.hasResearched = true;
       text += '\n\n(I looked this up on ' + result.sourceName +
@@ -1211,8 +1427,9 @@
     return {
       text: 'I tried to research "' + topic + '" on Wikipedia and ' +
         'DuckDuckGo, but I couldn\'t reach the web or find a good ' +
-        'answer. Check your connection and try again — or ask me ' +
-        'something from my built-in knowledge, like "what is gravity?".',
+        'answer. Check your connection and try again, load Nova v2 ' +
+        'for a real AI model, or ask me something from my built-in ' +
+        'knowledge, like "what is gravity?".',
       source: 'research',
       sources: []
     };
@@ -1252,13 +1469,54 @@
     var onToken = options && options.onToken;
     if (!text) return Promise.resolve(this.reply(text));
 
+    // 0. Short follow-ups ("the place", "tell me more") use the last
+    //    research topic — they must never fall through to the tiny
+    //    neural net, which would answer with word salad.
+    var followUp = parseFollowUp(text);
+    if (followUp) {
+      var last = this.lastResearch;
+      if (!last) {
+        return Promise.resolve({
+          text: 'I don\'t have a topic to follow up on yet. Ask me ' +
+            'something first — for example "where is Frankfurt?" or ' +
+            '"search for Marie Curie".',
+          source: 'knowledge',
+          sources: []
+        });
+      }
+      var topic = (followUp.kind === 'other' && last.alternative)
+        ? last.alternative.title : last.topic;
+      var placeIntent = followUp.kind !== 'expand' || last.place;
+      var expand = followUp.kind === 'expand';
+      return this.research(topic, { place: placeIntent, expand: expand })
+        .then(function (result) {
+          if (result) {
+            return self._researchReply(result, {
+              topic: topic,
+              place: placeIntent,
+              prefix: expand ? 'More about ' + topic + ':\n' : ''
+            });
+          }
+          if (self._v2Loaded()) {
+            return self._v2Reply(
+              (expand ? 'Tell me more about ' : 'Where is ') + topic +
+              (placeIntent && !expand ? ' (the place)?' : ''), onToken);
+          }
+          return self._researchFailedReply(topic);
+        });
+    }
+
     // 1. Explicit research always researches, even if Nova knows it.
     var explicit = parseResearchIntent(text);
     if (explicit) {
-      return this.research(explicit).then(function (result) {
-        return result ? self._researchReply(result)
-                      : self._researchFailedReply(explicit);
-      });
+      var explicitPlace = isPlaceQuestion(text) || isPlaceQuestion(explicit);
+      return this.research(explicit, { place: explicitPlace })
+        .then(function (result) {
+          return result
+            ? self._researchReply(result,
+                { topic: cleanResearchQuery(explicit), place: explicitPlace })
+            : self._researchFailedReply(explicit);
+        });
     }
 
     // 2. Built-in knowledge first — fast, offline, exact.
@@ -1280,8 +1538,13 @@
     //    hallucinate); if the web fails and v2 is loaded, ask v2.
     if (isFactualQuestion(text)) {
       var topic = cleanResearchQuery(text);
-      return this.research(topic).then(function (result) {
-        if (result) return self._researchReply(result);
+      var placeQuestion = isPlaceQuestion(text);
+      return this.research(topic, { place: placeQuestion })
+        .then(function (result) {
+        if (result) {
+          return self._researchReply(result,
+            { topic: topic, place: placeQuestion });
+        }
         if (self._v2Loaded()) return self._v2Reply(text, onToken);
         return {
           text: 'I don\'t know that yet, and I couldn\'t find it on ' +
@@ -1344,12 +1607,18 @@
       };
     }
 
-    // 4. Anything else: let the little model respond conversationally,
-    //    clearly labelled so nobody mistakes it for real knowledge.
-    var reply = this.model.generate(text, { temperature: this.temperature });
+    // 4. Anything else: be honest. The tiny neural network only writes
+    //    when explicitly asked for something creative (step 2) — using
+    //    it to "answer" questions or clarifications produces word salad
+    //    that looks like an answer but isn't one.
     return {
-      text: reply + '\n\n(That came from my tiny neural network — it learned language patterns from a small book of sentences, so treat it as playful, not factual. Ask me "what can you do?" for my reliable skills.)',
-      source: 'neural'
+      text: 'I don\'t know how to answer that yet — my built-in ' +
+        'knowledge is small, and I\'d rather say so than make ' +
+        'something up. Try "search for ..." and I\'ll research it on ' +
+        'Wikipedia, ask me maths or a joke, say "write a story about ' +
+        'the sea" for my neural network, or load Nova v2 for a real ' +
+        'AI model.',
+      source: 'knowledge'
     };
   };
 
@@ -1372,7 +1641,11 @@
     cleanResearchQuery: cleanResearchQuery,
     isFactualQuestion: isFactualQuestion,
     trimExtract: trimExtract,
-    escapeHtml: escapeHtml
+    escapeHtml: escapeHtml,
+    isPlaceQuestion: isPlaceQuestion,
+    parseFollowUp: parseFollowUp,
+    scoreResearchCandidate: scoreResearchCandidate,
+    shapeResearchAnswer: shapeResearchAnswer
   };
 
   if (typeof module !== 'undefined' && module.exports) {

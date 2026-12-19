@@ -75,20 +75,28 @@ are free, need no key, and allow browser requests — so Nova researches
 there instead. Still $0, still no keys.
 
 How it works: the question is cleaned into a topic ("Who was Marie
-Curie?" → "Marie Curie"), Wikipedia search finds the best article, and
-Nova quotes a short extract from its summary. If Wikipedia has
-nothing, DuckDuckGo's instant answer is the fallback. Requests time
-out after ~6 seconds; offline, Nova says so honestly instead of
-guessing.
+Curie?" → "Marie Curie"), then Nova scores Wikipedia's top candidate
+articles instead of blindly taking the first hit — exact title matches
+win, and for place questions ("Where is frankford?") place articles
+beat teams/people/events ("Frankford, Philadelphia", not the
+Frankford Yellow Jackets). A prominent place with a close spelling
+gets a "Did you mean Frankfurt?" note. The answer leads with the
+direct answer sentence plus at most a couple more — no walls of
+text — with a source link. Short follow-ups ("the place", "the
+other one", "tell me more") reuse the last research topic. If
+Wikipedia has nothing, DuckDuckGo's instant answer is the fallback.
+Requests time out after ~6 seconds; offline, Nova says so honestly
+instead of guessing.
 
 ### The router
 
 Explicit research requests always research → built-in knowledge next
 (exact, fast, offline) → unknown factual questions are researched
-online (sourced; v2 only if the web fails) → creative requests and
-general chat go to Nova v2 when loaded, otherwise the tiny neural
-network (clearly labelled) → anything else gets an honest admission
-of limits, never a hallucinated answer.
+online (sourced; v2 only if the web fails) → creative requests go to
+Nova v2 when loaded, otherwise the tiny neural network (clearly
+labelled; it only writes when explicitly asked for a story/poem) →
+anything else gets an honest admission of limits, never word salad
+dressed up as an answer.
 
 ## Nova v2 — a real open-weight model (optional, ~500 MB)
 

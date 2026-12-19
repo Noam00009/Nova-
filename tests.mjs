@@ -14,7 +14,8 @@ const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const {
   NovaBrain, evaluateMath, research, parseResearchIntent,
-  cleanResearchQuery, escapeHtml
+  cleanResearchQuery, escapeHtml, isPlaceQuestion, parseFollowUp,
+  scoreResearchCandidate, shapeResearchAnswer
 } = require(join(here, 'brain.js'));
 
 let passed = 0;
@@ -220,6 +221,132 @@ const offlineUnknown = await offlineBrain.replyAsync('Who was Marie Curie?');
 check('unknown question offline admits limits honestly',
   /don.t know/i.test(offlineUnknown.text));
 
+
+
+console.log('Research quality: place preference, shaping, follow-ups');
+// Mocked Wikipedia for Noam's real test: "Where is frankford" used to
+// return the Frankford Yellow Jackets football team.
+const frankfordPages = {
+  'Frankford': { type: 'disambiguation', title: 'Frankford',
+    extract: 'Frankford may refer to several places.' },
+  'Frankford Yellow Jackets': { type: 'standard',
+    title: 'Frankford Yellow Jackets',
+    description: 'American professional football team, part of the NFL from 1924-1931',
+    extract: 'The Frankford Yellow Jackets were a professional American ' +
+      'football team, part of the National Football League from 1924 ' +
+      'to 1931. The team played its home games in Frankford, ' +
+      'Philadelphia. They won the NFL championship in 1926.',
+    content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Frankford_Yellow_Jackets' } } },
+  'Frankford, Philadelphia': { type: 'standard',
+    title: 'Frankford, Philadelphia',
+    description: 'Former Borough in Pennsylvania, United States',
+    extract: 'Frankford is a neighborhood in the Northeast section of ' +
+      'Philadelphia, about six miles northeast of Center City. Its ' +
+      'borders are vaguely defined. The area grew around Frankford ' +
+      'Creek and the old King\'s Highway, and it later became a busy ' +
+      'shopping district with trolley lines, factories and row houses ' +
+      'stretching for many blocks in every direction.',
+    content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Frankford,_Philadelphia' } } },
+  'Frankfurt': { type: 'standard', title: 'Frankfurt',
+    description: 'Largest city in Hesse, Germany',
+    extract: 'Frankfurt am Main, usually shortened to Frankfurt, is ' +
+      'the most populous city in the German state of Hesse. It is a ' +
+      'major financial centre on the river Main.',
+    content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/Frankfurt' } } }
+};
+const frankfordFetch = async (url) => {
+  const decoded = decodeURIComponent(url);
+  if (decoded.includes('list=search')) {
+    if (/srsearch=frankfurt(&|$)/i.test(decoded)) {
+      return mockResponse({ query: { search: [{ title: 'Frankfurt' }] } });
+    }
+    if (decoded.includes('~')) {
+      return mockResponse({ query: { search: [
+        { title: 'Frankfurt' }, { title: 'Frankford' }] } });
+    }
+    return mockResponse({ query: { search: [
+      { title: 'Frankford' },
+      { title: 'Frankford Yellow Jackets' },
+      { title: 'Frankford, Philadelphia' }] } });
+  }
+  if (url.includes('/page/summary/')) {
+    const title = decodeURIComponent(
+      url.split('/page/summary/')[1]).replace(/_/g, ' ');
+    if (frankfordPages[title]) return mockResponse(frankfordPages[title]);
+    return { ok: false, status: 404, json: async () => ({}) };
+  }
+  throw new Error('unexpected url ' + url);
+};
+check('isPlaceQuestion detects "where is X"',
+  isPlaceQuestion('Where is frankford') &&
+  !isPlaceQuestion('Who was Marie Curie?'));
+check('place candidate outscores football team for place question',
+  scoreResearchCandidate('frankford', frankfordPages['Frankford, Philadelphia'], 2, true) >
+  scoreResearchCandidate('frankford', frankfordPages['Frankford Yellow Jackets'], 1, true));
+const frankfordResult = await research('Where is frankford', frankfordFetch);
+check('where-is research picks the place, not the team',
+  !!frankfordResult &&
+  frankfordResult.sources[0].title === 'Frankford, Philadelphia' &&
+  /neighborhood in the Northeast section of Philadelphia/.test(frankfordResult.answer) &&
+  !/Yellow Jackets/.test(frankfordResult.answer.split('Did you mean')[0]));
+check('place answer leads with location and stays short',
+  frankfordResult.answer.startsWith('Frankford is a neighborhood') &&
+  frankfordResult.answer.split('Did you mean')[0].trim().length <= 380);
+check('close-spelling prominent place noted as alternative',
+  /Did you mean Frankfurt/.test(frankfordResult.answer) &&
+  frankfordResult.alternative.title === 'Frankfurt');
+check('shapeResearchAnswer leads with location sentence',
+  shapeResearchAnswer(
+    'It was founded in 1682. Springfield is a city in Illinois. ' +
+    'It is the state capital. Extra detail here. More detail.',
+    { place: true }).startsWith('Springfield is a city in Illinois.'));
+check('parseFollowUp recognises clarifications',
+  parseFollowUp('The place').kind === 'place' &&
+  parseFollowUp('the other one').kind === 'other' &&
+  parseFollowUp('tell me more').kind === 'expand' &&
+  parseFollowUp('hello') === null);
+
+const frankfordBrain = new NovaBrain({ fetch: frankfordFetch });
+const whereReply = await frankfordBrain.replyAsync('Where is frankford');
+check('chat: where-is answer is the place with source',
+  whereReply.source === 'research' &&
+  /neighborhood/.test(whereReply.text) &&
+  whereReply.sources[0].title === 'Frankford, Philadelphia');
+const placeReply = await frankfordBrain.replyAsync('The place');
+check('chat: "the place" follow-up re-researches, no word salad',
+  placeReply.source === 'research' &&
+  /neighborhood/.test(placeReply.text) &&
+  !/Made from bread/.test(placeReply.text));
+const otherReply = await frankfordBrain.replyAsync('the other one');
+check('chat: "the other one" researches the Frankfurt alternative',
+  otherReply.source === 'research' &&
+  /Frankfurt/.test(otherReply.text) &&
+  otherReply.sources[0].title === 'Frankfurt');
+const moreReply = await frankfordBrain.replyAsync('tell me more');
+check('chat: "tell me more" expands last topic via research',
+  moreReply.source === 'research' && /More about/.test(moreReply.text));
+const noContextBrain = new NovaBrain({ fetch: frankfordFetch });
+const noContextReply = await noContextBrain.replyAsync('the place');
+check('follow-up with no context asks for a topic, not neural',
+  noContextReply.source === 'knowledge' &&
+  /don.t have a topic/.test(noContextReply.text));
+
+const guardBrain = new NovaBrain({ fetch: deadFetch });
+const guardReply = await guardBrain.replyAsync('Where is Atlantis?');
+check('factual unknown + research failure -> honest, suggests v2',
+  guardReply.source !== 'neural' &&
+  /don.t know/i.test(guardReply.text) &&
+  /Nova v2/.test(guardReply.text));
+check('sync clarification never uses neural net',
+  guardBrain.reply('the place').source === 'knowledge');
+check('sync random fragment never uses neural net',
+  guardBrain.reply('banana hammock quantum').source === 'knowledge' &&
+  /don.t know/i.test(guardBrain.reply('banana hammock quantum').text));
+check('explicit creative request still uses Classic neural net',
+  guardBrain.reply('write a poem about rain').source === 'neural');
+const guardCreative = await guardBrain.replyAsync('tell me a story about a cat');
+check('async creative request still uses Classic when v2 not loaded',
+  guardCreative.source === 'neural');
 
 console.log('Nova v2 (mocked model — nothing downloaded)');
 const V2 = require(join(here, 'v2.js'));
