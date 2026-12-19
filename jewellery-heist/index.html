@@ -6,7 +6,7 @@
 <title>Jewellery Heist 3D</title>
 <meta name="description" content="Original 3D browser heist: smash the glass cases, fill the duffel bag, escape before lockdown.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=gta1">
+<link rel="stylesheet" href="styles.css?v=gta2">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -18,6 +18,8 @@
 <canvas id="game" aria-label="Jewellery Heist game canvas"></canvas>
 <div id="vignette"></div>
 <div id="crosshair"></div>
+<div id="hitmarker"></div>
+<div id="damageFlash"></div>
 
 <div id="hud" class="hidden">
   <div id="topLeft">
@@ -28,13 +30,15 @@
   <div id="objective">Smash the cases. Grab $40,000.</div>
   <div id="topRight">
     <div id="cash">$0</div>
-    <div id="stars">☆☆☆</div>
+    <div id="stars">☆☆☆☆☆</div>
+    <div id="copCount"></div>
     <div id="timer">2:00</div>
     <div id="timerBar"><div id="timerFill"></div></div>
   </div>
   <div id="checklist">Cases 0/9 · Duffel $0 / $40,000</div>
   <div id="prompt"></div>
   <div id="toast"></div>
+  <div id="healthBox"><div id="healthText">Health 100</div><div id="healthBar"><div id="healthFill"></div></div></div>
   <canvas id="minimap" width="132" height="132"></canvas>
   <div id="weaponBox">
     <div id="weaponName">PISTOL</div>
@@ -55,7 +59,7 @@
   <div id="menuCard">
     <div id="menuGem">◆</div>
     <h1>JEWELLERY<br><span>HEIST 3D</span></h1>
-    <p class="tag">One store. Three characters. Customers, an assistant and a security guard inside. Smash the curved glass counters, fill your duffel bag, and get out the door before the lockdown timer ends.</p>
+    <p class="tag">One store. Three characters. Customers, an assistant and a security guard inside — and police on the way. Smash the curved glass counters, fill your duffel bag, and get out before the lockdown ends.</p>
     <div id="charRow">
       <button class="charBtn selected" data-char="0"><b>The Professional</b><small>Burgundy suit, duffel bag, pistol</small></button>
       <button class="charBtn" data-char="1"><b>The Varsity</b><small>Red track jacket, trainers</small></button>
@@ -68,7 +72,7 @@
     </div>
     <p class="controls"><b>Phone:</b> left thumb joystick to walk, drag the right side to look and aim, hold FIRE to shoot.<br>
     <b>Keyboard and mouse:</b> WASD or arrows to walk, hold and drag the mouse to aim, click to shoot, 1 / 2 / 3 or Q to switch weapon, R to reload, P to pause.</p>
-    <p class="controls">Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the glowing exit door. Shooting triggers the alarm. Nobody gets hurt, only glass.</p>
+    <p class="controls">Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the glowing exit door. Shooting triggers the alarm: police waves enter, shoot back, and your wanted stars rise to five. People can be shot and go down — watch your health bar.</p>
     <p id="loading">Loading characters…</p>
     <p class="credit">Characters: Microsoft Rocketbox avatar library (MIT, © 2020 Microsoft), converted GLB via models.codelove.in. Store, weapons and jewellery are original code. No game assets.</p>
   </div>
@@ -82,6 +86,6 @@
   </div>
 </div>
 
-<script type="module" src="game.js?v=gta1"></script>
+<script type="module" src="game.js?v=gta2"></script>
 </body>
 </html>

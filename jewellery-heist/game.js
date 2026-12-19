@@ -1,4 +1,4 @@
-// Jewellery Heist 3D (v=gta1) — full game rebuilt around realistic Rocketbox
+// Jewellery Heist 3D (v=gta2) — cops + shootable people — full game rebuilt around realistic Rocketbox
 // characters (Microsoft Rocketbox avatar library, MIT, Copyright (c) 2020
 // Microsoft; GLB conversions via models.codelove.in). Store, weapons,
 // jewellery and gameplay are original code matching a reference composition:
@@ -33,6 +33,10 @@ const NPC_DEFS=[
   {role:'assistant',url:MODEL+'business-female-01.glb',x:0,z:-4.85,wp:[[0,-4.85],[1.6,-4.85],[-1.6,-4.85]],line:'Welcome to Lumière.'},
   {role:'guard',url:MODEL+'business-male-03.glb',tint:'navy',x:3.4,z:4.9,wp:[[3.4,4.9],[-3.4,4.9],[0,4.4]],line:'Afternoon.'},
 ];
+
+const COP_URLS=['business-male-03.glb','male-adult-03.glb','business-male-02.glb','male-adult-07.glb',
+  'business-male-01.glb','male-adult-12.glb'];
+const COP_COVERS=[[-2.2,3.9],[2.2,3.9],[-5.7,1.1],[5.7,1.1],[-2.2,-.9],[2.2,-.9],[-5.7,-3.1],[5.7,-3.1],[0,4.3],[-5.7,4.2],[5.7,4.2]];
 
 // ---------- renderer / quality ----------
 const QUALITIES=['Ultra','High','Balanced'];
@@ -519,8 +523,11 @@ buildStore();
 
 // ---------- characters (Rocketbox) ----------
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
-function recolourTexture(tex,mode){
+const _recolourCache=new Map();
+function recolourTexture(tex,mode,url=''){
   const img=tex.image;if(!img||!img.width)return tex;
+  const cacheKey=mode+'|'+url+'|'+img.width+'x'+img.height;
+  if(url&&_recolourCache.has(cacheKey))return _recolourCache.get(cacheKey);
   const c=document.createElement('canvas');c.width=img.width;c.height=img.height;
   const x=c.getContext('2d');x.drawImage(img,0,0);
   const d=x.getImageData(0,0,c.width,c.height),p=d.data;
@@ -530,12 +537,15 @@ function recolourTexture(tex,mode){
       const v=mx/108;
       if(mode==='burgundy'){p[i]=30+v*64;p[i+1]=6+v*14;p[i+2]=13+v*24;}
       else if(mode==='navy'){p[i]=10+v*26;p[i+1]=16+v*36;p[i+2]=34+v*64;}
+      else if(mode==='police'){p[i]=6+v*20;p[i+1]=10+v*28;p[i+2]=30+v*72;}
     }
   }
   x.putImageData(d,0,0);
   const t=new THREE.CanvasTexture(c);
   t.colorSpace=THREE.SRGBColorSpace;t.flipY=tex.flipY;
-  t.wrapS=tex.wrapS;t.wrapT=tex.wrapT;t.anisotropy=8;return t;
+  t.wrapS=tex.wrapS;t.wrapT=tex.wrapT;t.anisotropy=8;
+  if(url)_recolourCache.set(cacheKey,t);
+  return t;
 }
 function findBone(root,name){
   const norm=s=>s.replace(/[^a-zA-Z0-9]/g,'').toLowerCase();
@@ -554,7 +564,7 @@ async function loadCharacter(def){
       const c=m.clone();c.envMapIntensity=.55;
       if('roughness' in c)c.roughness=clamp(c.roughness??.7,.42,.88);
       if(c.map)c.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
-      if(def.tint&&/body/i.test(c.name)&&c.map)c.map=recolourTexture(c.map,def.tint);
+      if(def.tint&&/body/i.test(c.name)&&c.map)c.map=recolourTexture(c.map,def.tint,def.url);
       return c;
     });
     if(o.material.length===1)o.material=o.material[0];
@@ -687,6 +697,25 @@ function pose(ch,anim,t,dt){
     aimBone(B.LForearm,B.LHand,rotDir(-.3,.2,.8));
     aimBone(B.RForearm,B.RHand,rotDir(-.3,-.2,.8));
     twistBone(B.Head,0,1,0,.3);
+  }else if(anim==='hit'){
+    drop=.10;lean=-.38;sway=Math.sin(t*22+ch.phase)*.02;
+    legsIdle();
+    aimBone(B.LUpperArm,B.LForearm,rotDir(-.5,.75,-.35));
+    aimBone(B.RUpperArm,B.RForearm,rotDir(-.35,-.85,-.2));
+    aimBone(B.LForearm,B.LHand,rotDir(.25,.3,-.7));
+    aimBone(B.RForearm,B.RHand,rotDir(.1,-.35,-.65));
+    twistBone(B.Head,0,1,0,-.28);twistBone(B.Spine2,0,0,1,.22);
+  }else if(anim==='down'){
+    drop=.16;lean=.12;
+    aimBone(B.LThigh,B.LCalf,rotDir(.28,.34,-1));
+    aimBone(B.RThigh,B.RCalf,rotDir(-.12,-.30,-1));
+    aimBone(B.LCalf,B.LFoot,rotDir(.42,.22,-1));
+    aimBone(B.RCalf,B.RFoot,rotDir(-.3,-.18,-1));
+    aimBone(B.LUpperArm,B.LForearm,rotDir(.55,.95,-.15));
+    aimBone(B.RUpperArm,B.RForearm,rotDir(-.45,-.95,-.25));
+    aimBone(B.LForearm,B.LHand,rotDir(.9,.45,-.1));
+    aimBone(B.RForearm,B.RHand,rotDir(-.8,-.5,-.15));
+    twistBone(B.Head,0,0,1,.55);twistBone(B.Head,0,1,0,.18);
   }
   if(lean)twistBone(B.Spine1,0,1,0,lean);
   ch.root.position.y=bob-drop;
@@ -734,9 +763,9 @@ function buildWeapon(kind){
   return g;
 }
 const WEAPONS=[
-  {id:'pistol',name:'PISTOL',mag:12,rate:.24,spread:.012,pellets:1,kick:.05},
-  {id:'rifle',name:'RIFLE',mag:30,rate:.11,spread:.03,pellets:1,kick:.035},
-  {id:'shotgun',name:'SHOTGUN',mag:6,rate:.85,spread:.085,pellets:6,kick:.13},
+  {id:'pistol',name:'PISTOL',mag:12,rate:.24,spread:.012,pellets:1,kick:.05,dmg:34},
+  {id:'rifle',name:'RIFLE',mag:30,rate:.11,spread:.03,pellets:1,kick:.035,dmg:23},
+  {id:'shotgun',name:'SHOTGUN',mag:6,rate:.85,spread:.085,pellets:6,kick:.13,dmg:14},
 ];
 const weaponMeshes=WEAPONS.map(w=>{const m=buildWeapon(w.id);m.visible=false;scene.add(m);return m;});
 function buildDuffel(){
@@ -828,6 +857,11 @@ const sfx={
   click:()=>tone(600,.05,.08,'square'),
   win:()=>[523,659,784,1046].forEach((f,i)=>setTimeout(()=>tone(f,.35,.18),i*140)),
   lose:()=>[392,330,262].forEach((f,i)=>setTimeout(()=>tone(f,.4,.18,'triangle'),i*180)),
+  copShot:()=>{noiseBurst(.13,750,.34);tone(105,.1,.22,'triangle',42);},
+  hit:()=>tone(1750,.045,.10,'square'),
+  hurt:()=>{tone(90,.16,.32,'triangle',55);noiseBurst(.08,420,.2);},
+  radio:()=>{tone(1250,.05,.07,'square');setTimeout(()=>tone(950,.05,.07,'square'),75);},
+  siren:()=>{[660,880,660,880,660,880].forEach((f,i)=>setTimeout(()=>tone(f,.34,.075,'triangle'),i*330));},
 };
 function setAlarm(on){
   if(on&&soundOn&&!alarmOsc){
@@ -852,7 +886,8 @@ function setAlarm(on){
 const state={
   mode:'menu', // menu | play | pause | end
   charIndex:clamp(parseInt(params.get('char')||'0'),0,2),
-  loot:0,smashed:0,alarm:false,stars:0,time:120,
+  loot:0,smashed:0,alarm:false,stars:0,time:120,health:100,lastHurt:-99,
+  wave:0,copTimer:0,violence:0,peopleDown:0,copsDown:0,dead:false,shake:0,
   weapon:0,ammo:WEAPONS.map(w=>w.mag),reloading:0,cool:0,recoil:0,
   aiming:false,firing:false,
 };
@@ -860,6 +895,7 @@ const player={ch:null,pos:new THREE.Vector3(0,0,2.3),heading:Math.PI,speed:0,ani
 let camYaw=0,camPitch=.25,camDist=4.15;
 const players=[null,null,null];
 const npcs=[];
+const cops=[];let copsReady=false;
 const shards=[],tracers=[],casings=[];
 const raycaster=new THREE.Raycaster();
 
@@ -875,7 +911,12 @@ function prompt(msg){
 function fmt(n){return '$'+n.toLocaleString('en-US');}
 function refreshHUD(){
   $('cash').textContent=fmt(state.loot);
-  $('stars').textContent='★★★'.slice(0,state.stars)+'☆☆☆'.slice(0,3-state.stars);
+  $('stars').textContent='★★★★★'.slice(0,state.stars)+'☆☆☆☆☆'.slice(0,5-state.stars);
+  const aliveCops=cops.filter(c=>c.active&&c.health>0).length;
+  $('copCount').textContent=state.alarm?('Police: '+aliveCops+(state.wave?' · Wave '+state.wave:'')):'';
+  $('healthFill').style.width=clamp(state.health,0,100)+'%';
+  $('healthFill').style.background=state.health>55?'#58d977':state.health>28?'#ffb84d':'#ff5252';
+  $('healthText').textContent='Health '+Math.ceil(clamp(state.health,0,100));
   const t=Math.max(0,Math.ceil(state.time));
   $('timer').textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   $('timer').style.color=state.time<25?'#ff6b6b':'#fff';
@@ -995,6 +1036,236 @@ document.querySelectorAll('.charBtn').forEach(b=>b.onclick=()=>{
   syncPlayerVisibility();sfx.click();
 });
 
+
+// ---------- combat: health, cops, shootable people ----------
+function updateStars(){
+  if(!state.alarm){state.stars=0;return;}
+  let s=1;
+  if(state.smashed>=3||state.loot>=20000)s=2;
+  if(state.violence>=1||state.loot>=40000)s=Math.max(s,3);
+  if(state.copsDown>=1||state.peopleDown>=2)s=Math.max(s,4);
+  if(state.copsDown>=3||state.peopleDown>=4||(state.loot>=40000&&state.copsDown>=1))s=5;
+  if(s>state.stars){state.stars=s;toast('Wanted level '+s+' — more police coming!');sfx.radio();}
+  else state.stars=s;
+}
+function hitmarker(down=false){
+  const el=$('hitmarker');el.classList.remove('on','down');void el.offsetWidth;
+  el.classList.add('on');if(down)el.classList.add('down');
+  clearTimeout(hitmarker._t);hitmarker._t=setTimeout(()=>el.classList.remove('on','down'),down?420:180);
+  sfx.hit();
+}
+const puffs=[];
+function impactPuff(p){
+  for(let i=0;i<7;i++){
+    const m=new THREE.Mesh(new THREE.SphereGeometry(rnd(.018,.04),8,6),
+      new THREE.MeshBasicMaterial({color:0xf2ede2,transparent:true,opacity:.75}));
+    m.position.copy(p);scene.add(m);
+    puffs.push({m,vx:rnd(-.7,.7),vy:rnd(.2,1.1),vz:rnd(-.7,.7),life:.38});
+  }
+}
+function personHit(origin,dir,maxDist){
+  let best=null;
+  for(const n of [...npcs,...cops]){
+    if(n.health<=0||(n.isCop&&!n.active))continue;
+    // closest point on ray to the person's vertical body axis
+    const cx=n.pos.x-origin.x,cz=n.pos.z-origin.z;
+    const along=cx*dir.x+cz*dir.z;
+    if(along<.4||along>maxDist)continue;
+    const px=origin.x+dir.x*along,pz=origin.z+dir.z*along,py=origin.y+dir.y*along;
+    const radial=Math.hypot(px-n.pos.x,pz-n.pos.z);
+    if(radial<.36&&py>-.1&&py<1.86&&(!best||along<best.along))
+      best={n,along,point:new THREE.Vector3(px,clamp(py,.15,1.8),pz),head:py>1.42};
+  }
+  return best;
+}
+function damagePerson(n,dmg,point,head=false){
+  if(n.health<=0)return;
+  n.health-=dmg*(head?2:1);
+  n.flinch=.32;
+  impactPuff(point);
+  if(n.health<=0){
+    n.health=0;n.state='down';n.fall=0;n.bubble.style.display='none';
+    state.peopleDown++;state.violence++;
+    if(n.isCop){state.copsDown++;toast('Officer down! Wanted level rising');}
+    else toast(n.def.role==='guard'?'Guard down!':'Civilian down! Police are coming');
+    hitmarker(true);updateStars();
+  }else{
+    hitmarker(false);
+    if(n.isCop){say(n,['Officer hit!','I need backup!','Cover me!'][Math.floor(rnd(0,3))],2.2);n.coverT=Math.min(n.coverT,.4);}
+    else if(n.def.role==='guard'){n.state='confront';say(n,'You will regret that!',2.4);}
+    else{n.state='flee';say(n,['Please stop!','Help!','Do not shoot!'][Math.floor(rnd(0,3))],2.6);}
+    state.violence++;updateStars();
+  }
+  refreshHUD();
+}
+function damagePlayer(dmg){
+  if(state.mode!=='play'||state.dead)return;
+  state.health-=dmg;state.lastHurt=clock.elapsedTime;state.shake=Math.min(1,state.shake+.55);
+  const el=$('damageFlash');el.classList.remove('on');void el.offsetWidth;el.classList.add('on');
+  sfx.hurt();refreshHUD();
+  if(state.health<=0){
+    state.health=0;state.dead=true;player.anim='down';
+    setTimeout(()=>endGame(false,'The police stopped you in the store.'),900);
+  }
+}
+function makeCopProps(ch){
+  const navy=new THREE.MeshStandardMaterial({color:0x14264d,roughness:.72});
+  const black=new THREE.MeshStandardMaterial({color:0x11151d,roughness:.62});
+  const gold=new THREE.MeshStandardMaterial({color:0xd8a83c,roughness:.28,metalness:.85});
+  const g=new THREE.Group();ch.wrap.add(g);
+  // peaked cap
+  const cap=cyl(.125,.14,.10,navy,0,1.745,0,g,20);
+  const brim=box(.17,.02,.12,black,0,1.705,.14,g);brim.rotation.x=.08;
+  box(.05,.05,.012,gold,0,1.755,.135,g,false);
+  // tactical vest front/back + badge + belt + radio
+  box(.42,.52,.07,black,0,1.18,.17,g);
+  box(.42,.52,.07,black,0,1.18,-.17,g);
+  box(.34,.045,.075,new THREE.MeshStandardMaterial({color:0x9fb4cc,roughness:.45}),0,1.32,.175,g,false);
+  box(.07,.09,.02,gold,-.13,1.38,.215,g,false);
+  box(.4,.09,.3,black,0,.88,0,g);
+  box(.07,.14,.05,black,.24,1.28,.12,g);
+  cyl(.008,.008,.2,black,.24,1.45,.12,g,6);
+  // red/blue shoulder lights (flash in update)
+  const rl=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),new THREE.MeshBasicMaterial({color:0xff3344}));
+  rl.position.set(-.27,1.48,0);g.add(rl);
+  const bl=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),new THREE.MeshBasicMaterial({color:0x3388ff}));
+  bl.position.set(.27,1.48,0);g.add(bl);
+  return {group:g,rl,bl};
+}
+function spawnWave(){
+  if(state.mode!=='play'||state.dead)return;
+  state.wave++;
+  const want=Math.min(1+state.wave,5);
+  let spawned=0;
+  for(const c of cops){
+    if(spawned>=want)break;
+    if(c.active&&c.health>0)continue;
+    const slot=spawned;
+    c.active=true;c.health=95+state.wave*12;c.maxHealth=c.health;
+    c.state='enter';c.fall=0;c.flinch=0;c.burst=0;c.shootT=rnd(1.2,2.2);c.coverT=rnd(2,4);
+    c.pos.set((slot-(want-1)/2)*1.15,0,8.6+ (slot%2)*.9);
+    c.ch.heading=Math.PI;c.ch.wrap.visible=true;c.ch.wrap.rotation.set(0,Math.PI,0);
+    c.weapon.visible=true;
+    c.cover=COP_COVERS[(state.wave*2+slot)%COP_COVERS.length];
+    spawned++;
+  }
+  if(spawned){
+    toast('Police wave '+state.wave+' — '+spawned+' officer'+(spawned>1?'s':'')+' entering!');
+    sfx.siren();sfx.radio();
+    const first=cops.find(c=>c.active&&c.health>0);
+    if(first)say(first,'Police! Drop the weapon!',3);
+  }else state.copTimer=3;
+  refreshHUD();
+}
+function lineBlocked(x1,z1,x2,z2){
+  for(const c of colliders){
+    // segment vs AABB (slab test), shrunk so cover edges do not block everything
+    const minX=c.minX+.08,maxX=c.maxX-.08,minZ=c.minZ+.08,maxZ=c.maxZ-.08;
+    const dx=x2-x1,dz=z2-z1;let t0=.06,t1=.94,ok=true;
+    for(const [p,d,lo,hi] of [[x1,dx,minX,maxX],[z1,dz,minZ,maxZ]]){
+      if(Math.abs(d)<1e-6){if(p<lo||p>hi){ok=false;break;}}
+      else{let ta=(lo-p)/d,tb=(hi-p)/d;if(ta>tb)[ta,tb]=[tb,ta];
+        t0=Math.max(t0,ta);t1=Math.min(t1,tb);if(t0>t1){ok=false;break;}}
+    }
+    if(ok)return true;
+  }
+  return false;
+}
+function copShoot(c){
+  const from=new THREE.Vector3(c.pos.x,1.42,c.pos.z)
+    .addScaledVector(new THREE.Vector3(Math.sin(c.ch.heading),0,Math.cos(c.ch.heading)),.55);
+  const dist=Math.hypot(player.pos.x-c.pos.x,player.pos.z-c.pos.z);
+  const moving=player.speed>2.8?.16:player.speed>.4?.08:0;
+  const hitChance=clamp(.62-dist*.035-moving+state.stars*.025,.14,.62);
+  const hit=Math.random()<hitChance&&!state.dead;
+  const end=new THREE.Vector3(player.pos.x+rnd(-1,1)*(hit?.16:.75),
+    hit?rnd(.85,1.45):rnd(.4,1.8),player.pos.z+rnd(-1,1)*(hit?.16:.75));
+  const tg=new THREE.BufferGeometry().setFromPoints([from,end]);
+  const tr=new THREE.Line(tg,new THREE.LineBasicMaterial({color:0xffb0a8,transparent:true,opacity:.95}));
+  scene.add(tr);tracers.push({m:tr,life:.08});
+  c.recoil=1;sfx.copShot();
+  if(hit)damagePlayer(rnd(4,8)+state.wave*.7);
+}
+function updateCop(c,t,dt){
+  if(!c.active)return;
+  let anim='idle';
+  const distP=Math.hypot(player.pos.x-c.pos.x,player.pos.z-c.pos.z);
+  // flashing shoulder lights
+  const ph=Math.sin(t*9+c.seed*20)>0;
+  c.props.rl.material.color.setHex(ph?0xff3344:0x551118);
+  c.props.bl.material.color.setHex(ph?0x113366:0x3388ff);
+  if(c.health<=0){
+    c.fall=Math.min(1,(c.fall||0)+dt*2.6);
+    anim='down';c.weapon.visible=false;c.bubble.style.display='none';
+  }else if(c.flinch>0){
+    c.flinch-=dt;anim='hit';
+    c.ch.heading=angleLerp(c.ch.heading,Math.atan2(player.pos.x-c.pos.x,player.pos.z-c.pos.z),dt*8);
+  }else if(state.mode==='play'&&!state.dead){
+    if(c.state==='enter'){
+      const tx=clamp(c.pos.x,-.8,.8);
+      if(moveNpc(c,tx,4.55,3.2,dt,true))c.state='advance';
+      else anim='run';
+      if(Math.random()<dt*.3)say(c,'Police! Hands up!',2.2);
+    }else{
+      const los=!lineBlocked(c.pos.x,c.pos.z,player.pos.x,player.pos.z);
+      c.coverT-=dt;
+      if(c.state==='advance'){
+        const [cx,cz]=c.cover;
+        if(moveNpc(c,cx,cz,2.7,dt))c.state='combat';
+        else anim='run';
+        if(distP<4.2&&los)c.state='combat';
+      }
+      if(c.state==='combat'){
+        c.ch.heading=angleLerp(c.ch.heading,Math.atan2(player.pos.x-c.pos.x,player.pos.z-c.pos.z),dt*9);
+        if(!los||distP>8.5){
+          // reposition to a fresh cover point nearer the player
+          const sorted=[...COP_COVERS].sort((a,b)=>
+            Math.hypot(a[0]-player.pos.x,a[1]-player.pos.z)-Math.hypot(b[0]-player.pos.x,b[1]-player.pos.z));
+          c.cover=sorted[Math.floor(rnd(0,3))];c.state='advance';
+        }else if(distP>5.2&&c.coverT<=0){
+          c.state='advance';c.coverT=rnd(2.5,4.5);
+          const sorted=[...COP_COVERS].sort((a,b)=>
+            Math.hypot(a[0]-player.pos.x,a[1]-player.pos.z)-Math.hypot(b[0]-player.pos.x,b[1]-player.pos.z));
+          c.cover=sorted[Math.floor(rnd(0,2))];
+        }else{
+          anim=(c.coverT%3.4)<.8?'crouch':'aim';
+          c.shootT-=dt;
+          if(c.burst>0){
+            c.burstT-=dt;
+            if(c.burstT<=0){copShoot(c);c.burst--;c.burstT=.17;}
+          }else if(c.shootT<=0&&anim==='aim'){
+            c.burst=3;c.burstT=0;c.shootT=rnd(1.5,2.6)-Math.min(.7,state.stars*.12);
+            if(Math.random()<.35)say(c,['Drop it!','Stop shooting!','You are surrounded!'][Math.floor(rnd(0,3))],2);
+          }
+        }
+      }
+    }
+  }
+  c.ch.wrap.position.copy(c.pos);
+  c.ch.wrap.rotation.set(-(c.fall||0)*Math.PI/2*.92,c.ch.heading,(c.fall||0)*.18,'YXZ');
+  if(c.health<=0)c.ch.wrap.position.y=.12*(c.fall||0);
+  pose(c.ch,anim,t,dt);
+  // cop pistol follows right hand
+  if(c.active&&c.health>0){
+    c.recoil=Math.max(0,(c.recoil||0)-dt*7);
+    if(c.ch.bones.RHand)c.ch.bones.RHand.getWorldPosition(_hp);
+    const fwd=new THREE.Vector3(Math.sin(c.ch.heading),0,Math.cos(c.ch.heading));
+    c.weapon.position.copy(_hp).addScaledVector(fwd,.02);
+    c.weapon.position.y+=.02;
+    c.weapon.rotation.set(-c.recoil*.6,c.ch.heading,0,'YXZ');
+    c.weapon.userData.flash.material.opacity=c.recoil>.55?.95:0;
+    c.weapon.visible=anim==='aim'||anim==='run'||anim==='crouch'||c.state==='enter';
+  }
+  const now=performance.now()/1000;
+  if(now<c.bubbleUntil&&c.health>0){
+    _v1.set(c.pos.x,2.1,c.pos.z).project(camera);
+    if(_v1.z<1){c.bubble.style.display='block';
+      c.bubble.style.left=((_v1.x*.5+.5)*innerWidth)+'px';
+      c.bubble.style.top=((-_v1.y*.5+.5)*innerHeight)+'px';}
+    else c.bubble.style.display='none';
+  }else c.bubble.style.display='none';
+}
+
 // ---------- actions ----------
 function switchWeapon(i){
   if(i===state.weapon||state.mode!=='play')return;
@@ -1008,8 +1279,10 @@ function reload(){
 function triggerAlarm(){
   if(state.alarm)return;
   state.alarm=true;state.stars=1;setAlarm(true);
-  toast('ALARM! Grab the jewellery and get out!');
+  toast('ALARM! Police are on their way!');
+  sfx.siren();state.copTimer=4.5;
   npcs.forEach(n=>{
+    if(n.health<=0)return;
     if(n.def.role==='customer'){n.state='flee';say(n,['Please, take the jewellery, not us!','Oh no!','Do not hurt us!'][Math.floor(rnd(0,3))],3.2);}
     if(n.def.role==='assistant'){n.state='duck';say(n,'Please, just take it all!',3.2);}
     if(n.def.role==='guard'){n.state='confront';say(n,'Stop! Drop the weapon!',3.2);}
@@ -1025,7 +1298,7 @@ function smashCase(c){
   c.smashed=true;state.smashed++;
   c.glass.visible=false;
   sfx.glass();triggerAlarm();
-  state.stars=clamp(1+Math.floor(state.smashed/3),1,3);
+  updateStars();
   // glass shards burst + persistent floor shards
   const shardMat=new THREE.MeshPhysicalMaterial({color:0xcfeef7,transparent:true,opacity:.55,
     roughness:.08,envMapIntensity:1.6,side:THREE.DoubleSide});
@@ -1043,7 +1316,7 @@ function smashCase(c){
 function collectCase(c){
   c.collected=true;c.loot.visible=false;
   state.loot+=c.value;sfx.collect();
-  toast('+'+fmt(c.value)+'  ·  Duffel '+fmt(state.loot));
+  toast('+'+fmt(c.value)+'  ·  Duffel '+fmt(state.loot));updateStars();
   duffel.scale.setScalar(.8+Math.min(.35,state.loot/40000*.35));
   refreshHUD();
 }
@@ -1063,8 +1336,11 @@ function shoot(){
     dir.normalize();
     raycaster.set(origin,dir);raycaster.far=30;
     const hits=raycaster.intersectObjects(glassMeshes,false);
+    const glassDist=hits.length?hits[0].distance:30;
+    const person=personHit(origin,dir,glassDist);
     let end=origin.clone().addScaledVector(dir,18);
-    if(hits.length){end=hits[0].point;smashCase(hits[0].object.userData.case);}
+    if(person){end=person.point;damagePerson(person.n,w.dmg,person.point,person.head);}
+    else if(hits.length){end=hits[0].point;smashCase(hits[0].object.userData.case);}
     // tracer
     const tg=new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(player.pos.x,1.42,player.pos.z).addScaledVector(
@@ -1088,7 +1364,7 @@ function endGame(won,reason){
   state.mode='end';state.firing=false;setAlarm(false);
   $('hud').classList.add('hidden');
   $('endScreen').classList.remove('hidden');
-  $('endTitle').textContent=won?'You got away':'Lockdown';
+  $('endTitle').textContent=won?'You got away':state.dead?'Stopped by police':'Lockdown';
   const bonus=won?Math.round(state.time)*25:0;
   $('endText').textContent=reason+(won
     ?` Loot ${fmt(state.loot)} plus a ${fmt(bonus)} speed bonus. Total ${fmt(state.loot+bonus)}.`
@@ -1097,6 +1373,8 @@ function endGame(won,reason){
 }
 function resetGame(){
   state.loot=0;state.smashed=0;state.alarm=false;state.stars=0;state.time=120;
+  state.health=100;state.wave=0;state.copTimer=0;state.violence=0;
+  state.peopleDown=0;state.copsDown=0;state.dead=false;state.shake=0;player.anim='idle';
   state.weapon=0;state.ammo=WEAPONS.map(w=>w.mag);state.reloading=0;state.cool=0;
   player.pos.set(0,0,2.3);player.heading=Math.PI;player.speed=0;
   camYaw=0;camPitch=.25;camDist=4.15;
@@ -1106,8 +1384,13 @@ function resetGame(){
   duffel.scale.setScalar(.8);
   npcs.forEach((n,i)=>{
     n.pos.set(n.def.x,0,n.def.z);n.state='browse';n.wpIndex=0;n.wait=rnd(0,2);
+    n.health=n.maxHealth;n.fall=0;n.flinch=0;
+    n.ch.wrap.rotation.set(0,n.ch.heading,0);n.ch.wrap.position.y=0;
     n.bubble.style.display='none';
   });
+  cops.forEach(c=>{c.active=false;c.health=c.maxHealth;c.fall=0;c.flinch=0;
+    c.ch.wrap.visible=false;c.weapon.visible=false;c.bubble.style.display='none';
+    c.pos.set(0,0,9);c.ch.wrap.rotation.set(0,Math.PI,0);});
   setAlarm(false);refreshHUD();
 }
 function syncPlayerVisibility(){
@@ -1129,7 +1412,7 @@ $('btnStart').onclick=()=>startGame(state.mode==='pause');
 $('btnRestart').onclick=()=>{resetGame();startGame();};
 
 // ---------- NPC behaviour ----------
-function moveNpc(n,tx,tz,speed,dt){
+function moveNpc(n,tx,tz,speed,dt,free=false){
   const dx=tx-n.pos.x,dz=tz-n.pos.z,d=Math.hypot(dx,dz);
   if(d<.12){n.ch.speed=0;return true;}
   const targetHeading=Math.atan2(dx,dz);
@@ -1137,13 +1420,29 @@ function moveNpc(n,tx,tz,speed,dt){
   const step=Math.min(d,speed*dt);
   n.pos.x+=Math.sin(n.ch.heading)*step;
   n.pos.z+=Math.cos(n.ch.heading)*step;
-  collide(n.pos,.3);
+  if(!free)collide(n.pos,.3);
   n.ch.speed=speed;
   return false;
 }
 function updateNpc(n,t,dt){
   const role=n.def.role;
   let anim='idle';
+  if(n.health<=0){
+    n.fall=Math.min(1,(n.fall||0)+dt*2.6);
+    n.ch.wrap.position.copy(n.pos);n.ch.wrap.position.y=.12*n.fall;
+    n.ch.wrap.rotation.set(-n.fall*Math.PI/2*.92,n.ch.heading,n.fall*.18,'YXZ');
+    pose(n.ch,'down',t,dt);n.bubble.style.display='none';return;
+  }
+  if(n.flinch>0){n.flinch-=dt;anim='hit';
+    n.ch.wrap.position.copy(n.pos);n.ch.wrap.rotation.y=n.ch.heading;
+    pose(n.ch,anim,t,dt);
+    const now2=performance.now()/1000;
+    if(now2<n.bubbleUntil){_v1.set(n.pos.x,2.05,n.pos.z).project(camera);
+      if(_v1.z<1){n.bubble.style.display='block';
+        n.bubble.style.left=((_v1.x*.5+.5)*innerWidth)+'px';
+        n.bubble.style.top=((-_v1.y*.5+.5)*innerHeight)+'px';}}
+    return;
+  }
   if(state.mode==='menu'||state.mode==='end'){
     anim='idle';
   }else if(n.state==='browse'){
@@ -1230,9 +1529,13 @@ function drawMinimap(){
   });
   mm.fillStyle='#39ff88';mm.fillRect(px(-1.2),pz(ROOM.z)-2,2.4*scale,4);
   npcs.forEach(n=>{
-    mm.fillStyle=n.def.role==='guard'?'#ff5252':'#e8ecf2';
+    mm.fillStyle=n.health<=0?'#666':n.def.role==='guard'?'#ff5252':'#e8ecf2';
     mm.beginPath();mm.arc(px(n.pos.x),pz(n.pos.z),3,0,7);mm.fill();
   });
+  cops.forEach(c=>{if(!c.active||c.health<=0)return;
+    mm.fillStyle=Math.sin(performance.now()*.012+c.seed*9)>0?'#ff3344':'#3388ff';
+    mm.beginPath();mm.arc(px(c.pos.x),pz(c.pos.z),4,0,7);mm.fill();
+    mm.strokeStyle='#fff';mm.lineWidth=1.4;mm.stroke();});
   // player arrow
   mm.save();mm.translate(cx,cy);
   mm.rotate(Math.atan2(Math.sin(player.heading),-Math.cos(player.heading))+Math.PI);
@@ -1274,15 +1577,37 @@ addEventListener('resize',resize);
       const bubble=document.createElement('div');
       bubble.className='bubble';bubble.style.display='none';
       $('bubbles').appendChild(bubble);
+      const maxHealth=def.role==='guard'?110:65;
       const npc={def,ch,pos:new THREE.Vector3(def.x,0,def.z),state:'browse',
-        wpIndex:1,wait:rnd(0,2),seed:Math.random(),bubble,bubbleUntil:0};
+        wpIndex:1,wait:rnd(0,2),seed:Math.random(),bubble,bubbleUntil:0,
+        health:maxHealth,maxHealth,fall:0,flinch:0,isCop:false};
       ch.heading=def.role==='assistant'?0:Math.PI;
       npcs.push(npc);
     }
+    $('loading').textContent='';$('btnStart').disabled=false;window.__ready=true;
+    if(params.get('auto')==='1'&&state.mode==='menu')startGame();
+    // police pool loads in the background; waves wait for copsReady
+    for(let i=0;i<COP_URLS.length;i++){
+      const def={role:'cop',url:MODEL+COP_URLS[i],tint:'police',x:0,z:9,wp:[],line:'Police!'};
+      const ch=await loadCharacter(def);
+      const bubble=document.createElement('div');
+      bubble.className='bubble';bubble.style.display='none';
+      $('bubbles').appendChild(bubble);
+      const weapon=buildWeapon('pistol');weapon.visible=false;scene.add(weapon);
+      const cop={def,ch,pos:new THREE.Vector3(0,0,9),state:'enter',wpIndex:0,wait:0,
+        seed:Math.random(),bubble,bubbleUntil:0,health:110,maxHealth:110,fall:0,flinch:0,
+        isCop:true,active:false,weapon,props:makeCopProps(ch),cover:COP_COVERS[i%COP_COVERS.length],
+        shootT:2,burst:0,burstT:0,coverT:3,recoil:0};
+      ch.heading=Math.PI;ch.wrap.visible=false;ch.wrap.position.copy(cop.pos);
+      cops.push(cop);
+    }
+    copsReady=true;
+    if(state.alarm&&state.mode==='play'&&!cops.some(c=>c.active))state.copTimer=Math.min(state.copTimer||2,2);
     $('loading').textContent='';
     $('btnStart').disabled=false;
     window.__ready=true;
-    if(params.get('auto')==='1')startGame();
+    if(params.get('auto')==='1'&&state.mode==='menu'){startGame();
+      if(params.get('cops')==='1'){triggerAlarm();state.copTimer=0;spawnWave();}}
   }catch(err){
     console.error(err);
     $('loading').textContent='Characters failed to load — check your connection and refresh.';
@@ -1293,6 +1618,7 @@ addEventListener('resize',resize);
 const clock=new THREE.Clock();
 let fpsTime=0,fpsFrames=0,menuYaw=0;
 applyQuality();refreshHUD();resize();
+window.__game={state,player,npcs,cops,triggerAlarm,spawnWave,shoot,damagePerson,damagePlayer,startGame,setCam:(y,p)=>{camYaw=y;if(p!==undefined)camPitch=p;}};
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime;
   // FPS auto-degrade
@@ -1315,7 +1641,18 @@ renderer.setAnimationLoop(()=>{
       state.reloading-=dt;
       if(state.reloading<=0){state.ammo[state.weapon]=WEAPONS[state.weapon].mag;refreshHUD();}
     }
-    if(state.firing)shoot();
+    if(state.firing&&!state.dead)shoot();
+    // police waves: first after alarm, then escalating
+    if(state.alarm&&copsReady&&!state.dead){
+      const alive=cops.filter(c=>c.active&&c.health>0).length;
+      state.copTimer-=dt;
+      if(state.copTimer<=0&&(alive===0||state.copTimer<-14)){
+        spawnWave();state.copTimer=20;
+      }
+    }
+    // health regen after 5s without damage, up to 80
+    if(!state.dead&&state.health<80&&t-state.lastHurt>5)
+      state.health=Math.min(80,state.health+dt*4);
     // movement input (camera-relative)
     let ix=joyVec.x,iz=-joyVec.y;
     if(keys['w']||keys['arrowup'])iz+=1;
@@ -1368,12 +1705,19 @@ renderer.setAnimationLoop(()=>{
   if(ch){
     ch.heading=player.heading;
     ch.wrap.position.copy(player.pos);
-    ch.wrap.rotation.y=player.heading;
-    const anim=state.mode==='menu'?'aim':player.anim;
+    if(state.dead){ch.wrap.rotation.set(-Math.PI/2*.92,player.heading,.18,'YXZ');ch.wrap.position.y=.12;}
+    else ch.wrap.rotation.set(0,player.heading,0);
+    const anim=state.mode==='menu'?'aim':state.dead?'down':player.anim;
     pose(ch,anim,t,dt);
     updatePlayerProps(ch,t,anim==='aim',state.weapon,state.recoil);
   }
   npcs.forEach(n=>updateNpc(n,t,dt));
+  cops.forEach(c=>updateCop(c,t,dt));
+  for(let i=puffs.length-1;i>=0;i--){const p=puffs[i];p.life-=dt;
+    p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;
+    p.m.material.opacity=Math.max(0,p.life/.38)*.75;
+    p.m.scale.multiplyScalar(1+dt*2.2);
+    if(p.life<=0){scene.remove(p.m);puffs.splice(i,1);}}
   // effects
   for(let i=shards.length-1;i>=0;i--){const s=shards[i];if(s.rest)continue;
     s.vy-=9.8*dt;
@@ -1424,6 +1768,9 @@ renderer.setAnimationLoop(()=>{
     desired.z=clamp(desired.z,-ROOM.z+.3,ROOM.z-.25);
     desired.y=clamp(desired.y,.5,ROOM.h-.25);
     camera.position.lerp(desired,1-Math.pow(.0001,dt));
+    if(state.shake>0){state.shake=Math.max(0,state.shake-dt*2.4);
+      camera.position.x+=rnd(-1,1)*state.shake*.09;
+      camera.position.y+=rnd(-1,1)*state.shake*.07;}
     const look=target.clone().addScaledVector(back,-2.2);
     look.y=1.35;
     camera.lookAt(look);

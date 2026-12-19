@@ -60,9 +60,25 @@ html,body{margin:0;height:100%;overflow:hidden;background:#14161a;font-family:-a
 #endText{color:#d6dce6;font-size:16px;line-height:1.5}
 @media (max-height:560px){.controls{display:none}#menuCard{padding:14px}}
 @media (max-width:640px){
-  #objective{top:calc(env(safe-area-inset-top,0px) + 52px);font-size:15px}
-  #checklist{top:calc(env(safe-area-inset-top,0px) + 78px)}
+  #objective{top:calc(env(safe-area-inset-top,0px) + 94px);font-size:14px}
+  #checklist{top:calc(env(safe-area-inset-top,0px) + 120px)}
   .hudBtn{padding:6px 9px;font-size:12px}
   #minimap{width:88px;height:88px;bottom:calc(env(safe-area-inset-bottom,0px) + 140px)}
   #weaponBox{bottom:calc(env(safe-area-inset-bottom,0px) + 140px)}
 }
+
+#copCount{font-size:13px;font-weight:700;color:#9fd0ff;text-shadow:0 1px 6px rgba(0,0,0,.9);min-height:16px}
+#healthBox{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom,0px) + 232px);width:132px;text-shadow:0 1px 6px rgba(0,0,0,.9)}
+#healthText{font-size:12.5px;font-weight:800;letter-spacing:.4px;margin-bottom:3px}
+#healthBar{height:10px;background:rgba(0,0,0,.55);border:1.5px solid rgba(255,255,255,.45);border-radius:6px;overflow:hidden}
+#healthFill{height:100%;width:100%;background:#58d977;transition:width .18s}
+#hitmarker{position:fixed;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none;opacity:0}
+#hitmarker:before,#hitmarker:after{content:"";position:absolute;background:#fff;box-shadow:0 0 4px #000}
+#hitmarker:before{left:12px;top:0;width:2.5px;height:26px}
+#hitmarker:after{left:0;top:12px;width:26px;height:2.5px}
+#hitmarker.on{opacity:.95}
+#hitmarker.down:before,#hitmarker.down:after{background:#ff5252}
+#damageFlash{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(220,20,30,.55) 100%)}
+#damageFlash.on{animation:dmg .45s ease-out}
+@keyframes dmg{0%{opacity:1}100%{opacity:0}}
+@media (max-width:640px){#healthBox{bottom:calc(env(safe-area-inset-bottom,0px) + 238px);width:104px}}

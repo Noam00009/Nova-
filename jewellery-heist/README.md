@@ -137,3 +137,26 @@ runner, white chairs, marble columns, grey minimap, cash top-right).
   (pistol/rifle/shotgun), glass shatter + shards, collect $40,000, alarm +
   wanted stars + strobes/siren, 2-minute lockdown timer, escape door,
   minimap, synth sounds, pause/restart, quality tiers with FPS auto-degrade.
+
+
+## Cops + shootable people (v=gta2)
+
+- Police waves: the alarm (first shot / smashed case) brings sirens and a
+  first wave of 2 officers through the front doors after a few seconds;
+  clearing a wave or stalling brings bigger waves (up to 5 alive). Officers
+  are Rocketbox models recoloured navy with peaked caps, tactical vests,
+  badges, belts, radios and flashing red/blue shoulder lights.
+- Cop AI: enter through the entrance, run to cover points by the counters
+  and columns, crouch/aim, fire 3-round bursts with distance/movement-based
+  accuracy, reposition when line of sight is blocked or the player is far,
+  shout warnings, flinch when hit, and fall when down.
+- Shootable people: customers, assistant, guard and cops all have health
+  (weapon damage: pistol 34, rifle 23, shotgun 14 per pellet; headshots
+  double). Hit markers (red on a down), pale impact puffs (no gore), flinch
+  reactions, panic speech, procedural collapse that stays down.
+- Player health bar (regenerates to 80 after 5s without damage), red damage
+  flash + camera shake, death by police ends the run. Wanted stars now go
+  to five, rising with loot, smashed cases and violence; HUD shows police
+  count and wave; minimap shows flashing red/blue cop dots.
+- Sounds: approaching sirens, radio chirps, cop gunshots, hit ticks, hurt
+  thuds. Quality tiers and FPS auto-degrade unchanged.
