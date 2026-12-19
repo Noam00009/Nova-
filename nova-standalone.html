@@ -277,6 +277,34 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .bench .v2-actions { flex-direction: row; flex-wrap: wrap; }
 .bench .v2-actions .new-chat { width: auto; }
 
+/* JARVIS-style voice */
+.voice-toggle {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14.5px; font-weight: 600; padding: 7px 0; cursor: pointer;
+}
+.voice-toggle input { width: 19px; height: 19px; accent-color: var(--accent); flex: 0 0 19px; }
+#voiceHeaderBtn.voice-on { color: var(--accent); border-color: var(--border); background: var(--panel); }
+.mic-btn {
+  width: 42px; height: 42px; border-radius: 50%; flex: 0 0 42px;
+  border: 1px solid var(--border); background: var(--panel-2);
+  color: var(--text); font-size: 17px; cursor: pointer;
+  transition: transform .12s, background .15s, opacity .12s;
+}
+.mic-btn:hover { transform: scale(1.06); }
+.mic-btn:disabled { opacity: .35; cursor: default; transform: none; }
+.mic-btn.listening {
+  background: #b91c1c; border-color: #ef4444; color: #fff;
+  animation: pulse 1.2s infinite;
+}
+.avatar.speaking { animation: speakingPulse 1s ease-in-out infinite; }
+@keyframes speakingPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(124, 155, 255, .55); transform: scale(1); }
+  50% { box-shadow: 0 0 0 9px rgba(124, 155, 255, 0); transform: scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar.speaking, .mic-btn.listening { animation: none; }
+}
+
 </style>
 </head>
 <body>
@@ -336,6 +364,29 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     </div>
 
     <div class="side-section">
+      <h2>Voice</h2>
+      <div class="brain-card">
+        <label class="voice-toggle" for="voiceToggle">
+          <input type="checkbox" id="voiceToggle">
+          <span>🎙️ Voice: JARVIS-style</span>
+        </label>
+        <label class="voice-toggle" for="butlerToggle">
+          <input type="checkbox" id="butlerToggle">
+          <span>🎩 Butler phrasing when speaking</span>
+        </label>
+        <div class="v2-actions">
+          <button class="new-chat" id="voicePreviewBtn" type="button">▶ Hear the voice</button>
+          <button class="new-chat v2-cancel" id="voiceStopBtn" type="button" hidden>⏹ Stop speaking</button>
+        </div>
+        <p class="side-note" id="voiceStatus">A refined British butler style, spoken by your
+          device’s own voices — free, no API keys. It’s an imitation of
+          the style, not the film voice. On iPhone, the British
+          “Daniel” voice sounds closest (Settings → Accessibility →
+          Spoken Content → Voices to download the enhanced version).</p>
+      </div>
+    </div>
+
+    <div class="side-section">
       <h2>Creativity</h2>
       <label class="slider-label" for="tempSlider">
         <span>Careful</span><span>Wild</span>
@@ -350,7 +401,8 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       trains on your device, plus hand-written knowledge. For questions I
       don’t know, I research Wikipedia and DuckDuckGo (free sources; real
       Google Search needs a paid key). Only research questions leave
-      this page.</p>
+      this page. My JARVIS-style voice is your device’s own speech —
+      a butler-style imitation, not the film voice.</p>
       <p class="honest">Honest note: I’m a tiny learning project, not a
       Gemini-class AI. I’ll tell you when I don’t know something.</p>
     </div>
@@ -361,6 +413,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
       <div class="topbar-title">Nova <span class="pill">Classic + optional v2 model · web research · no API keys</span></div>
+      <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off">🔇</button>
       <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
     </header>
 
@@ -370,9 +423,10 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       <div class="suggestions" id="suggestions"></div>
       <form class="composer" id="composer">
         <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send"></textarea>
+        <button class="mic-btn" id="micBtn" type="button" aria-label="Speak your question" title="Speak your question">🎤</button>
         <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. It can be wrong — check important facts.</p>
+      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. Voice uses your device’s built-in speech. It can be wrong — check important facts.</p>
     </div>
   </main>
 </div>
@@ -2595,6 +2649,367 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 </script>
 <script>
 /*
+ * Nova — voice.js
+ * A JARVIS-*style* voice for Nova: refined British butler delivery using
+ * the browser's built-in speech synthesis. Free, no API keys, works with
+ * the voices already on the device.
+ *
+ * Honest note: this is an imitation of a style (calm, polite, British),
+ * NOT the voice of Paul Bettany or any film audio. No recordings are
+ * used or cloned — the sound depends entirely on the voices your
+ * browser/device provides (on iPhone, the British "Daniel" voice is
+ * the closest match).
+ *
+ * The pure helpers (voice scoring, text cleaning, greetings, settings)
+ * are exported for Node tests; the controller wraps speechSynthesis.
+ */
+(function (global) {
+  'use strict';
+
+  var STORAGE_KEY = 'nova.voice.settings.v1';
+  var MAX_SPEAK_CHARS = 600;
+  // Calm butler delivery: a touch slower and lower than default.
+  var VOICE_RATE = 0.96;
+  var VOICE_PITCH = 0.88;
+
+  // Names of typically-male British voices across iOS/macOS/Windows/
+  // Android/Chrome. Used only to *score* the device's own voices.
+  var MALE_BRITISH_NAMES = [
+    'daniel', 'george', 'arthur', 'ryan', 'brian', 'christopher',
+    'eric', 'guy', 'roger', 'steffan', 'thomas', 'oliver', 'harry',
+    'jack', 'alfie', 'charlie', 'james', 'william', 'henry'
+  ];
+  var FEMALE_NAMES = [
+    'serena', 'kate', 'stephanie', 'martha', 'fiona', 'moira',
+    'samantha', 'zira', 'hazel', 'susan', 'catherine', 'linda',
+    'heera', 'priya', 'veena', 'karen', 'tessa', 'amelie', 'alice'
+  ];
+
+  function normaliseLang(lang) {
+    return String(lang || '').toLowerCase().replace(/_/g, '-');
+  }
+
+  /*
+   * Score a speechSynthesis voice for JARVIS-style delivery.
+   * Higher is better. en-GB male >> en-GB >> English male >> English.
+   */
+  function scoreVoice(voice) {
+    if (!voice) return -Infinity;
+    var name = String(voice.name || '').toLowerCase();
+    var lang = normaliseLang(voice.lang);
+    var score = 0;
+
+    var isGB = lang === 'en-gb' || lang.indexOf('en-gb-') === 0;
+    var isEnglish = lang === 'en' || lang.indexOf('en-') === 0;
+    if (isGB) score += 100;
+    else if (isEnglish) score += 40;
+    else score -= 60; // Nova speaks English; other languages sound wrong.
+
+    var maleName = MALE_BRITISH_NAMES.some(function (n) {
+      return name.indexOf(n) !== -1;
+    });
+    var femaleName = FEMALE_NAMES.some(function (n) {
+      return name.indexOf(n) !== -1;
+    });
+    if (/\bmale\b/.test(name) && !/\bfemale\b/.test(name)) score += 35;
+    if (maleName) score += 35;
+    if (femaleName || /\bfemale\b/.test(name)) score -= 35;
+
+    // Quality hints in the voice name.
+    if (/enhanced|premium|natural|neural/.test(name)) score += 12;
+    if (/compact/.test(name)) score -= 8;
+    // On-device voices start instantly and work offline.
+    if (voice.localService) score += 4;
+    if (voice.default) score += 1;
+    return score;
+  }
+
+  function pickVoice(voices) {
+    if (!voices || !voices.length) return null;
+    var best = null;
+    var bestScore = -Infinity;
+    voices.forEach(function (voice) {
+      var s = scoreVoice(voice);
+      if (s > bestScore) { bestScore = s; best = voice; }
+    });
+    return best;
+  }
+
+  /*
+   * Turn a chat reply into something pleasant to hear: strip markdown,
+   * emoji, labels, URLs and code, expand a few symbols, and cap the
+   * length so Nova doesn't read an essay aloud.
+   */
+  function cleanForSpeech(text, maxChars) {
+    var limit = maxChars || MAX_SPEAK_CHARS;
+    var out = String(text == null ? '' : text);
+
+    // Drop fenced/inline code and URLs (nobody wants those read out).
+    out = out.replace(/```[\s\S]*?```/g, ' ');
+    out = out.replace(/`([^`]*)`/g, '$1');
+    out = out.replace(/https?:\/\/\S+/gi, ' ');
+    out = out.replace(/\bwww\.\S+/gi, ' ');
+    // Markdown images/links keep their label text only.
+    out = out.replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1');
+    out = out.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
+    // Headings, emphasis, list bullets, blockquotes, tables.
+    out = out.replace(/^#{1,6}\s+/gm, '');
+    out = out.replace(/(\*\*|__)(.*?)\1/g, '$2');
+    out = out.replace(/(\*|_)(.*?)\1/g, '$2');
+    out = out.replace(/^\s*[-*+•]\s+/gm, '');
+    out = out.replace(/^\s*\d+[.)]\s+/gm, '');
+    out = out.replace(/^\s*>\s?/gm, '');
+    out = out.replace(/\|/g, ', ');
+    // Nova's own source labels / parenthetical stage directions.
+    out = out.replace(/🌐\s*From (Wikipedia|DuckDuckGo):?/gi, '');
+    out = out.replace(/\((?:That came from|[^)]*your question was sent there[^)]*)\)/gi, ' ');
+    // Emoji and pictographs (keep letters, numbers, basic punctuation).
+    out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ');
+    out = out.replace(/[✦✨🧠📚🌐🔗🎙️▶⏹]/g, ' ');
+    // Symbols that read badly.
+    out = out.replace(/&/g, ' and ')
+             .replace(/%/g, ' percent')
+             .replace(/°C\b/g, ' degrees Celsius')
+             .replace(/°F\b/g, ' degrees Fahrenheit')
+             .replace(/\s*[—–]\s*/g, ', ')
+             .replace(/\.{3,}/g, '. ');
+    out = out.replace(/\s+/g, ' ').trim();
+
+    if (out.length > limit) {
+      var cut = out.slice(0, limit);
+      // Prefer ending at a sentence, else at a word boundary.
+      var sentenceEnd = Math.max(cut.lastIndexOf('. '),
+        cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+      if (sentenceEnd > limit * 0.4) cut = cut.slice(0, sentenceEnd + 1);
+      else cut = cut.slice(0, cut.lastIndexOf(' ')) + '.';
+      out = cut.trim() + ' The rest is on your screen.';
+    }
+    return out;
+  }
+
+  function greetingForHour(hour) {
+    var h = Number(hour);
+    if (isNaN(h)) h = 12;
+    if (h < 5) return 'Good evening';
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
+  }
+
+  function previewLine(date) {
+    var d = date instanceof Date ? date : new Date();
+    return greetingForHour(d.getHours()) +
+      '. Nova at your service. How may I assist you today?';
+  }
+
+  /*
+   * Optional butler phrasing for the *spoken* delivery only. The text
+   * on screen is never changed, and factual content is untouched —
+   * we only add a polite opener to short replies.
+   */
+  var BUTLER_OPENERS = ['Certainly.', 'Right away.', 'Of course.'];
+  function butlerWrap(text, seed) {
+    var clean = String(text || '').trim();
+    if (!clean) return clean;
+    if (clean.length > 240) return clean; // long answers speak as-is
+    if (/^(certainly|right away|of course|good (morning|afternoon|evening))/i.test(clean)) {
+      return clean;
+    }
+    var i = Math.abs(Number(seed) || 0) % BUTLER_OPENERS.length;
+    return BUTLER_OPENERS[i] + ' ' + clean;
+  }
+
+  /* ---------------- Settings (persisted) ---------------- */
+  var DEFAULT_SETTINGS = { voiceOn: false, butler: false };
+
+  function loadSettings(storage) {
+    var settings = {
+      voiceOn: DEFAULT_SETTINGS.voiceOn,
+      butler: DEFAULT_SETTINGS.butler
+    };
+    try {
+      if (!storage) return settings;
+      var raw = storage.getItem(STORAGE_KEY);
+      if (!raw) return settings;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        settings.voiceOn = !!parsed.voiceOn;
+        settings.butler = !!parsed.butler;
+      }
+    } catch (e) { /* private mode etc. — defaults are fine */ }
+    return settings;
+  }
+
+  function saveSettings(storage, settings) {
+    try {
+      if (!storage) return false;
+      storage.setItem(STORAGE_KEY, JSON.stringify({
+        voiceOn: !!(settings && settings.voiceOn),
+        butler: !!(settings && settings.butler)
+      }));
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /* ---------------- Speech recognition support ---------------- */
+  function recognitionConstructor(env) {
+    var root = env || global;
+    return root.SpeechRecognition || root.webkitSpeechRecognition || null;
+  }
+  function recognitionSupported(env) {
+    return !!recognitionConstructor(env);
+  }
+
+  /* ---------------- Controller ---------------- */
+  /*
+   * Wraps speechSynthesis. Dependencies are injectable for tests:
+   *   createVoiceController({ synth, createUtterance, storage, onState })
+   * onState(speaking:boolean, voiceName:string|null)
+   */
+  function createVoiceController(deps) {
+    deps = deps || {};
+    var synth = deps.synth !== undefined ? deps.synth
+      : (global.speechSynthesis || null);
+    var createUtterance = deps.createUtterance || function (text) {
+      return new global.SpeechSynthesisUtterance(text);
+    };
+    var storage = deps.storage !== undefined ? deps.storage
+      : (function () {
+          try { return global.localStorage || null; }
+          catch (e) { return null; }
+        })();
+    var onState = deps.onState || function () {};
+    var settings = loadSettings(storage);
+    var speaking = false;
+    var speakCount = 0;
+    var cachedVoice = null;
+
+    function supported() { return !!synth; }
+
+    function refreshVoice() {
+      if (!synth || !synth.getVoices) return null;
+      cachedVoice = pickVoice(synth.getVoices());
+      return cachedVoice;
+    }
+    // Voices often load asynchronously (notably iOS Safari/Chrome).
+    if (synth && typeof synth.addEventListener === 'function') {
+      synth.addEventListener('voiceschanged', refreshVoice);
+    } else if (synth) {
+      synth.onvoiceschanged = refreshVoice;
+    }
+    refreshVoice();
+
+    function setSpeaking(value) {
+      speaking = !!value;
+      onState(speaking, cachedVoice ? cachedVoice.name : null);
+    }
+
+    function stop() {
+      if (synth && synth.cancel) synth.cancel();
+      if (speaking) setSpeaking(false);
+    }
+
+    function speak(text, opts) {
+      opts = opts || {};
+      if (!synth) return false;
+      var spoken = cleanForSpeech(text);
+      if (!spoken) return false;
+      if (settings.butler && !opts.noButler) {
+        spoken = butlerWrap(spoken, speakCount);
+      }
+      speakCount++;
+      // iOS Safari: cancel first, and resume() inside the user-gesture
+      // call chain or speech may silently never start.
+      if (synth.cancel) synth.cancel();
+      if (synth.resume) { try { synth.resume(); } catch (e) {} }
+      if (!cachedVoice) refreshVoice();
+
+      var utterance = createUtterance(spoken);
+      if (cachedVoice) utterance.voice = cachedVoice;
+      utterance.lang = cachedVoice && cachedVoice.lang
+        ? cachedVoice.lang : 'en-GB';
+      utterance.rate = VOICE_RATE;
+      utterance.pitch = VOICE_PITCH;
+      utterance.onstart = function () { setSpeaking(true); };
+      utterance.onend = function () { setSpeaking(false); };
+      utterance.onerror = function () { setSpeaking(false); };
+      setSpeaking(true);
+      synth.speak(utterance);
+      return true;
+    }
+
+    function speakReply(text) {
+      if (!settings.voiceOn) return false;
+      return speak(text);
+    }
+
+    function preview() {
+      // Preview works even before the toggle is switched on, and the
+      // tap itself is the user gesture iOS needs to unlock speech.
+      return speak(previewLine(), { noButler: true });
+    }
+
+    function setVoiceOn(on) {
+      settings.voiceOn = !!on;
+      saveSettings(storage, settings);
+      if (!settings.voiceOn) stop();
+      return settings.voiceOn;
+    }
+    function setButler(on) {
+      settings.butler = !!on;
+      saveSettings(storage, settings);
+      return settings.butler;
+    }
+
+    return {
+      supported: supported,
+      speak: speak,
+      speakReply: speakReply,
+      preview: preview,
+      stop: stop,
+      isSpeaking: function () { return speaking; },
+      getSettings: function () {
+        return { voiceOn: settings.voiceOn, butler: settings.butler };
+      },
+      setVoiceOn: setVoiceOn,
+      setButler: setButler,
+      voiceName: function () {
+        if (!cachedVoice) refreshVoice();
+        return cachedVoice ? cachedVoice.name : null;
+      },
+      refreshVoice: refreshVoice
+    };
+  }
+
+  var api = {
+    STORAGE_KEY: STORAGE_KEY,
+    MAX_SPEAK_CHARS: MAX_SPEAK_CHARS,
+    VOICE_RATE: VOICE_RATE,
+    VOICE_PITCH: VOICE_PITCH,
+    scoreVoice: scoreVoice,
+    pickVoice: pickVoice,
+    cleanForSpeech: cleanForSpeech,
+    greetingForHour: greetingForHour,
+    previewLine: previewLine,
+    butlerWrap: butlerWrap,
+    loadSettings: loadSettings,
+    saveSettings: saveSettings,
+    recognitionConstructor: recognitionConstructor,
+    recognitionSupported: recognitionSupported,
+    createVoiceController: createVoiceController
+  };
+
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = api;
+  }
+  global.NovaVoice = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/*
  * Nova — app.js
  * The chat interface. All intelligence lives in brain.js; this file only
  * handles the screen: messages, streaming effect, suggestions, and the
@@ -2611,6 +3026,92 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   var sendBtn = document.getElementById('sendBtn');
   var suggestionsEl = document.getElementById('suggestions');
   var busy = false;
+
+  /* ---------------- JARVIS-style voice ---------------- */
+  var voice = window.NovaVoice
+    ? window.NovaVoice.createVoiceController({
+        onState: function (speaking) {
+          document.body.classList.toggle('nova-speaking', speaking);
+          var stopBtn = document.getElementById('voiceStopBtn');
+          if (stopBtn) stopBtn.hidden = !speaking;
+          var avatars = chatEl.querySelectorAll('.msg.nova .avatar');
+          if (avatars.length) {
+            avatars[avatars.length - 1].classList.toggle('speaking', speaking);
+          }
+        }
+      })
+    : null;
+
+  function syncVoiceUi() {
+    if (!voice) return;
+    var settings = voice.getSettings();
+    var toggle = document.getElementById('voiceToggle');
+    var butler = document.getElementById('butlerToggle');
+    var headerBtn = document.getElementById('voiceHeaderBtn');
+    if (toggle) toggle.checked = settings.voiceOn;
+    if (butler) butler.checked = settings.butler;
+    if (headerBtn) {
+      headerBtn.textContent = settings.voiceOn ? '🔊' : '🔇';
+      headerBtn.setAttribute('aria-pressed', String(settings.voiceOn));
+      headerBtn.classList.toggle('voice-on', settings.voiceOn);
+    }
+    var status = document.getElementById('voiceStatus');
+    if (status && voice.supported()) {
+      var name = voice.voiceName();
+      status.textContent = settings.voiceOn
+        ? '🎙️ JARVIS-style voice is on' +
+          (name ? ' — using your device’s “' + name + '” voice.' : '.') +
+          ' A butler-style imitation, not the film voice.'
+        : 'A refined British butler style, spoken by your device’s ' +
+          'own voices — free, no API keys. It’s an imitation of the ' +
+          'style, not the film voice. On iPhone, the British ' +
+          '“Daniel” voice sounds closest (Settings → Accessibility → ' +
+          'Spoken Content → Voices to download the enhanced version).';
+    }
+  }
+
+  function wireVoice() {
+    var toggle = document.getElementById('voiceToggle');
+    var butler = document.getElementById('butlerToggle');
+    var previewBtn = document.getElementById('voicePreviewBtn');
+    var stopBtn = document.getElementById('voiceStopBtn');
+    var headerBtn = document.getElementById('voiceHeaderBtn');
+    if (!voice || !voice.supported()) {
+      [toggle, butler, previewBtn, headerBtn].forEach(function (el) {
+        if (el) el.disabled = true;
+      });
+      var status = document.getElementById('voiceStatus');
+      if (status) {
+        status.textContent = 'This browser doesn’t offer built-in ' +
+          'speech, so the JARVIS-style voice can’t play here. ' +
+          'Try Safari or Chrome.';
+      }
+      return;
+    }
+    toggle.addEventListener('change', function () {
+      voice.setVoiceOn(toggle.checked);
+      syncVoiceUi();
+      if (toggle.checked) voice.preview(); // gesture unlocks iOS speech
+    });
+    butler.addEventListener('change', function () {
+      voice.setButler(butler.checked);
+      syncVoiceUi();
+    });
+    previewBtn.addEventListener('click', function () { voice.preview(); });
+    stopBtn.addEventListener('click', function () { voice.stop(); });
+    headerBtn.addEventListener('click', function () {
+      var on = !voice.getSettings().voiceOn;
+      voice.setVoiceOn(on);
+      syncVoiceUi();
+      if (on) voice.preview();
+    });
+    // Voices may arrive late; refresh the displayed voice name then.
+    if (window.speechSynthesis &&
+        typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', syncVoiceUi);
+    }
+    syncVoiceUi();
+  }
 
   var SUGGESTIONS = [
     'What can you do?',
@@ -2754,6 +3255,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   function sendMessage(text) {
     var message = String(text || '').trim();
     if (!message || busy) return;
+    if (voice) voice.stop(); // never talk over a new question
     busy = true;
     sendBtn.disabled = true;
     suggestionsEl.innerHTML = '';
@@ -2796,11 +3298,13 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       if (streamBody && reply.source === 'v2') {
         streamBody.textContent = reply.text;
         scrollToBottom();
+        if (voice) voice.speakReply(reply.text);
         finish();
         return;
       }
       if (streamBody) streamBody.closest('.msg').remove();
       var body = addMessage('nova', '', reply.source, reply.sources);
+      if (voice) voice.speakReply(reply.text);
       streamText(body, reply.text, function () {
         if (body._showSources) body._showSources();
         scrollToBottom();
@@ -2808,6 +3312,63 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
       });
     });
   }
+
+  /* ---------------- Voice input (microphone) ---------------- */
+  (function wireMic() {
+    var micBtn = document.getElementById('micBtn');
+    if (!micBtn) return;
+    var Recognition = window.NovaVoice
+      ? window.NovaVoice.recognitionConstructor(window) : null;
+    if (!Recognition) {
+      micBtn.disabled = true;
+      micBtn.title = 'Voice input isn’t available in this browser ' +
+        '(on iPhone, use the keyboard microphone instead)';
+      micBtn.setAttribute('aria-label',
+        'Voice input not available in this browser');
+      return;
+    }
+    var recognition = null;
+    var listening = false;
+    micBtn.addEventListener('click', function () {
+      if (listening && recognition) { recognition.stop(); return; }
+      if (voice) voice.stop();
+      recognition = new Recognition();
+      recognition.lang = 'en-GB';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      var finalText = '';
+      recognition.onresult = function (event) {
+        var interim = '';
+        for (var i = event.resultIndex; i < event.results.length; i++) {
+          var result = event.results[i];
+          if (result.isFinal) finalText += result[0].transcript;
+          else interim += result[0].transcript;
+        }
+        inputEl.value = (finalText + interim).trim();
+        autoGrow();
+      };
+      recognition.onend = function () {
+        listening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+        var text = inputEl.value.trim();
+        if (finalText.trim() && text) sendMessage(text);
+      };
+      recognition.onerror = function () {
+        listening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+      };
+      try {
+        recognition.start();
+        listening = true;
+        micBtn.classList.add('listening');
+        micBtn.textContent = '⏹';
+      } catch (e) { /* already running / permission race */ }
+    });
+  })();
+
+  wireVoice();
 
   /* ---------------- Composer ---------------- */
   function autoGrow() {
@@ -2827,11 +3388,15 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   });
 
   document.getElementById('newChatBtn').addEventListener('click', function () {
+    if (voice) voice.stop();
     showWelcome();
     closeSidebar();
     inputEl.focus();
   });
-  document.getElementById('clearBtn').addEventListener('click', showWelcome);
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    if (voice) voice.stop();
+    showWelcome();
+  });
 
   document.getElementById('tempSlider').addEventListener('input', function (e) {
     brain.temperature = parseFloat(e.target.value);

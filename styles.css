@@ -266,3 +266,31 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .bench-foot { color: var(--muted); font-size: 13px; line-height: 1.6; margin-top: 22px; }
 .bench .v2-actions { flex-direction: row; flex-wrap: wrap; }
 .bench .v2-actions .new-chat { width: auto; }
+
+/* JARVIS-style voice */
+.voice-toggle {
+  display: flex; align-items: center; gap: 10px;
+  font-size: 14.5px; font-weight: 600; padding: 7px 0; cursor: pointer;
+}
+.voice-toggle input { width: 19px; height: 19px; accent-color: var(--accent); flex: 0 0 19px; }
+#voiceHeaderBtn.voice-on { color: var(--accent); border-color: var(--border); background: var(--panel); }
+.mic-btn {
+  width: 42px; height: 42px; border-radius: 50%; flex: 0 0 42px;
+  border: 1px solid var(--border); background: var(--panel-2);
+  color: var(--text); font-size: 17px; cursor: pointer;
+  transition: transform .12s, background .15s, opacity .12s;
+}
+.mic-btn:hover { transform: scale(1.06); }
+.mic-btn:disabled { opacity: .35; cursor: default; transform: none; }
+.mic-btn.listening {
+  background: #b91c1c; border-color: #ef4444; color: #fff;
+  animation: pulse 1.2s infinite;
+}
+.avatar.speaking { animation: speakingPulse 1s ease-in-out infinite; }
+@keyframes speakingPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(124, 155, 255, .55); transform: scale(1); }
+  50% { box-shadow: 0 0 0 9px rgba(124, 155, 255, 0); transform: scale(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar.speaking, .mic-btn.listening { animation: none; }
+}

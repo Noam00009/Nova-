@@ -146,6 +146,41 @@ Gemini stays in Trace and v2 is the free, private, instant layer.
 This build does not modify Trace.
 
 
+## JARVIS-style voice 🎙️
+
+Nova can speak its replies aloud in a refined British butler style —
+calm, polite, a touch slower and lower than default — and (where the
+browser supports it) listen via the microphone button.
+
+**Honest note:** this is an *imitation of a style*, not the voice of
+Paul Bettany and not Marvel film audio. Nothing is cloned or recorded;
+Nova uses your browser's built-in speech synthesis and automatically
+picks the best British male voice your device offers (Daniel, George,
+Arthur, Ryan…). Sound quality therefore depends on your device:
+
+- **iPhone/iPad:** the British "Daniel" voice is closest. For the
+  enhanced version: Settings → Accessibility → Spoken Content →
+  Voices → English → Daniel (Enhanced). Then reload Nova.
+- **Mac:** System Settings → Accessibility → Spoken Content → System
+  Voice → download Daniel (Enhanced).
+- **Windows/Chrome:** look for "Microsoft Ryan" or "Google UK English
+  Male".
+
+Turn it on with the 🔊 button in the header or **🎙️ Voice:
+JARVIS-style** in the menu, tap **▶ Hear the voice** for a preview
+("Good afternoon. Nova at your service…"), and optionally enable
+**🎩 Butler phrasing** for polite spoken openers ("Certainly.",
+"Right away.") — the text on screen is never changed. Settings are
+remembered on your device. Long answers are shortened when spoken
+("The rest is on your screen"), and sending a new message or tapping
+⏹ stops the voice.
+
+Voice *input* uses the browser's speech recognition where available
+(Chrome/desktop; iPhone Safari support is limited, so the mic button
+may be disabled there — the keyboard microphone still works). Note:
+some browsers send recognition audio to the browser vendor's service
+to transcribe it; Nova itself receives only the text.
+
 ## Try asking
 
 - `What can you do?`
@@ -187,6 +222,7 @@ This build does not modify Trace.
 | `styles.css` | Dark chat UI, mobile-friendly, system fonts only |
 | `brain.js` | Nova Classic: neural network + knowledge layer + router |
 | `v2.js` | Nova v2: open-model loading (Transformers.js), device plan, benchmark tasks/checks |
+| `voice.js` | JARVIS-style voice: British-butler voice picking, speech cleaning, settings, speech controller |
 | `benchmark.html` / `benchmark.js` | Trace-jobs benchmark page |
 | `app.js` | Chat interface, streaming effect, brain-status display |
 | `nova-standalone.html` | Everything inlined into one shareable file |
@@ -206,7 +242,9 @@ folder. Done.
 ## Privacy
 
 Nova's brain runs entirely on your device: no analytics, no tracking,
-no server of ours. Nova v2's model is downloaded once from Hugging
+no server of ours. The JARVIS-style voice speaks with your device's
+own voices; microphone recognition, where the browser offers it, may
+use the browser vendor's transcription service. Nova v2's model is downloaded once from Hugging
 Face (the library from jsDelivr) and then runs locally — your chats
 with v2 never leave the device. The other exception is web research — when you ask
 Nova to search, or ask a factual question it doesn't know, the cleaned-up
@@ -222,4 +260,4 @@ on reload.
    transformers, at toy scale
 3. Save the trained weights to `localStorage` so it doesn't retrain
 4. More knowledge: countries, elements, famous people, Hebrew phrases
-5. Voice input/output with the browser's built-in speech APIs (still no keys)
+5. ~~Voice input/output with the browser's built-in speech APIs~~ — done: JARVIS-style voice (see above)

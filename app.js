@@ -16,6 +16,92 @@
   var suggestionsEl = document.getElementById('suggestions');
   var busy = false;
 
+  /* ---------------- JARVIS-style voice ---------------- */
+  var voice = window.NovaVoice
+    ? window.NovaVoice.createVoiceController({
+        onState: function (speaking) {
+          document.body.classList.toggle('nova-speaking', speaking);
+          var stopBtn = document.getElementById('voiceStopBtn');
+          if (stopBtn) stopBtn.hidden = !speaking;
+          var avatars = chatEl.querySelectorAll('.msg.nova .avatar');
+          if (avatars.length) {
+            avatars[avatars.length - 1].classList.toggle('speaking', speaking);
+          }
+        }
+      })
+    : null;
+
+  function syncVoiceUi() {
+    if (!voice) return;
+    var settings = voice.getSettings();
+    var toggle = document.getElementById('voiceToggle');
+    var butler = document.getElementById('butlerToggle');
+    var headerBtn = document.getElementById('voiceHeaderBtn');
+    if (toggle) toggle.checked = settings.voiceOn;
+    if (butler) butler.checked = settings.butler;
+    if (headerBtn) {
+      headerBtn.textContent = settings.voiceOn ? '🔊' : '🔇';
+      headerBtn.setAttribute('aria-pressed', String(settings.voiceOn));
+      headerBtn.classList.toggle('voice-on', settings.voiceOn);
+    }
+    var status = document.getElementById('voiceStatus');
+    if (status && voice.supported()) {
+      var name = voice.voiceName();
+      status.textContent = settings.voiceOn
+        ? '🎙️ JARVIS-style voice is on' +
+          (name ? ' — using your device’s “' + name + '” voice.' : '.') +
+          ' A butler-style imitation, not the film voice.'
+        : 'A refined British butler style, spoken by your device’s ' +
+          'own voices — free, no API keys. It’s an imitation of the ' +
+          'style, not the film voice. On iPhone, the British ' +
+          '“Daniel” voice sounds closest (Settings → Accessibility → ' +
+          'Spoken Content → Voices to download the enhanced version).';
+    }
+  }
+
+  function wireVoice() {
+    var toggle = document.getElementById('voiceToggle');
+    var butler = document.getElementById('butlerToggle');
+    var previewBtn = document.getElementById('voicePreviewBtn');
+    var stopBtn = document.getElementById('voiceStopBtn');
+    var headerBtn = document.getElementById('voiceHeaderBtn');
+    if (!voice || !voice.supported()) {
+      [toggle, butler, previewBtn, headerBtn].forEach(function (el) {
+        if (el) el.disabled = true;
+      });
+      var status = document.getElementById('voiceStatus');
+      if (status) {
+        status.textContent = 'This browser doesn’t offer built-in ' +
+          'speech, so the JARVIS-style voice can’t play here. ' +
+          'Try Safari or Chrome.';
+      }
+      return;
+    }
+    toggle.addEventListener('change', function () {
+      voice.setVoiceOn(toggle.checked);
+      syncVoiceUi();
+      if (toggle.checked) voice.preview(); // gesture unlocks iOS speech
+    });
+    butler.addEventListener('change', function () {
+      voice.setButler(butler.checked);
+      syncVoiceUi();
+    });
+    previewBtn.addEventListener('click', function () { voice.preview(); });
+    stopBtn.addEventListener('click', function () { voice.stop(); });
+    headerBtn.addEventListener('click', function () {
+      var on = !voice.getSettings().voiceOn;
+      voice.setVoiceOn(on);
+      syncVoiceUi();
+      if (on) voice.preview();
+    });
+    // Voices may arrive late; refresh the displayed voice name then.
+    if (window.speechSynthesis &&
+        typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', syncVoiceUi);
+    }
+    syncVoiceUi();
+  }
+
   var SUGGESTIONS = [
     'What can you do?',
     'What is gravity?',
@@ -158,6 +244,7 @@
   function sendMessage(text) {
     var message = String(text || '').trim();
     if (!message || busy) return;
+    if (voice) voice.stop(); // never talk over a new question
     busy = true;
     sendBtn.disabled = true;
     suggestionsEl.innerHTML = '';
@@ -200,11 +287,13 @@
       if (streamBody && reply.source === 'v2') {
         streamBody.textContent = reply.text;
         scrollToBottom();
+        if (voice) voice.speakReply(reply.text);
         finish();
         return;
       }
       if (streamBody) streamBody.closest('.msg').remove();
       var body = addMessage('nova', '', reply.source, reply.sources);
+      if (voice) voice.speakReply(reply.text);
       streamText(body, reply.text, function () {
         if (body._showSources) body._showSources();
         scrollToBottom();
@@ -212,6 +301,63 @@
       });
     });
   }
+
+  /* ---------------- Voice input (microphone) ---------------- */
+  (function wireMic() {
+    var micBtn = document.getElementById('micBtn');
+    if (!micBtn) return;
+    var Recognition = window.NovaVoice
+      ? window.NovaVoice.recognitionConstructor(window) : null;
+    if (!Recognition) {
+      micBtn.disabled = true;
+      micBtn.title = 'Voice input isn’t available in this browser ' +
+        '(on iPhone, use the keyboard microphone instead)';
+      micBtn.setAttribute('aria-label',
+        'Voice input not available in this browser');
+      return;
+    }
+    var recognition = null;
+    var listening = false;
+    micBtn.addEventListener('click', function () {
+      if (listening && recognition) { recognition.stop(); return; }
+      if (voice) voice.stop();
+      recognition = new Recognition();
+      recognition.lang = 'en-GB';
+      recognition.interimResults = true;
+      recognition.continuous = false;
+      var finalText = '';
+      recognition.onresult = function (event) {
+        var interim = '';
+        for (var i = event.resultIndex; i < event.results.length; i++) {
+          var result = event.results[i];
+          if (result.isFinal) finalText += result[0].transcript;
+          else interim += result[0].transcript;
+        }
+        inputEl.value = (finalText + interim).trim();
+        autoGrow();
+      };
+      recognition.onend = function () {
+        listening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+        var text = inputEl.value.trim();
+        if (finalText.trim() && text) sendMessage(text);
+      };
+      recognition.onerror = function () {
+        listening = false;
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤';
+      };
+      try {
+        recognition.start();
+        listening = true;
+        micBtn.classList.add('listening');
+        micBtn.textContent = '⏹';
+      } catch (e) { /* already running / permission race */ }
+    });
+  })();
+
+  wireVoice();
 
   /* ---------------- Composer ---------------- */
   function autoGrow() {
@@ -231,11 +377,15 @@
   });
 
   document.getElementById('newChatBtn').addEventListener('click', function () {
+    if (voice) voice.stop();
     showWelcome();
     closeSidebar();
     inputEl.focus();
   });
-  document.getElementById('clearBtn').addEventListener('click', showWelcome);
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    if (voice) voice.stop();
+    showWelcome();
+  });
 
   document.getElementById('tempSlider').addEventListener('input', function (e) {
     brain.temperature = parseFloat(e.target.value);

@@ -92,7 +92,7 @@ const story = brain.reply('write a story about the sea');
 check('creative request uses neural network', story.source === 'neural');
 
 console.log('Research-only network / no keys (source scan)');
-const sources = ['brain.js', 'app.js', 'v2.js', 'benchmark.js',
+const sources = ['brain.js', 'app.js', 'v2.js', 'voice.js', 'benchmark.js',
   'benchmark.html', 'index.html', 'styles.css']
   .map((f) => readFileSync(join(here, f), 'utf8')).join('\n');
 check('no XMLHttpRequest', !/XMLHttpRequest/.test(sources));
@@ -124,6 +124,9 @@ if (existsSync(standalonePath)) {
   check('standalone contains research code',
     standalone.includes('api.duckduckgo.com') &&
     standalone.includes('en.wikipedia.org'));
+  check('standalone inlines the JARVIS-style voice',
+    standalone.includes('NovaVoice') &&
+    standalone.includes('JARVIS-style'));
   const sHosts = [...standalone.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)]
     .map((m) => m[1].toLowerCase())
     .filter((h) => h !== 'www.w3.org');
@@ -459,6 +462,127 @@ const brokenBrain = new NovaBrain({ fetch: deadFetch, v2: brokenV2 });
 const fallback = await brokenBrain.replyAsync('Write a poem about rain');
 check('v2 failure falls back to Classic instead of crashing',
   !!fallback.text && fallback.source !== 'v2');
+
+console.log('JARVIS-style voice (mocked speechSynthesis)');
+const Voice = require(join(here, 'voice.js'));
+const fakeVoices = [
+  { name: 'Samantha', lang: 'en-US', localService: true },
+  { name: 'Serena', lang: 'en-GB', localService: true },
+  { name: 'Daniel', lang: 'en-GB', localService: true },
+  { name: 'Google UK English Male', lang: 'en-GB', localService: false },
+  { name: 'Amelie', lang: 'fr-FR', localService: true },
+  { name: 'Microsoft Ryan Online (Natural) - English (United Kingdom)',
+    lang: 'en-GB', localService: false }
+];
+check('voice scoring prefers en-GB male (Daniel) over en-GB female/US',
+  Voice.pickVoice(fakeVoices.slice(0, 5)).name === 'Daniel');
+check('enhanced/natural en-GB male can outrank plain Daniel',
+  /Ryan/.test(Voice.pickVoice(fakeVoices).name));
+check('en-GB beats en-US even for female voice',
+  Voice.scoreVoice(fakeVoices[1]) > Voice.scoreVoice(fakeVoices[0]));
+check('non-English voice scores below English',
+  Voice.scoreVoice(fakeVoices[4]) < Voice.scoreVoice(fakeVoices[0]));
+check('pickVoice handles empty list', Voice.pickVoice([]) === null);
+
+check('cleanForSpeech strips emoji, markdown, labels and URLs',
+  Voice.cleanForSpeech(
+    '🌐 From Wikipedia: **Paris** is the capital of France. ' +
+    'See https://en.wikipedia.org/wiki/Paris ✨') ===
+    'Paris is the capital of France. See');
+check('cleanForSpeech strips headings, bullets and code',
+  !/[#*`]/.test(Voice.cleanForSpeech(
+    '# Title\n- one\n- two\nUse `code` here')));
+check('cleanForSpeech expands percent and degrees',
+  /15 percent/.test(Voice.cleanForSpeech('That is 15% of it')) &&
+  /degrees Celsius/.test(Voice.cleanForSpeech('It is 20°C today')));
+const longSpeech = Voice.cleanForSpeech(
+  'This is a fairly long sentence about the history of the city. '.repeat(30));
+check('cleanForSpeech caps length and notes details on screen',
+  longSpeech.length <= Voice.MAX_SPEAK_CHARS + 40 &&
+  /rest is on your screen/.test(longSpeech));
+
+check('greeting by hour: morning/afternoon/evening',
+  Voice.greetingForHour(8) === 'Good morning' &&
+  Voice.greetingForHour(14) === 'Good afternoon' &&
+  Voice.greetingForHour(21) === 'Good evening' &&
+  Voice.greetingForHour(2) === 'Good evening');
+check('preview line is JARVIS-style and time-aware',
+  Voice.previewLine(new Date(2026, 11, 19, 9, 0)) ===
+    'Good morning. Nova at your service. How may I assist you today?');
+check('butlerWrap adds opener to short replies only',
+  /^Certainly\. /.test(Voice.butlerWrap('Paris is the capital.', 0)) &&
+  Voice.butlerWrap('x'.repeat(300), 0).length === 300 &&
+  Voice.butlerWrap('Certainly. Already polite.', 1) ===
+    'Certainly. Already polite.');
+
+// Settings persistence with a fake localStorage
+const fakeStorage = {
+  data: {},
+  getItem(k) { return this.data[k] ?? null; },
+  setItem(k, v) { this.data[k] = v; }
+};
+check('voice settings default off',
+  Voice.loadSettings(fakeStorage).voiceOn === false);
+Voice.saveSettings(fakeStorage, { voiceOn: true, butler: true });
+check('voice settings persist and reload',
+  Voice.loadSettings(fakeStorage).voiceOn === true &&
+  Voice.loadSettings(fakeStorage).butler === true);
+check('corrupt settings fall back to defaults',
+  Voice.loadSettings({ getItem: () => 'not json{' }).voiceOn === false);
+
+// Controller with mocked synth + utterance
+let spokenUtterances = [];
+let cancelCalls = 0;
+let speakingStates = [];
+const mockSynth = {
+  getVoices: () => fakeVoices.slice(0, 5),
+  speak(u) { spokenUtterances.push(u); if (u.onstart) u.onstart(); },
+  cancel() { cancelCalls++; },
+  resume() {},
+  addEventListener() {}
+};
+const voiceCtl = Voice.createVoiceController({
+  synth: mockSynth,
+  storage: fakeStorage,
+  createUtterance: (text) => ({ text }),
+  onState: (speaking) => speakingStates.push(speaking)
+});
+check('controller picks Daniel and reports voice name',
+  voiceCtl.voiceName() === 'Daniel');
+check('speakReply speaks when voice is on (persisted setting)',
+  voiceCtl.speakReply('🌐 From Wikipedia: **Paris** is in France.') === true &&
+  spokenUtterances.length === 1 &&
+  !/🌐|\*\*/.test(spokenUtterances[0].text));
+check('utterance uses butler rate/pitch and en-GB',
+  spokenUtterances[0].rate === Voice.VOICE_RATE &&
+  spokenUtterances[0].pitch === Voice.VOICE_PITCH &&
+  spokenUtterances[0].lang === 'en-GB' &&
+  spokenUtterances[0].voice.name === 'Daniel');
+check('butler phrasing wraps spoken reply when enabled',
+  /^(Certainly|Right away|Of course)\. /.test(spokenUtterances[0].text));
+voiceCtl.setVoiceOn(false);
+check('speakReply is silent when voice is off',
+  voiceCtl.speakReply('Hello again') === false &&
+  spokenUtterances.length === 1);
+check('turning voice off stops speech (cancel called)',
+  cancelCalls > 0);
+check('preview speaks even when toggle is off',
+  voiceCtl.preview() === true &&
+  /Nova at your service/.test(spokenUtterances[1].text));
+voiceCtl.stop();
+check('stop clears speaking state',
+  voiceCtl.isSpeaking() === false &&
+  speakingStates[speakingStates.length - 1] === false);
+const noSynthCtl = Voice.createVoiceController({
+  synth: null, storage: null, createUtterance: (t) => ({ text: t })
+});
+check('unsupported browser: controller reports unsupported, no crash',
+  noSynthCtl.supported() === false && noSynthCtl.speak('hi') === false);
+
+check('recognition unsupported detection',
+  Voice.recognitionSupported({}) === false &&
+  Voice.recognitionSupported({ webkitSpeechRecognition: function () {} }) === true &&
+  Voice.recognitionSupported({ SpeechRecognition: function () {} }) === true);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

@@ -66,6 +66,29 @@
     </div>
 
     <div class="side-section">
+      <h2>Voice</h2>
+      <div class="brain-card">
+        <label class="voice-toggle" for="voiceToggle">
+          <input type="checkbox" id="voiceToggle">
+          <span>🎙️ Voice: JARVIS-style</span>
+        </label>
+        <label class="voice-toggle" for="butlerToggle">
+          <input type="checkbox" id="butlerToggle">
+          <span>🎩 Butler phrasing when speaking</span>
+        </label>
+        <div class="v2-actions">
+          <button class="new-chat" id="voicePreviewBtn" type="button">▶ Hear the voice</button>
+          <button class="new-chat v2-cancel" id="voiceStopBtn" type="button" hidden>⏹ Stop speaking</button>
+        </div>
+        <p class="side-note" id="voiceStatus">A refined British butler style, spoken by your
+          device’s own voices — free, no API keys. It’s an imitation of
+          the style, not the film voice. On iPhone, the British
+          “Daniel” voice sounds closest (Settings → Accessibility →
+          Spoken Content → Voices to download the enhanced version).</p>
+      </div>
+    </div>
+
+    <div class="side-section">
       <h2>Creativity</h2>
       <label class="slider-label" for="tempSlider">
         <span>Careful</span><span>Wild</span>
@@ -80,7 +103,8 @@
       trains on your device, plus hand-written knowledge. For questions I
       don’t know, I research Wikipedia and DuckDuckGo (free sources; real
       Google Search needs a paid key). Only research questions leave
-      this page.</p>
+      this page. My JARVIS-style voice is your device’s own speech —
+      a butler-style imitation, not the film voice.</p>
       <p class="honest">Honest note: I’m a tiny learning project, not a
       Gemini-class AI. I’ll tell you when I don’t know something.</p>
     </div>
@@ -91,6 +115,7 @@
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
       <div class="topbar-title">Nova <span class="pill">Classic + optional v2 model · web research · no API keys</span></div>
+      <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off">🔇</button>
       <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
     </header>
 
@@ -100,14 +125,16 @@
       <div class="suggestions" id="suggestions"></div>
       <form class="composer" id="composer">
         <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send"></textarea>
+        <button class="mic-btn" id="micBtn" type="button" aria-label="Speak your question" title="Speak your question">🎤</button>
         <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">↑</button>
       </form>
-      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. It can be wrong — check important facts.</p>
+      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. Voice uses your device’s built-in speech. It can be wrong — check important facts.</p>
     </div>
   </main>
 </div>
 <script src="brain.js"></script>
 <script src="v2.js"></script>
+<script src="voice.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
