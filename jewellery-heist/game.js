@@ -26,7 +26,7 @@ try {
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = .9;
+renderer.toneMappingExposure = .94;
 const IS_TOUCH=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -53,8 +53,8 @@ const gradePass = new ShaderPass({
   fragmentShader:`uniform sampler2D tDiffuse; varying vec2 vUv;
     void main(){ vec4 c=texture2D(tDiffuse,vUv);
       float l=dot(c.rgb,vec3(.299,.587,.114));
-      c.rgb=mix(vec3(l),c.rgb,1.06);              // saturation lift
-      c.rgb=(c.rgb-.5)*1.05+.5;                    // contrast
+      c.rgb=mix(vec3(l),c.rgb,1.02);              // saturation lift
+      c.rgb=(c.rgb-.5)*1.09+.5;                    // contrast
       c.rgb*=vec3(1.03,1.0,.96);                   // warm highlights, cool shadows feel
       c.rgb+=vec3(.012,.008,.004)*(1.0-l);         // lifted warm blacks
       float d=distance(vUv,vec2(.5,.46));
@@ -72,7 +72,7 @@ function applyQuality(){
   camera.aspect = innerWidth/innerHeight; camera.fov = innerWidth<innerHeight?62:55;
   camera.updateProjectionMatrix();
   if (window.__mirror) window.__mirror.visible = quality!=='balanced';
-  if (window.__sparkles) window.__sparkles.material.size = quality==='ultra' ? .06 : .045;
+  if (window.__sparkles) window.__sparkles.material.size = quality==='ultra' ? .085 : .06;
   if (window.__detailUltra) window.__detailUltra.visible = quality==='ultra';
   if (window.__detailHigh) window.__detailHigh.visible = quality!=='balanced';
   if (window.__sun) {
@@ -187,24 +187,42 @@ const stripeTex = (c1,c2)=>canvasTex(256,256,(g,w,h)=>{
 },[2,2]);
 // grey stone/carpet floor like the reference: matte, speckled, large slabs
 const greyFloorTex = canvasTex(1024,1024,(g,w,h)=>{
-  g.fillStyle='#43464c'; g.fillRect(0,0,w,h);
-  for(let i=0;i<42000;i++){ const v=52+Math.random()*46|0;
-    g.fillStyle=`rgba(${v},${v+2},${v+5},.55)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
-  for(let i=0;i<40;i++){ g.strokeStyle=`rgba(52,54,58,${rand(.08,.22)})`; g.lineWidth=rand(1,3);
+  g.fillStyle='#5b5f66'; g.fillRect(0,0,w,h);
+  // per-tile tonal variation (2x2 tiles per texture)
+  for(const [tx,ty] of [[0,0],[512,0],[0,512],[512,512]]){
+    const v=rand(-7,7)|0;
+    g.fillStyle=`rgb(${76+v},${80+v},${87+v})`; g.fillRect(tx,ty,512,512);
+    const grad=g.createLinearGradient(tx,ty,tx+512,ty+512);
+    grad.addColorStop(0,'rgba(255,255,255,.10)'); grad.addColorStop(.5,'rgba(255,255,255,0)');
+    grad.addColorStop(1,'rgba(0,0,0,.13)');
+    g.fillStyle=grad; g.fillRect(tx,ty,512,512);
+  }
+  for(let i=0;i<60000;i++){ const v=58+Math.random()*72|0;
+    g.fillStyle=`rgba(${v},${v+3},${v+7},.5)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
+  for(let i=0;i<26;i++){ g.strokeStyle=`rgba(210,214,220,${rand(.05,.16)})`; g.lineWidth=rand(.7,1.8);
     g.beginPath(); let x=rand(0,w),y=0; g.moveTo(x,y);
-    while(y<h){ x+=rand(-30,30); y+=rand(24,60); g.lineTo(x,y); } g.stroke(); }
-  g.strokeStyle='rgba(40,42,46,.65)'; g.lineWidth=4; g.strokeRect(0,0,w,h);
-  g.beginPath(); g.moveTo(w/2,0); g.lineTo(w/2,h); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
-},[7,5]);
+    while(y<h){ x+=rand(-24,24); y+=rand(26,64); g.lineTo(x,y); } g.stroke(); }
+  // grout + bevel highlight
+  g.strokeStyle='rgba(28,30,34,.9)'; g.lineWidth=7;
+  g.strokeRect(0,0,w,h); g.beginPath(); g.moveTo(w/2,0); g.lineTo(w/2,h); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
+  g.strokeStyle='rgba(220,224,230,.34)'; g.lineWidth=2;
+  for(const o of [5,517]){ g.beginPath(); g.moveTo(o,0); g.lineTo(o,h); g.moveTo(0,o); g.lineTo(w,o); g.stroke(); }
+},[6,4]);
 // light grey panelled walls
 const paleWallTex = canvasTex(1024,512,(g,w,h)=>{
-  const grad=g.createLinearGradient(0,0,0,h); grad.addColorStop(0,'#c9cbc9'); grad.addColorStop(1,'#a9aba8');
+  const grad=g.createLinearGradient(0,0,0,h); grad.addColorStop(0,'#d4d5d1'); grad.addColorStop(.75,'#bcbeb9'); grad.addColorStop(1,'#a6a8a3');
   g.fillStyle=grad; g.fillRect(0,0,w,h);
-  for(let i=0;i<9000;i++){ const v=150+Math.random()*55|0;
-    g.fillStyle=`rgba(${v},${v},${v-3},.35)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
-  g.strokeStyle='rgba(90,92,94,.55)'; g.lineWidth=3;
-  for(let x=24;x<w;x+=170) g.strokeRect(x,28,142,h-56);
-  g.fillStyle='rgba(70,72,76,.8)'; g.fillRect(0,h-16,w,6);
+  for(let i=0;i<14000;i++){ const v=158+Math.random()*58|0;
+    g.fillStyle=`rgba(${v},${v},${v-3},.32)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
+  // raised panel mouldings: shadow edge + highlight edge + inner panel
+  for(let x=24;x<w;x+=170){
+    g.fillStyle='rgba(255,255,255,.20)'; g.fillRect(x+6,34,130,h-72);
+    g.strokeStyle='rgba(78,80,84,.75)'; g.lineWidth=4; g.strokeRect(x,28,142,h-56);
+    g.strokeStyle='rgba(255,255,255,.55)'; g.lineWidth=2; g.strokeRect(x+5,33,132,h-66);
+    g.strokeStyle='rgba(96,98,102,.5)'; g.strokeRect(x+16,44,110,h-88);
+  }
+  g.fillStyle='rgba(58,60,64,.9)'; g.fillRect(0,h-18,w,7);       // skirting shadow line
+  g.fillStyle='rgba(255,255,255,.35)'; g.fillRect(0,h-26,w,3);   // chair rail highlight
 },[4,1]);
 // burgundy patterned suit fabric (small diamond motif)
 const suitTex = canvasTex(512,512,(g,w,h)=>{
@@ -217,13 +235,62 @@ const suitTex = canvasTex(512,512,(g,w,h)=>{
 },[2,2]);
 // dark charcoal cabinetry with drawer fronts
 const cabinetTex = canvasTex(1024,512,(g,w,h)=>{
-  g.fillStyle='#2c2e33'; g.fillRect(0,0,w,h);
-  for(let i=0;i<9000;i++){ const v=34+Math.random()*26|0;
-    g.fillStyle=`rgba(${v},${v+2},${v+6},.5)`; g.fillRect(rand(0,w),rand(0,h),3,2); }
-  g.strokeStyle='rgba(10,11,14,.9)'; g.lineWidth=5;
-  for(let x=0;x<=w;x+=256){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); }
-  g.beginPath(); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
+  g.fillStyle='#26282d'; g.fillRect(0,0,w,h);
+  // vertical wood grain streaks
+  for(let i=0;i<340;i++){ const x=rand(0,w), dark=Math.random()<.7;
+    g.strokeStyle=dark?`rgba(8,9,12,${rand(.12,.4)})`:`rgba(120,124,134,${rand(.05,.16)})`;
+    g.lineWidth=rand(.7,2.6); g.beginPath(); g.moveTo(x,0);
+    for(let y=0;y<=h;y+=64) g.lineTo(x+Math.sin(y*.012+i)*3,y); g.stroke(); }
+  for(let i=0;i<9000;i++){ const v=30+Math.random()*30|0;
+    g.fillStyle=`rgba(${v},${v+2},${v+6},.45)`; g.fillRect(rand(0,w),rand(0,h),3,2); }
+  // drawer fronts: bevel shadow + top highlight per drawer
+  for(let dx=0;dx<w;dx+=256) for(let dy=0;dy<h;dy+=256){
+    g.strokeStyle='rgba(5,6,8,.95)'; g.lineWidth=6; g.strokeRect(dx+3,dy+3,250,250);
+    g.strokeStyle='rgba(190,196,206,.28)'; g.lineWidth=2;
+    g.beginPath(); g.moveTo(dx+8,dy+8); g.lineTo(dx+248,dy+8); g.stroke();
+    g.strokeStyle='rgba(0,0,0,.55)';
+    g.beginPath(); g.moveTo(dx+8,dy+248); g.lineTo(dx+248,dy+248); g.stroke();
+  }
 },[2,1]);
+// woven carpet with border pattern + pile noise
+const carpetTex2 = canvasTex(512,1024,(g,w,h)=>{
+  g.fillStyle='#4a1e2a'; g.fillRect(0,0,w,h);
+  for(let i=0;i<26000;i++){ g.fillStyle=`rgba(${96+Math.random()*54|0},${36+Math.random()*24|0},${46+Math.random()*26|0},.55)`;
+    g.fillRect(rand(0,w),rand(0,h),2,3); }
+  g.strokeStyle='rgba(201,168,106,.8)'; g.lineWidth=8; g.strokeRect(24,24,w-48,h-48);
+  g.lineWidth=3; g.strokeRect(52,52,w-104,h-104);
+  g.fillStyle='rgba(201,168,106,.5)';
+  for(let y=120;y<h-80;y+=128){ g.save(); g.translate(w/2,y); g.rotate(Math.PI/4);
+    g.fillRect(-24,-24,48,48); g.restore();
+    g.save(); g.translate(w/2,y); g.rotate(Math.PI/4);
+    g.fillStyle='rgba(74,30,42,.9)'; g.fillRect(-13,-13,26,26); g.restore();
+    g.fillStyle='rgba(201,168,106,.5)'; }
+},[1,3]);
+// white leather for chairs
+const leatherTex = canvasTex(512,512,(g,w,h)=>{
+  g.fillStyle='#e7e4dd'; g.fillRect(0,0,w,h);
+  for(let i=0;i<20000;i++){ const v=205+Math.random()*42|0;
+    g.fillStyle=`rgba(${v},${v-3},${v-10},.5)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
+  g.strokeStyle='rgba(150,146,138,.35)'; g.lineWidth=1;
+  for(let i=0;i<130;i++){ g.beginPath(); const x=rand(0,w),y=rand(0,h);
+    g.moveTo(x,y); g.lineTo(x+rand(-26,26),y+rand(-26,26)); g.stroke(); }
+},[2,2]);
+// ceiling tiles
+const ceilingTex = canvasTex(1024,1024,(g,w,h)=>{
+  g.fillStyle='#c6c7c3'; g.fillRect(0,0,w,h);
+  for(let i=0;i<24000;i++){ const v=172+Math.random()*44|0;
+    g.fillStyle=`rgba(${v},${v},${v-2},.4)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
+  g.strokeStyle='rgba(96,98,100,.8)'; g.lineWidth=5;
+  g.strokeRect(0,0,w,h); g.beginPath(); g.moveTo(w/2,0); g.lineTo(w/2,h); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
+},[8,6]);
+// tan canvas for duffel
+const canvasBagTex = canvasTex(512,512,(g,w,h)=>{
+  g.fillStyle='#b08d5e'; g.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=4){ g.fillStyle=y%8?'rgba(70,50,28,.16)':'rgba(255,232,196,.13)'; g.fillRect(0,y,w,2); }
+  for(let x=0;x<w;x+=4){ g.fillStyle=x%8?'rgba(70,50,28,.10)':'rgba(255,232,196,.08)'; g.fillRect(x,0,2,h); }
+  for(let i=0;i<7000;i++){ g.fillStyle=`rgba(${120+Math.random()*70|0},${88+Math.random()*48|0},50,.4)`;
+    g.fillRect(rand(0,w),rand(0,h),2,2); }
+},[3,2]);
 
 // ---------- materials ----------
 const M = {
@@ -233,16 +300,16 @@ const M = {
   darkWood:new THREE.MeshPhysicalMaterial({map:woodTex, bumpMap:woodTex, bumpScale:.6, metalness:.1, roughness:.34, clearcoat:.85, clearcoatRoughness:.22, envMapIntensity:1}),
   velvet:new THREE.MeshStandardMaterial({color:0x4a2028, bumpMap:velvetTex, bumpScale:1.4, roughness:1}),
   velvetBlue:new THREE.MeshStandardMaterial({color:0x2c4a7c, bumpMap:velvetTex, bumpScale:1.4, roughness:1}),
-  glass: new THREE.MeshPhysicalMaterial({color:0xd8f2f8, metalness:0, roughness:.02, transparent:true, opacity:.13, clearcoat:1, clearcoatRoughness:.03, envMapIntensity:3.2, specularIntensity:1.4, side:THREE.DoubleSide, depthWrite:false}),
+  glass: new THREE.MeshPhysicalMaterial({color:0xe4f4f8, metalness:0, roughness:.015, transparent:true, opacity:.10, clearcoat:1, clearcoatRoughness:.03, envMapIntensity:3.2, specularIntensity:1.4, side:THREE.DoubleSide, depthWrite:false}),
   glassCracked: new THREE.MeshPhysicalMaterial({color:0xe8fbff, metalness:0, roughness:.35, transparent:true, opacity:.45, envMapIntensity:1.4, side:THREE.DoubleSide, depthWrite:false}),
   wall:  new THREE.MeshStandardMaterial({map:paleWallTex, bumpMap:paleWallTex, bumpScale:.35, roughness:.88, envMapIntensity:.35}),
-  charcoal:new THREE.MeshPhysicalMaterial({map:cabinetTex, bumpMap:cabinetTex, bumpScale:.7, metalness:.3, roughness:.36, clearcoat:.7, clearcoatRoughness:.22, envMapIntensity:1.05}),
+  charcoal:new THREE.MeshPhysicalMaterial({map:cabinetTex, bumpMap:cabinetTex, bumpScale:.9, metalness:.22, roughness:.3, clearcoat:.7, clearcoatRoughness:.22, envMapIntensity:1.05}),
   trayWhite:new THREE.MeshStandardMaterial({color:0xe8e6e1, roughness:.55, envMapIntensity:.5}),
   trayDark:new THREE.MeshStandardMaterial({color:0x23252b, roughness:.7, envMapIntensity:.4}),
   bustBlue:new THREE.MeshStandardMaterial({color:0x2c4a7c, roughness:.6, envMapIntensity:.6}),
-  ceiling:new THREE.MeshStandardMaterial({color:0xb9bab6, roughness:.95}),
+  ceiling:new THREE.MeshStandardMaterial({map:ceilingTex, bumpMap:ceilingTex, bumpScale:.3, roughness:.92, envMapIntensity:.3}),
   black: new THREE.MeshStandardMaterial({color:0x14151c, metalness:.6, roughness:.45}),
-  gunMetal:new THREE.MeshStandardMaterial({color:0x23262e, metalness:.9, roughness:.34, envMapIntensity:1.1}),
+  gunMetal:new THREE.MeshStandardMaterial({color:0x2b2f38, metalness:.92, roughness:.26, envMapIntensity:1.5}),
   diamond:new THREE.MeshPhysicalMaterial({color:0xd8f8ff, metalness:0, roughness:.01, transparent:true, opacity:.94, clearcoat:1, envMapIntensity:3.6, emissive:0x2a7d9e, emissiveIntensity:.9, flatShading:true}),
   ruby:  new THREE.MeshPhysicalMaterial({color:0xff2e63, roughness:.08, envMapIntensity:2.2, emissive:0x5e0a24, emissiveIntensity:.8}),
   emerald:new THREE.MeshPhysicalMaterial({color:0x19d68c, roughness:.08, envMapIntensity:2.2, emissive:0x06402a, emissiveIntensity:.8}),
@@ -257,19 +324,22 @@ function cyl(rt,rb,h,mat,x=0,y=0,z=0,seg=20){
 }
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0xeef0f2, 0x3c3e44, .34));
-const sun = new THREE.DirectionalLight(0xffe9c4, 1.9); sun.shadow.radius=6;
+scene.add(new THREE.HemisphereLight(0xf2f3f5, 0x44464e, .46));
+const sun = new THREE.DirectionalLight(0xfff0d6, 2.3); sun.shadow.radius=9;
 sun.position.set(3,7,18); sun.castShadow=true;
 sun.shadow.mapSize.set(4096,4096);
 sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=12; sun.shadow.camera.bottom=-8; sun.shadow.normalBias=.02;
 sun.shadow.camera.far=45; sun.shadow.bias=-0.0004;
 scene.add(sun); scene.add(sun.target); window.__sun=sun;
-for(const x of [-7,0,7]){
-  const spot=new THREE.SpotLight(0xfff1d8, 26, 18, .68, .55, 1.6);
-  spot.position.set(x,4.05,-1); spot.target.position.set(x,0,-1);
+for(const [x,z] of [[-7,-1],[0,-1],[7,-1],[-4.7,1.2],[4.7,1.2],[0,-4]]){
+  const spot=new THREE.SpotLight(0xfff1d8, 38, 18, .72, .65, 1.55);
+  spot.position.set(x,4.05,z); spot.target.position.set(x,0,z);
   scene.add(spot, spot.target);
 }
-const chandLight = new THREE.PointLight(0xffe9c8, 13, 17, 1.7); chandLight.position.set(0,3.4,-1); scene.add(chandLight);
+// soft fill from entrance so faces/fronts are not muddy
+const fillLight=new THREE.DirectionalLight(0xe8eef4,.5);
+fillLight.position.set(0,3.4,14); scene.add(fillLight);
+const chandLight = new THREE.PointLight(0xffe9c8, 17, 18, 1.65); chandLight.position.set(0,3.4,-1); scene.add(chandLight);
 const neonLight = new THREE.PointLight(0xffe8c8, 5, 11, 1.8); neonLight.position.set(0,3.1,-6.9); scene.add(neonLight);
 const alarmLights=[0,1].map(i=>{
   const l=new THREE.PointLight(0xff2233, 0, 15, 1.6); l.position.set(i?9:-9,3.7,5.5); scene.add(l); return l;
@@ -286,12 +356,12 @@ const mirror = new Reflector(new THREE.PlaneGeometry(STORE.x*2, STORE.z*2), {
   clipBias:.003, textureWidth:1024, textureHeight:1024, color:0x50555c });
 mirror.rotation.x=-Math.PI/2; mirror.position.y=0; scene.add(mirror); window.__mirror=mirror;
 const floorOverlay=new THREE.Mesh(new THREE.PlaneGeometry(STORE.x*2,STORE.z*2),
-  new THREE.MeshPhysicalMaterial({map:greyFloorTex, bumpMap:greyFloorTex, bumpScale:.5, transparent:true, opacity:.97, roughness:.48, metalness:.06, clearcoat:.35, clearcoatRoughness:.35, envMapIntensity:.6, depthWrite:false}));
+  new THREE.MeshPhysicalMaterial({map:greyFloorTex, bumpMap:greyFloorTex, bumpScale:.5, transparent:true, opacity:.92, roughness:.3, metalness:.08, clearcoat:.65, clearcoatRoughness:.22, envMapIntensity:.95, depthWrite:false}));
 floorOverlay.rotation.x=-Math.PI/2; floorOverlay.position.y=.012; floorOverlay.receiveShadow=true; scene.add(floorOverlay);
 const plainFloor=new THREE.Mesh(new THREE.PlaneGeometry(STORE.x*2,STORE.z*2),
   new THREE.MeshStandardMaterial({map:greyFloorTex, bumpMap:greyFloorTex, bumpScale:.5, roughness:.7, metalness:.05, envMapIntensity:.4}));
 plainFloor.rotation.x=-Math.PI/2; plainFloor.position.y=-.01; plainFloor.receiveShadow=true; scene.add(plainFloor);
-const carpet=box(2.0,.025,5.6,new THREE.MeshStandardMaterial({map:carpetTex,bumpMap:velvetTex,bumpScale:1.6,roughness:1}),0,.026,5.1,false);
+const carpet=box(2.0,.025,5.6,new THREE.MeshStandardMaterial({map:carpetTex2,bumpMap:velvetTex,bumpScale:1.6,roughness:1}),0,.026,5.1,false);
 carpet.receiveShadow=true; scene.add(carpet);
 shootables.push(floorOverlay);
 
@@ -452,30 +522,70 @@ for(const [px,pz] of [[-10.8,6.6],[10.8,6.6],[-10.8,-6.6]]){
 function makeJewellery(kind){
   const g=new THREE.Group();
   if(kind==='necklace'){
-    const chain=new THREE.Mesh(new THREE.TorusGeometry(.17,.016,8,36),M.goldBright);
-    chain.rotation.x=.5; chain.castShadow=true; g.add(chain);
-    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.075),M.diamond);
-    gem.position.set(0,-.17,.07); g.add(gem);
-    const bust=cyl(.05,.16,.3,M.bustBlue,0,-.12,-.05,14); g.add(bust);
+    // velvet bust with shoulders, double chain, faceted pendant + side stones
+    const bust=cyl(.055,.19,.42,M.bustBlue,0,-.08,-.06,18); bust.scale.z=.72; g.add(bust);
+    const shoulders=new THREE.Mesh(new THREE.SphereGeometry(.17,20,14),M.bustBlue);
+    shoulders.scale.set(1.25,.62,.72); shoulders.position.set(0,.1,-.06); shoulders.castShadow=true; g.add(shoulders);
+    for(const [r,tube,y] of [[.155,.013,.1],[.185,.01,.05]]){
+      const chain=new THREE.Mesh(new THREE.TorusGeometry(r,tube,8,44),M.goldBright);
+      chain.rotation.x=.62; chain.position.set(0,y,.015); chain.castShadow=true; g.add(chain);
+    }
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.07),M.diamond);
+    gem.scale.y=1.4; gem.position.set(0,-.16,.1); g.add(gem);
+    for(const sx of [-1,1]){
+      const side=new THREE.Mesh(new THREE.OctahedronGeometry(.034),M.ruby);
+      side.position.set(sx*.1,-.1,.085); g.add(side);
+    }
   } else if(kind==='ring'){
-    const band=new THREE.Mesh(new THREE.TorusGeometry(.1,.028,10,28),M.goldBright);
-    band.castShadow=true; g.add(band);
-    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.07),M.ruby);
-    gem.position.y=.13; g.add(gem);
-    g.add(cyl(.11,.13,.06,M.velvetBlue,0,-.14,0,16));
+    // cushion with a row of three rings, different stones
+    g.add(box(.34,.07,.2,M.velvetBlue,0,-.16,0,false));
+    g.add(box(.3,.05,.05,M.velvet,0,-.1,0,false));
+    const stones=[M.diamond,M.ruby,M.emerald];
+    for(let i=0;i<3;i++){
+      const x=-.11+i*.11;
+      const band=new THREE.Mesh(new THREE.TorusGeometry(.062,.017,10,28),i===1?M.chrome:M.goldBright);
+      band.position.set(x,-.02,0); band.castShadow=true; g.add(band);
+      const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.04),stones[i]);
+      gem.scale.y=1.3; gem.position.set(x,.055,0); g.add(gem);
+      for(const sx of [-1,1]){
+        const claw=new THREE.Mesh(new THREE.OctahedronGeometry(.016),M.diamond);
+        claw.position.set(x+sx*.045,.03,0); g.add(claw);
+      }
+    }
   } else if(kind==='diamond'){
-    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.16),M.diamond);
-    gem.scale.y=1.35; gem.castShadow=true; g.add(gem);
-    g.add(cyl(.13,.17,.09,M.velvet,0,-.2,0,16));
-  } else { // watch
-    const face=cyl(.13,.13,.045,M.goldBright,0,0,0,24); face.rotation.x=Math.PI/2; g.add(face);
-    const dial=cyl(.105,.105,.05,new THREE.MeshStandardMaterial({color:0x101828,roughness:.25,metalness:.4}),0,0,.004,24);
+    // loose stones on a dark tray: one big, cluster of small
+    g.add(cyl(.2,.23,.05,M.trayDark,0,-.2,0,22));
+    const gem=new THREE.Mesh(new THREE.OctahedronGeometry(.15),M.diamond);
+    gem.scale.y=1.4; gem.position.y=-.02; gem.castShadow=true; g.add(gem);
+    const mats=[M.diamond,M.ruby,M.emerald,M.diamond];
+    for(let i=0;i<6;i++){
+      const a=i/6*Math.PI*2;
+      const small=new THREE.Mesh(new THREE.OctahedronGeometry(.045),mats[i%4]);
+      small.scale.y=1.3; small.position.set(Math.cos(a)*.16,-.13,Math.sin(a)*.16);
+      small.rotation.y=a; g.add(small);
+    }
+  } else { // watch on C-stand: case, dial markers, hands, crown, strap segments
+    g.add(cyl(.13,.17,.07,M.velvetBlue,0,-.24,0,18));
+    const stand=box(.07,.3,.07,M.charcoal,0,-.08,-.05,false); g.add(stand);
+    const face=cyl(.135,.135,.05,M.goldBright,0,.1,0,28); face.rotation.x=Math.PI/2; face.castShadow=true; g.add(face);
+    const dial=cyl(.112,.112,.055,new THREE.MeshPhysicalMaterial({color:0x14203a,roughness:.12,clearcoat:1,envMapIntensity:1.8}),0,.1,.004,28);
     dial.rotation.x=Math.PI/2; g.add(dial);
-    const strap=box(.11,.34,.02,M.black,0,0,-.035); g.add(strap);
-    g.add(cyl(.12,.15,.07,M.velvetBlue,0,-.22,0,16));
+    for(let i=0;i<12;i++){
+      const a=i/12*Math.PI*2;
+      const marker=box(.012,i%3?.026:.04,.006,M.goldBright,Math.sin(a)*.088,.1+Math.cos(a)*.088,.036,false);
+      marker.rotation.z=-a; g.add(marker);
+    }
+    const hour=box(.014,.06,.006,M.chrome,0,.125,.038,false); hour.rotation.z=-.7; g.add(hour);
+    const minute=box(.01,.09,.006,M.chrome,.02,.13,.039,false); minute.rotation.z=.5; g.add(minute);
+    const crown=cyl(.02,.02,.035,M.goldBright,.15,.1,0,12); crown.rotation.z=Math.PI/2; g.add(crown);
+    for(let i=0;i<4;i++){
+      g.add(box(.1,.075,.018,M.black,0,.26+i*.072,-.012-i*.006,false));
+      g.add(box(.1,.075,.018,M.black,0,-.06-i*.072,-.012-i*.006,false));
+    }
   }
   return g;
 }
+function detailMatsSafe(){ return new THREE.MeshStandardMaterial({color:0xfff3da,emissive:0xffe9c4,emissiveIntensity:3}); }
 // U-shaped counter wrapping the centre, opening toward the entrance (reference layout)
 const CASE_DEFS=[
   {x:-4.7,z:2.5,ry:Math.PI/2,value:8000},{x:-4.7,z:-.1,ry:Math.PI/2,value:11000},{x:-4.7,z:-2.7,ry:Math.PI/2,value:9000},
@@ -492,12 +602,21 @@ CASE_DEFS.forEach((def,i)=>{
   for(const hx of [-.62,.62]) grp.add(box(.52,.045,.04,M.chrome,hx,.66,.59,false));
   for(const hx of [-.62,.62]) grp.add(box(.52,.045,.04,M.chrome,hx,.3,.59,false));
   const cushion=box(2.3,.1,.95,i%3===0?M.trayWhite:i%3===1?M.trayDark:M.velvetBlue,0,1.03,0,false); grp.add(cushion);
+  // segmented display trays with velvet insets, like a real counter
+  for(let tI=0;tI<4;tI++){
+    const tx=-.86+tI*.575;
+    grp.add(box(.52,.045,.82,M.charcoal,tx,1.1,0,false));
+    grp.add(box(.46,.03,.74,tI%2?M.velvet:M.velvetBlue,tx,1.13,0,false));
+  }
   const items=new THREE.Group(); grp.add(items);
-  for(let k=0;k<3;k++){
+  for(let k=0;k<5;k++){
     const item=makeJewellery(KINDS[(i+k)%4]);
-    item.position.set(-.75+k*.75,1.32,0); item.rotation.y=rand(-.4,.4);
+    item.position.set(-.92+k*.46,1.34,(k%2?-.14:.14)); item.rotation.y=rand(-.3,.3);
+    item.scale.setScalar(.82);
     items.add(item);
   }
+  // interior LED glow strip under glass top
+  const ledIn=box(2.3,.03,.03,detailMatsSafe(),0,1.72,.42,false); grp.add(ledIn);
   const glass=new THREE.Mesh(new THREE.BoxGeometry(2.5,.78,1.15),M.glass);
   glass.position.y=1.38; grp.add(glass);
   // gold frame edges
@@ -538,7 +657,7 @@ for(const c of cases){
 // two white modern chairs in the foreground, facing the counters
 for(const [chx,chz,cry] of [[-2.1,4.7,.25],[2.2,4.9,-.2]]){
   const chair=new THREE.Group(); chair.position.set(chx,0,chz); chair.rotation.y=Math.PI+cry; scene.add(chair);
-  const white=new THREE.MeshStandardMaterial({color:0xe9e7e2,roughness:.5,envMapIntensity:.6});
+  const white=new THREE.MeshPhysicalMaterial({map:leatherTex,bumpMap:leatherTex,bumpScale:.5,roughness:.42,clearcoat:.35,clearcoatRoughness:.5,envMapIntensity:.75});
   chair.add(box(.78,.09,.72,white,0,.48,0));
   const back=box(.78,.85,.09,white,0,.95,-.36); back.rotation.x=-.12; chair.add(back);
   for(const lx of [-.32,.32]) for(const lz of [-.28,.28])
@@ -1431,7 +1550,7 @@ let heroIndex=0;
 let body,headGrp,shoulderL,shoulderR,elbowL,elbowR,handL,handR,hipL,hipR,kneeL,kneeR;
 // big tan duffel bag slung over the left shoulder; bulges as loot is collected
 const duffel=new THREE.Group(); duffel.position.set(-.27,.98,-.17); duffel.rotation.z=.14; duffel.rotation.y=.35;
-const duffelMat=new THREE.MeshStandardMaterial({color:0xa97c50,roughness:.82,bumpMap:velvetTex,bumpScale:.7});
+const duffelMat=new THREE.MeshStandardMaterial({map:canvasBagTex,bumpMap:canvasBagTex,bumpScale:.8,roughness:.85,envMapIntensity:.45});
 const duffelBody=cyl(.155,.155,.5,duffelMat,0,0,0,20); duffelBody.rotation.z=Math.PI/2-.25; duffel.add(duffelBody);
 for(const ex of [-.24,.24]){ const cap=new THREE.Mesh(new THREE.SphereGeometry(.155,18,12),duffelMat);
   cap.position.set(ex*Math.cos(.25),-ex*Math.sin(.25)*-1,0); cap.scale.set(.55,1,1); duffel.add(cap); }
@@ -1804,8 +1923,9 @@ function makeRealChar(gltf,clips,o){
       m.geometry=g;
     }
     if(m.material&&!o.paint){ m.material=m.material.clone();
-      if('envMapIntensity' in m.material) m.material.envMapIntensity=.5;
-      if('roughness' in m.material) m.material.roughness=clamp(m.material.roughness||.7,.45,.9);
+      if('envMapIntensity' in m.material) m.material.envMapIntensity=.85;
+      if('roughness' in m.material) m.material.roughness=clamp(m.material.roughness||.7,.38,.85);
+      if(m.material.map&&!m.material.bumpMap){ m.material.bumpMap=m.material.map; m.material.bumpScale=.35; }
       if(m.material.map) m.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
       if(o.burgundySuit&&m.geometry.attributes.color){
         // reference look: burgundy patterned suit. Vertex colours: dark suit
@@ -1815,7 +1935,7 @@ function makeRealChar(gltf,clips,o){
           const r=c.getX(i),gg=c.getY(i),b=c.getZ(i), y=pp.getY(i);
           const lum=(r+gg+b)/3;
           if(lum<.34&&y<1.62){ const motif=((i*2654435761)%97)/97;
-            c.setXYZ(i,.062+motif*.022,.009+motif*.006,.02+motif*.009); }
+            c.setXYZ(i,.045+motif*.016,.006+motif*.004,.015+motif*.007); }
         }
         m.geometry=g;
       }
