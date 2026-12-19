@@ -65,14 +65,14 @@ The store is empty: nobody gets hurt, only glass.
   menu frames the hero waist-up with a two-handed pistol pose.
 
 
-## Characters (v3d7)
+## Characters (v3d8)
 
-People are real rigged glTF human models, not primitive shapes:
-Xbot (male, idle/walk/run/sneak/sad clips, vertex-painted outfits),
-Michelle (textured female, posed procedurally: walk swing, crouch, hands up) and
-Soldier (armoured security guard), from the three.js examples
-(https://github.com/mrdoob/three.js/tree/r160/examples/models/gltf,
-Mixamo characters, MIT-licensed repository), loaded via jsDelivr CDN.
-Outfits are recolours/vertex painting of the base models, not bespoke
-GTA outfits. If the model CDN is unreachable, the game falls back to
-the built-in primitive characters so it stays playable.
+People are clothed rigged glTF models with faces and hair, screenshot-verified
+headlessly before shipping (Xbot/Michelle/Soldier were rejected visually:
+faceless mannequin, cartoon dancer, armour). Cast: Pit Boss (player suit),
+Student in a Hoodie (player, hoodie recoloured green), Young Director
+(player denim + beard, megaphone hidden), High Roller, Man Walking,
+Poker Pro, Front Desk Clerk (assistant) and Casino Security Officer (guard).
+Models by Polyfork (https://polyfork.dev), CC BY 4.0, loaded from their CDN;
+each ships Idle/Walk/Run clips on a Mixamo-named skeleton. If the model CDN
+is unreachable, the game falls back to the built-in primitive characters.
