@@ -1408,7 +1408,7 @@
       };
     }
     var text = (context.prefix || '') +
-      '🌐 From ' + result.sourceName + ':\n' + result.answer;
+      'From ' + result.sourceName + ':\n' + result.answer;
     if (!this.hasResearched) {
       this.hasResearched = true;
       text += '\n\n(I looked this up on ' + result.sourceName +

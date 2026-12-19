@@ -23,10 +23,10 @@ let failed = 0;
 function check(name, condition, detail = '') {
   if (condition) {
     passed++;
-    console.log(`  ✓ ${name}`);
+    console.log(`  PASS ${name}`);
   } else {
     failed++;
-    console.log(`  ✗ ${name} ${detail}`);
+    console.log(`  FAIL ${name} ${detail}`);
   }
 }
 
@@ -109,6 +109,20 @@ const allowedHosts = new Set(['en.wikipedia.org', 'api.duckduckgo.com',
 check('only allowed hosts in code (research + model/library CDN)',
   hosts.length > 0 && hosts.every((h) => allowedHosts.has(h)),
   `hosts=${[...new Set(hosts)].join(',')}`);
+
+console.log('No emojis anywhere in the shipped app');
+const emojiPattern = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{2190}-\u{21FF}\u{2300}-\u{23FF}\u{FE0F}\u{200D}]/u;
+const shippedFiles = ['index.html', 'benchmark.html', 'styles.css', 'app.js',
+  'brain.js', 'v2.js', 'voice.js', 'benchmark.js', 'README.md',
+  'nova-standalone.html'];
+for (const file of shippedFiles) {
+  const content = readFileSync(join(here, file), 'utf8');
+  const found = content.match(emojiPattern);
+  check(`no emojis in ${file}`, !found,
+    found ? `found U+${found[0].codePointAt(0).toString(16).toUpperCase()}` : '');
+}
+check('UI icons are inline SVG, not an icon CDN',
+  sources.includes('<svg') && !/font-awesome|lucide|material-icons/i.test(sources));
 
 console.log('Standalone single file');
 const standalonePath = join(here, 'nova-standalone.html');
@@ -486,8 +500,8 @@ check('pickVoice handles empty list', Voice.pickVoice([]) === null);
 
 check('cleanForSpeech strips emoji, markdown, labels and URLs',
   Voice.cleanForSpeech(
-    '🌐 From Wikipedia: **Paris** is the capital of France. ' +
-    'See https://en.wikipedia.org/wiki/Paris ✨') ===
+    'From Wikipedia: **Paris** is the capital of France. ' +
+    'See https://en.wikipedia.org/wiki/Paris') ===
     'Paris is the capital of France. See');
 check('cleanForSpeech strips headings, bullets and code',
   !/[#*`]/.test(Voice.cleanForSpeech(
@@ -550,9 +564,9 @@ const voiceCtl = Voice.createVoiceController({
 check('controller picks Daniel and reports voice name',
   voiceCtl.voiceName() === 'Daniel');
 check('speakReply speaks when voice is on (persisted setting)',
-  voiceCtl.speakReply('🌐 From Wikipedia: **Paris** is in France.') === true &&
+  voiceCtl.speakReply('From Wikipedia: **Paris** is in France.') === true &&
   spokenUtterances.length === 1 &&
-  !/🌐|\*\*/.test(spokenUtterances[0].text));
+  !/From Wikipedia|\*\*/.test(spokenUtterances[0].text));
 check('utterance uses butler rate/pitch and en-GB',
   spokenUtterances[0].rate === Voice.VOICE_RATE &&
   spokenUtterances[0].pitch === Voice.VOICE_PITCH &&

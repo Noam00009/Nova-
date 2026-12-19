@@ -1,4 +1,4 @@
-# Nova ✦ — an AI that lives entirely in your browser
+# Nova — an AI that lives entirely in your browser
 
 **No keys, no servers of its own.** Nova is an AI chat app written
 completely from scratch. There are no API keys and no AI services: its
@@ -65,7 +65,7 @@ This is what makes Nova feel useful day to day:
 Ask `search for Marie Curie`, `google black holes`, `look up the
 Eiffel Tower` — or just ask a factual question Nova doesn't know, like
 `Who was Nikola Tesla?` — and Nova looks it up and answers with a
-🌐 label and a clickable source link.
+"Researched on the web" label and a clickable source link.
 
 **Why not Google itself?** Real Google Search results require Google's
 Programmable Search API, which needs an API key and costs money beyond
@@ -75,7 +75,7 @@ are free, need no key, and allow browser requests — so Nova researches
 there instead. Still $0, still no keys.
 
 How it works: the question is cleaned into a topic ("Who was Marie
-Curie?" → "Marie Curie"), then Nova scores Wikipedia's top candidate
+Curie?" > "Marie Curie"), then Nova scores Wikipedia's top candidate
 articles instead of blindly taking the first hit — exact title matches
 win, and for place questions ("Where is frankford?") place articles
 beat teams/people/events ("Frankford, Philadelphia", not the
@@ -90,11 +90,11 @@ instead of guessing.
 
 ### The router
 
-Explicit research requests always research → built-in knowledge next
-(exact, fast, offline) → unknown factual questions are researched
-online (sourced; v2 only if the web fails) → creative requests go to
+Explicit research requests always research > built-in knowledge next
+(exact, fast, offline) > unknown factual questions are researched
+online (sourced; v2 only if the web fails) > creative requests go to
 Nova v2 when loaded, otherwise the tiny neural network (clearly
-labelled; it only writes when explicitly asked for a story/poem) →
+labelled; it only writes when explicitly asked for a story/poem) >
 anything else gets an honest admission of limits, never word salad
 dressed up as an answer.
 
@@ -117,8 +117,8 @@ still $0, and chat text never leaves the page when v2 answers.
   CPU/WASM — slow, and on phones it may run out of memory and crash
   the tab. Nova Classic keeps working regardless.
 - **Routing:** facts, maths and web research still use the instant
-  Classic/research layers (labelled 📚/🌐). General chat, creative
-  writing and follow-ups go to v2 (labelled ✨) once loaded. If v2
+  Classic/research layers (labelled "Built-in knowledge" / "Researched on the web"). General chat, creative
+  writing and follow-ups go to v2 (labelled "Nova v2") once loaded. If v2
   fails, Nova falls back to Classic instead of crashing.
 - **Honest limits vs Gemini:** 0.5B parameters vs Gemini's far larger
   scale. Text only (no images/audio), English-first — **Hebrew is
@@ -146,7 +146,7 @@ Gemini stays in Trace and v2 is the free, private, instant layer.
 This build does not modify Trace.
 
 
-## JARVIS-style voice 🎙️
+## JARVIS-style voice
 
 Nova can speak its replies aloud in a refined British butler style —
 calm, polite, a touch slower and lower than default — and (where the
@@ -159,21 +159,21 @@ picks the best British male voice your device offers (Daniel, George,
 Arthur, Ryan…). Sound quality therefore depends on your device:
 
 - **iPhone/iPad:** the British "Daniel" voice is closest. For the
-  enhanced version: Settings → Accessibility → Spoken Content →
-  Voices → English → Daniel (Enhanced). Then reload Nova.
-- **Mac:** System Settings → Accessibility → Spoken Content → System
-  Voice → download Daniel (Enhanced).
+  enhanced version: Settings > Accessibility > Spoken Content >
+  Voices > English > Daniel (Enhanced). Then reload Nova.
+- **Mac:** System Settings > Accessibility > Spoken Content > System
+  Voice > download Daniel (Enhanced).
 - **Windows/Chrome:** look for "Microsoft Ryan" or "Google UK English
   Male".
 
-Turn it on with the 🔊 button in the header or **🎙️ Voice:
-JARVIS-style** in the menu, tap **▶ Hear the voice** for a preview
+Turn it on with the speaker button in the header or **Voice:
+JARVIS-style** in the menu, tap **Hear the voice** for a preview
 ("Good afternoon. Nova at your service…"), and optionally enable
-**🎩 Butler phrasing** for polite spoken openers ("Certainly.",
+**Butler phrasing** for polite spoken openers ("Certainly.",
 "Right away.") — the text on screen is never changed. Settings are
 remembered on your device. Long answers are shortened when spoken
 ("The rest is on your screen"), and sending a new message or tapping
-⏹ stops the voice.
+the stop button stops the voice.
 
 Voice *input* uses the browser's speech recognition where available
 (Chrome/desktop; iPhone Safari support is limited, so the mic button
@@ -233,10 +233,10 @@ to transcribe it; Nova itself receives only the text.
 ## Deploy free
 
 **Render (static site):** this repo includes `render.yaml`. In Render:
-New → Static Site → connect this repo → it publishes the repo root, no
+New > Static Site > connect this repo > it publishes the repo root, no
 build command needed. Or use the Blueprint flow with `render.yaml`.
 
-**GitHub Pages:** Settings → Pages → deploy from branch `main`, root
+**GitHub Pages:** Settings > Pages > deploy from branch `main`, root
 folder. Done.
 
 ## Privacy

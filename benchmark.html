@@ -4,16 +4,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Nova v2 benchmark: can a real open-weight AI model running in your browser do Gemini's jobs in Trace — summary, concepts, flashcards, quiz and Ask?">
-<meta name="theme-color" content="#0b0e1a">
+<meta name="theme-color" content="#0a0c14">
 <title>Nova v2 — Trace-jobs benchmark</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%230a0c14'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="bench">
   <header class="bench-head">
-    <a class="bench-back" href="index.html">← Back to Nova chat</a>
-    <h1>🧪 Can Nova v2 do Gemini's jobs in Trace?</h1>
+    <a class="bench-back" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Back to Nova chat</a>
+    <h1>Can Nova v2 do Gemini's jobs in Trace?</h1>
     <p>Trace uses Gemini to turn a recorded lesson into a summary, key
     concepts, flashcards and a quiz — and to answer questions about it.
     This benchmark gives <strong>Nova v2</strong> (the open-weight
@@ -35,10 +35,10 @@
     ~500&nbsp;MB (best on Wi-Fi), cached by your browser afterwards.
     Needs WebGPU for good speed (iPhone: iOS 26+ Safari); CPU/WASM
     fallback is slow and may run out of memory on phones.</p>
-    <div class="v2-actions">
-      <button class="new-chat" id="benchLoadBtn" type="button">✨ Download &amp; load Nova v2 (~500 MB)</button>
-      <button class="new-chat v2-cancel" id="benchCancelBtn" type="button" hidden>Cancel download</button>
-      <button class="new-chat" id="benchRunBtn" type="button" disabled>▶ Run all 6 benchmark tasks</button>
+    <div class="actions">
+      <button class="btn btn-accent" id="benchLoadBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5"/><path d="M4.5 19.5h15"/></svg>Download and load Nova v2 (~500 MB)</button>
+      <button class="btn btn-ghost" id="benchCancelBtn" type="button" hidden>Cancel download</button>
+      <button class="btn btn-primary" id="benchRunBtn" type="button" disabled><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z"/></svg>Run all 6 benchmark tasks</button>
     </div>
   </section>
 

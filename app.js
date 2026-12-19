@@ -16,6 +16,33 @@
   var suggestionsEl = document.getElementById('suggestions');
   var busy = false;
 
+  /* ---------------- Inline SVG icons (no emojis, no CDN) ---------------- */
+  function icon(paths, filled) {
+    return '<svg viewBox="0 0 24 24" fill="' + (filled ? 'currentColor' : 'none') +
+      '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" ' +
+      'stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+  }
+  var ICONS = {
+    nova: icon('<path d="M11 3.5 12.6 8.4 17.5 10l-4.9 1.6L11 16.5 9.4 11.6 4.5 10l4.9-1.6Z" fill="currentColor" stroke="none"/><circle cx="18.2" cy="17.8" r="1.6" fill="currentColor" stroke="none"/>'),
+    user: icon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20c1.2-3.4 3.8-5 7-5s5.8 1.6 7 5"/>'),
+    globe: icon('<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.2 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.2-3.6-8.5S9.6 5.8 12 3.5Z"/>'),
+    cpu: icon('<rect x="7" y="7" width="10" height="10" rx="2"/><rect x="10.2" y="10.2" width="3.6" height="3.6" rx="1"/><path d="M9.5 7V4M14.5 7V4M9.5 20v-3M14.5 20v-3M7 9.5H4M7 14.5H4M20 9.5h-3M20 14.5h-3"/>'),
+    brain: icon('<path d="M9.5 4.5A3 3 0 0 0 6.8 7 3.4 3.4 0 0 0 5 10.2c0 .6.2 1.2.5 1.7A3.4 3.4 0 0 0 8 17.6c.5.2 1 .3 1.5.2V6.1c0-.9.1-1.5 0-1.6Z"/><path d="M14.5 4.5A3 3 0 0 1 17.2 7 3.4 3.4 0 0 1 19 10.2c0 .6-.2 1.2-.5 1.7A3.4 3.4 0 0 1 16 17.6c-.5.2-1 .3-1.5.2V6.1c0-.9-.1-1.5 0-1.6Z"/>'),
+    book: icon('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.7A1.7 1.7 0 0 0 5 19.7Z"/><path d="M5 19.5A1.5 1.5 0 0 1 6.5 18H19v3H6.5A1.5 1.5 0 0 1 5 19.5Z"/>'),
+    link: icon('<path d="M10 14.5a4.2 4.2 0 0 0 6 0l3-3a4.24 4.24 0 1 0-6-6l-1.4 1.4"/><path d="M14 9.5a4.2 4.2 0 0 0-6 0l-3 3a4.24 4.24 0 1 0 6 6l1.4-1.4"/>'),
+    mic: icon('<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"/>'),
+    stop: icon('<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>'),
+    volume: icon('<path d="M4 10v4h3.5L12 18.5v-13L7.5 10H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/>'),
+    volumeOff: icon('<path d="M4 10v4h3.5L12 18.5v-13L7.5 10H4Z"/><path d="m15.5 9.5 5 5m0-5-5 5"/>')
+  };
+  var SOURCE_LABELS = {
+    neural: { icon: 'brain', text: 'Nova Classic neural network' },
+    research: { icon: 'globe', text: 'Researched on the web' },
+    v2: { icon: 'cpu', text: 'Nova v2 · Qwen2.5-0.5B on your device' },
+    knowledge: { icon: 'book', text: 'Built-in knowledge' }
+  };
+
+
   /* ---------------- JARVIS-style voice ---------------- */
   var voice = window.NovaVoice
     ? window.NovaVoice.createVoiceController({
@@ -40,7 +67,7 @@
     if (toggle) toggle.checked = settings.voiceOn;
     if (butler) butler.checked = settings.butler;
     if (headerBtn) {
-      headerBtn.textContent = settings.voiceOn ? '🔊' : '🔇';
+      headerBtn.innerHTML = settings.voiceOn ? ICONS.volume : ICONS.volumeOff;
       headerBtn.setAttribute('aria-pressed', String(settings.voiceOn));
       headerBtn.classList.toggle('voice-on', settings.voiceOn);
     }
@@ -48,14 +75,14 @@
     if (status && voice.supported()) {
       var name = voice.voiceName();
       status.textContent = settings.voiceOn
-        ? '🎙️ JARVIS-style voice is on' +
+        ? 'JARVIS-style voice is on' +
           (name ? ' — using your device’s “' + name + '” voice.' : '.') +
           ' A butler-style imitation, not the film voice.'
         : 'A refined British butler style, spoken by your device’s ' +
           'own voices — free, no API keys. It’s an imitation of the ' +
           'style, not the film voice. On iPhone, the British ' +
-          '“Daniel” voice sounds closest (Settings → Accessibility → ' +
-          'Spoken Content → Voices to download the enhanced version).';
+          '“Daniel” voice sounds closest (Settings, Accessibility, ' +
+          'Spoken Content, Voices to download the enhanced version).';
     }
   }
 
@@ -120,7 +147,7 @@
     var welcome = document.createElement('div');
     welcome.className = 'welcome';
     welcome.innerHTML =
-      '<div class="star" aria-hidden="true">✦</div>' +
+      '<div class="welcome-mark" aria-hidden="true">' + ICONS.nova + '</div>' +
       '<h1>Hello, I’m Nova.</h1>' +
       '<p>A tiny AI whose brain lives in your browser — no keys, no servers. ' +
       'My little neural network is training on your device right now, and ' +
@@ -160,24 +187,23 @@
     var avatar = document.createElement('div');
     avatar.className = 'avatar';
     avatar.setAttribute('aria-hidden', 'true');
-    avatar.textContent = role === 'nova' ? '✦' : '🧑';
+    avatar.innerHTML = role === 'nova' ? ICONS.nova : ICONS.user;
     var bubble = document.createElement('div');
     bubble.className = 'bubble';
     var body = document.createElement('span');
     body.textContent = text;
     bubble.appendChild(body);
     if (source) {
+      var label = SOURCE_LABELS[source] || SOURCE_LABELS.knowledge;
+      var rowEl = document.createElement('span');
+      rowEl.className = 'source-row';
       var tag = document.createElement('span');
       tag.className = 'source-tag';
-      tag.textContent = source === 'neural'
-        ? '🧠 Nova Classic neural network'
-        : source === 'research'
-          ? '🌐 researched on the web'
-          : source === 'v2'
-            ? '✨ Nova v2 · Qwen2.5-0.5B on your device'
-            : '📚 built-in knowledge';
-      bubble.appendChild(document.createElement('br'));
-      bubble.appendChild(tag);
+      tag.setAttribute('data-source', source);
+      tag.innerHTML = ICONS[label.icon];
+      tag.appendChild(document.createTextNode(label.text));
+      rowEl.appendChild(tag);
+      bubble.appendChild(rowEl);
     }
     // Source links for research answers. Built with DOM APIs and
     // textContent (never innerHTML with remote data), and only
@@ -193,7 +219,8 @@
         a.href = src.url;
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        a.textContent = '🔗 ' + (src.title || src.url);
+        a.innerHTML = ICONS.link;
+        a.appendChild(document.createTextNode(src.title || src.url));
         linksEl.appendChild(a);
       });
       if (linksEl.childNodes.length) bubble.appendChild(linksEl);
@@ -211,7 +238,7 @@
     var row = document.createElement('div');
     row.className = 'msg nova';
     row.innerHTML =
-      '<div class="avatar" aria-hidden="true">✦</div>' +
+      '<div class="avatar" aria-hidden="true">' + ICONS.nova + '</div>' +
       '<div class="bubble">' +
       (label ? '<span class="typing-label"></span> ' : '') +
       '<span class="typing"><span></span><span></span><span></span></span></div>';
@@ -254,8 +281,8 @@
 
     var researching = !!window.NovaBrainLib.parseResearchIntent(message);
     var v2Ready = !!(window.NovaV2 && window.NovaV2.isLoaded());
-    var typing = addTyping(researching ? '🌐 Researching…'
-      : v2Ready ? '✨ Nova v2 thinking…' : null);
+    var typing = addTyping(researching ? 'Researching the web…'
+      : v2Ready ? 'Nova v2 is thinking…' : null);
     var streamBody = null;
     var onToken = function (piece, fullText) {
       // First v2 token: swap the typing indicator for a live bubble.
@@ -264,6 +291,7 @@
         streamBody = addMessage('nova', '', 'v2', []);
       }
       streamBody.textContent = fullText;
+      streamBody.classList.add('streaming-caret');
       scrollToBottom();
     };
     var minDelay = new Promise(function (resolve) {
@@ -285,6 +313,7 @@
         inputEl.focus();
       };
       if (streamBody && reply.source === 'v2') {
+        streamBody.classList.remove('streaming-caret');
         streamBody.textContent = reply.text;
         scrollToBottom();
         if (voice) voice.speakReply(reply.text);
@@ -339,24 +368,26 @@
       recognition.onend = function () {
         listening = false;
         micBtn.classList.remove('listening');
-        micBtn.textContent = '🎤';
+        micBtn.innerHTML = ICONS.mic;
         var text = inputEl.value.trim();
         if (finalText.trim() && text) sendMessage(text);
       };
       recognition.onerror = function () {
         listening = false;
         micBtn.classList.remove('listening');
-        micBtn.textContent = '🎤';
+        micBtn.innerHTML = ICONS.mic;
       };
       try {
         recognition.start();
         listening = true;
         micBtn.classList.add('listening');
-        micBtn.textContent = '⏹';
+        micBtn.innerHTML = ICONS.stop;
       } catch (e) { /* already running / permission race */ }
     });
   })();
 
+  document.getElementById('micBtn').innerHTML = ICONS.mic;
+  document.getElementById('voiceHeaderBtn').innerHTML = ICONS.volumeOff;
   wireVoice();
 
   /* ---------------- Composer ---------------- */
@@ -427,13 +458,13 @@
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
     ctx.strokeStyle = '#7c9bff';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3.5;
     ctx.lineJoin = 'round';
     ctx.stroke();
     // Label
     ctx.fillStyle = '#a7b0d4';
-    ctx.font = '10px sans-serif';
-    ctx.fillText('training loss ↓', 4, 11);
+    ctx.font = '19px sans-serif';
+    ctx.fillText('training loss (lower is better)', 8, 22);
   }
 
   function updateStats(loss) {
@@ -443,7 +474,7 @@
       '<b>' + model.vocabSize + '</b> words known<br>' +
       (loss == null
         ? 'Training on a small book of sentences…'
-        : 'Loss: <b>' + model.initialLoss.toFixed(2) + ' → ' + loss.toFixed(3) +
+        : 'Loss: <b>' + model.initialLoss.toFixed(2) + ' to ' + loss.toFixed(3) +
           '</b> (lower = predicting better)');
   }
 
@@ -459,7 +490,7 @@
     updateStats(loss);
     statusEl.textContent = 'Training… epoch ' + epoch + '/' + total;
   }).then(function () {
-    statusEl.textContent = 'Brain trained ✓';
+    statusEl.textContent = 'Brain trained';
     dotEl.classList.add('ready');
     barEl.style.width = '100%';
   }).catch(function () {
@@ -516,14 +547,14 @@
         cancelBtn.hidden = true;
         barEl2.style.width = '100%';
         dotEl2.className = 'dot ready';
-        statusEl2.textContent = '✨ Nova v2 is loaded and answering.';
+        statusEl2.textContent = 'Nova v2 is loaded and answering.';
         statsEl2.textContent = 'Running on ' +
           (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM — slow)') +
           '. Model: Qwen2.5-0.5B-Instruct (Apache-2.0), cached in ' +
           'your browser. Facts/maths/research still use the instant ' +
           'layers; general chat now uses v2.';
         addMessage('nova',
-          '✨ Nova v2 is loaded — a real open-weight AI model ' +
+          'Nova v2 is loaded — a real open-weight AI model ' +
           '(Qwen2.5-0.5B-Instruct) is now running on your device. ' +
           'Ask me anything, or open the Trace-jobs benchmark in the ' +
           'menu to test me against Gemini\'s jobs.', 'v2', []);
@@ -531,7 +562,7 @@
         cancelBtn.hidden = true;
         if (!/cancelled/.test(String(err && err.message))) {
           btn.hidden = false;
-          btn.textContent = '✨ Try loading Nova v2 again';
+          btn.textContent = 'Try loading Nova v2 again';
           dotEl2.className = 'dot';
           statusEl2.textContent = 'Could not load v2: ' +
             String(err && err.message || err) +

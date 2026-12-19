@@ -47,7 +47,7 @@
     }).then(function (plan) {
       cancelBtn.hidden = true;
       barEl.style.width = '100%';
-      statusEl.textContent = '✨ Nova v2 loaded on ' +
+      statusEl.textContent = 'Nova v2 loaded on ' +
         (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM)') +
         '. Now run the benchmark.';
       runBtn.disabled = false;
@@ -55,7 +55,7 @@
       cancelBtn.hidden = true;
       if (!/cancelled/.test(String(err && err.message))) {
         loadBtn.hidden = false;
-        loadBtn.textContent = '✨ Try loading Nova v2 again';
+        loadBtn.textContent = 'Try loading Nova v2 again';
         statusEl.textContent = 'Could not load v2: ' +
           String(err && err.message || err);
       }
@@ -81,7 +81,7 @@
       chain = chain.then(function () {
         var card = el('article', 'bench-task');
         card.appendChild(el('h3', null, task.title));
-        var meta = el('p', 'bench-meta', '✨ Nova v2 writing…');
+        var meta = el('p', 'bench-meta', 'Nova v2 is writing…');
         var out = el('pre', 'bench-output', '');
         var checksEl = el('ul', 'bench-checks');
         var classic = el('details', 'bench-classic');
@@ -104,18 +104,24 @@
         }).then(function (result) {
           out.textContent = result.text;
           var secs = ((Date.now() - started) / 1000).toFixed(1);
-          meta.textContent = '✨ Nova v2 · ' + secs + 's · ~' +
+          meta.textContent = 'Nova v2 · ' + secs + 's · ~' +
             result.tokensPerSecond.toFixed(1) + ' tokens/sec';
           results.push({ taskId: task.id, text: result.text });
           V2.checkBenchmarkOutput(task.id, result.text)
             .forEach(function (check) {
-              checksEl.appendChild(el('li',
-                check.pass ? 'pass' : 'fail',
-                (check.pass ? '✓ ' : '✗ ') + check.name +
+              var li = el('li', check.pass ? 'pass' : 'fail');
+              var badge = el('span', 'check-icon');
+              badge.setAttribute('aria-label', check.pass ? 'Passed' : 'Failed');
+              badge.innerHTML = check.pass
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+              li.appendChild(badge);
+              li.appendChild(document.createTextNode(check.name +
                 (check.detail ? ' (' + check.detail + ')' : '')));
+              checksEl.appendChild(li);
             });
         }).catch(function (err) {
-          meta.textContent = '✗ Failed: ' + String(err && err.message || err);
+          meta.textContent = 'Failed: ' + String(err && err.message || err);
           results.push({ taskId: task.id, text: '' });
         });
       });
@@ -140,7 +146,7 @@
         'baseline: ' + classicScore.passed + ' / ' + classicScore.total +
         '). ' + verdict;
       runBtn.disabled = false;
-      runBtn.textContent = '▶ Run the benchmark again';
+      runBtn.textContent = 'Run the benchmark again';
     });
   });
 })();

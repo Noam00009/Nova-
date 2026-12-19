@@ -4,42 +4,47 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus optional Nova v2, a real open-weight model (Qwen2.5-0.5B, Apache-2.0) that runs on your device, with web research via Wikipedia and DuckDuckGo.">
-<meta name="theme-color" content="#0b0e1a">
+<meta name="theme-color" content="#0a0c14">
 <title>Nova — a tiny AI in your browser</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Cpath d='M32 10l4.5 13.5L50 28l-13.5 4.5L32 46l-4.5-13.5L14 28l13.5-4.5z' fill='%237c9bff'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23b18cff'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236e8cff'/%3E%3Cstop offset='1' stop-color='%23a678ff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='15' fill='%230a0c14'/%3E%3Cpath d='M32 9l4.6 13.4L50 27l-13.4 4.6L32 45l-4.6-13.4L14 27l13.4-4.6z' fill='url(%23g)'/%3E%3Ccircle cx='47' cy='47' r='4' fill='%23a678ff'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <div class="app">
-  <aside class="sidebar" id="sidebar">
+  <aside class="sidebar" id="sidebar" aria-label="Nova settings and status">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">✦</span>
-      <div>
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5 12.6 8.4 17.5 10l-4.9 1.6L11 16.5 9.4 11.6 4.5 10l4.9-1.6Z" fill="currentColor" stroke="none"/><circle cx="18.2" cy="17.8" r="1.6" fill="currentColor" stroke="none"/></svg>
+      </span>
+      <div class="brand-text">
         <div class="brand-name">Nova</div>
         <div class="brand-tag">A tiny AI in your browser</div>
       </div>
     </div>
 
-    <button class="new-chat" id="newChatBtn" type="button">+ New chat</button>
+    <button class="btn btn-primary" id="newChatBtn" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      New chat
+    </button>
 
     <div class="side-section">
       <h2>Brain status</h2>
-      <div class="brain-card">
-        <div class="brain-row">
+      <div class="card">
+        <div class="status-row">
           <span class="dot" id="brainDot"></span>
           <span id="brainStatus">Waking up…</span>
         </div>
         <div class="progress" aria-hidden="true"><div class="progress-bar" id="trainBar"></div></div>
-        <canvas id="lossCanvas" width="220" height="44" aria-label="Training loss graph"></canvas>
-        <div class="brain-stats" id="brainStats"></div>
+        <canvas id="lossCanvas" width="440" height="88" aria-label="Training loss graph"></canvas>
+        <div class="stats" id="brainStats"></div>
       </div>
     </div>
 
     <div class="side-section">
       <h2>Nova v2 · real AI model</h2>
-      <div class="brain-card">
-        <p class="side-note" style="margin-top:0">
-          ✨ Load <strong>Qwen2.5-0.5B-Instruct</strong>, a real
+      <div class="card">
+        <p class="side-note lead">
+          Load <strong>Qwen2.5-0.5B-Instruct</strong>, a real
           open-weight AI model (Apache-2.0, by the Qwen team — Nova is
           the app around it). It downloads once
           (<strong>~500&nbsp;MB</strong>, best on Wi-Fi), is cached by
@@ -50,51 +55,71 @@
           English-first (Hebrew is much weaker), slower and less smart
           than Gemini — but free and private.
         </p>
-        <div class="brain-row" style="margin-top:10px">
+        <div class="status-row spaced">
           <span class="dot" id="v2Dot"></span>
           <span id="v2Status">Not loaded — Nova Classic is answering.</span>
         </div>
         <div class="progress" aria-hidden="true"><div class="progress-bar" id="v2Bar"></div></div>
-        <div class="brain-stats" id="v2Stats"></div>
-        <div class="v2-actions">
-          <button class="new-chat" id="v2LoadBtn" type="button">✨ Download &amp; load Nova v2 (~500 MB)</button>
-          <button class="new-chat v2-cancel" id="v2CancelBtn" type="button" hidden>Cancel download</button>
+        <div class="stats" id="v2Stats"></div>
+        <div class="actions">
+          <button class="btn btn-accent" id="v2LoadBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5"/><path d="M4.5 19.5h15"/></svg>
+            Download and load Nova v2 (~500 MB)
+          </button>
+          <button class="btn btn-ghost" id="v2CancelBtn" type="button" hidden>Cancel download</button>
         </div>
-        <p class="side-note"><a href="benchmark.html">🧪 Trace-jobs benchmark</a> —
-          can Nova v2 do Gemini's jobs in Trace? Run the test and compare.</p>
+        <a class="bench-link" href="benchmark.html">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 18a2 2 0 0 0 1.8 3h9.2a2 2 0 0 0 1.8-3l-4.9-9.3V3.5"/><path d="M7.5 15h9"/></svg>
+          <span><strong>Trace-jobs benchmark</strong><small>Can Nova v2 do Gemini’s jobs in Trace? Run the test and compare.</small></span>
+          <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
       </div>
     </div>
 
     <div class="side-section">
       <h2>Voice</h2>
-      <div class="brain-card">
-        <label class="voice-toggle" for="voiceToggle">
-          <input type="checkbox" id="voiceToggle">
-          <span>🎙️ Voice: JARVIS-style</span>
+      <div class="card">
+        <label class="toggle-row" for="voiceToggle">
+          <span class="toggle-text">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h3.5L12 18.5v-13L7.5 10H4Z"/><path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10"/></svg>
+            Voice: JARVIS-style
+          </span>
+          <input class="switch" type="checkbox" id="voiceToggle">
         </label>
-        <label class="voice-toggle" for="butlerToggle">
-          <input type="checkbox" id="butlerToggle">
-          <span>🎩 Butler phrasing when speaking</span>
+        <label class="toggle-row" for="butlerToggle">
+          <span class="toggle-text">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18.5h16M5 18.5a7 7 0 0 1 14 0"/><path d="M12 11.5V9M9.5 9h5"/></svg>
+            Butler phrasing when speaking
+          </span>
+          <input class="switch" type="checkbox" id="butlerToggle">
         </label>
-        <div class="v2-actions">
-          <button class="new-chat" id="voicePreviewBtn" type="button">▶ Hear the voice</button>
-          <button class="new-chat v2-cancel" id="voiceStopBtn" type="button" hidden>⏹ Stop speaking</button>
+        <div class="actions">
+          <button class="btn btn-ghost" id="voicePreviewBtn" type="button">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z"/></svg>
+            Hear the voice
+          </button>
+          <button class="btn btn-ghost" id="voiceStopBtn" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+            Stop speaking
+          </button>
         </div>
         <p class="side-note" id="voiceStatus">A refined British butler style, spoken by your
           device’s own voices — free, no API keys. It’s an imitation of
           the style, not the film voice. On iPhone, the British
-          “Daniel” voice sounds closest (Settings → Accessibility →
-          Spoken Content → Voices to download the enhanced version).</p>
+          “Daniel” voice sounds closest (Settings, Accessibility,
+          Spoken Content, Voices to download the enhanced version).</p>
       </div>
     </div>
 
     <div class="side-section">
       <h2>Creativity</h2>
-      <label class="slider-label" for="tempSlider">
-        <span>Careful</span><span>Wild</span>
-      </label>
-      <input type="range" id="tempSlider" min="0.3" max="1.2" step="0.05" value="0.7">
-      <p class="side-note">Controls how adventurous my neural network is when it writes stories.</p>
+      <div class="card">
+        <label class="slider-label" for="tempSlider">
+          <span>Careful</span><span>Wild</span>
+        </label>
+        <input type="range" id="tempSlider" min="0.3" max="1.2" step="0.05" value="0.7">
+        <p class="side-note">Controls how adventurous my neural network is when it writes stories.</p>
+      </div>
     </div>
 
     <div class="side-section side-foot">
@@ -113,10 +138,17 @@
 
   <main class="main">
     <header class="topbar">
-      <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">☰</button>
-      <div class="topbar-title">Nova <span class="pill">Classic + optional v2 model · web research · no API keys</span></div>
-      <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off">🔇</button>
-      <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">🗑</button>
+      <button class="icon-btn" id="menuBtn" type="button" aria-label="Open menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div class="topbar-title">
+        <span class="topbar-name">Nova</span>
+        <span class="pill">Classic + optional v2 model · web research · no API keys</span>
+      </div>
+      <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off"></button>
+      <button class="icon-btn" id="clearBtn" type="button" aria-label="Clear chat" title="Clear chat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h15M9.5 6V4.8A.8.8 0 0 1 10.3 4h3.4a.8.8 0 0 1 .8.8V6M6.5 6.5l.8 12.2A2 2 0 0 0 9.3 20.5h5.4a2 2 0 0 0 2-1.8l.8-12.2M10 10.5v6M14 10.5v6"/></svg>
+      </button>
     </header>
 
     <section class="chat" id="chat" aria-live="polite"></section>
@@ -124,11 +156,13 @@
     <div class="composer-wrap">
       <div class="suggestions" id="suggestions"></div>
       <form class="composer" id="composer">
-        <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send"></textarea>
-        <button class="mic-btn" id="micBtn" type="button" aria-label="Speak your question" title="Speak your question">🎤</button>
-        <button class="send-btn" id="sendBtn" type="submit" aria-label="Send">↑</button>
+        <textarea id="input" rows="1" placeholder="Ask Nova anything…" autocomplete="off" enterkeyhint="send" aria-label="Ask Nova anything"></textarea>
+        <button class="round-btn mic-btn" id="micBtn" type="button" aria-label="Speak your question" title="Speak your question"></button>
+        <button class="round-btn send-btn" id="sendBtn" type="submit" aria-label="Send">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+        </button>
       </form>
-      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia/DuckDuckGo. Voice uses your device’s built-in speech. It can be wrong — check important facts.</p>
+      <p class="composer-note">Nova’s brain runs on your device; research questions go to Wikipedia and DuckDuckGo. Voice uses your device’s built-in speech. It can be wrong — check important facts.</p>
     </div>
   </main>
 </div>

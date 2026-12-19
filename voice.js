@@ -111,11 +111,10 @@
     out = out.replace(/^\s*>\s?/gm, '');
     out = out.replace(/\|/g, ', ');
     // Nova's own source labels / parenthetical stage directions.
-    out = out.replace(/🌐\s*From (Wikipedia|DuckDuckGo):?/gi, '');
+    out = out.replace(/^From (Wikipedia|DuckDuckGo):?\s*/i, '');
     out = out.replace(/\((?:That came from|[^)]*your question was sent there[^)]*)\)/gi, ' ');
     // Emoji and pictographs (keep letters, numbers, basic punctuation).
-    out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ');
-    out = out.replace(/[✦✨🧠📚🌐🔗🎙️▶⏹]/g, ' ');
+    out = out.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu, ' ');
     // Symbols that read badly.
     out = out.replace(/&/g, ' and ')
              .replace(/%/g, ' percent')
