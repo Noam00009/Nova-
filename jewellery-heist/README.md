@@ -92,3 +92,21 @@ is unreachable, the game falls back to the built-in primitive characters.
   duffel sway; HUD toast/prompt smaller, landscape layout tuned.
 - Screenshot-verified headlessly (portrait + landscape) before shipping;
   FPS auto-degrade Ultra -> High -> Balanced unchanged.
+
+## Character studio (v=char1) — store deleted, character first
+
+The store scene, NPCs and gameplay HUD are deleted. The site is now a
+character studio: neutral cyclorama backdrop, key/fill/rim studio lighting,
+ground shadow, orbit drag + pinch/scroll zoom, close-up and turntable
+toggles, pistol and duffel toggles, and Idle/Walk/Run/Aim animation buttons
+(procedural world-space bone aiming).
+
+Characters are realistic rigged humans from the Microsoft Rocketbox avatar
+library (MIT licence, Copyright (c) 2020 Microsoft; keep the notice when
+redistributing), GLB conversions served by models.codelove.in:
+The Professional = Business Male 01 (black suit recoloured deep burgundy in
+the body texture, red tie kept), The Varsity = Male Adult 10 (red track
+jacket), The Drifter = Male Adult 12 (denim jacket). Candidates were
+screenshot-viewed front close-up before choosing; Polyfork low-poly cast
+rejected as too blocky. Rocketbox mocap clips use a different bone-axis
+convention than these GLB conversions, so animation is procedural for now.

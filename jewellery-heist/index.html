@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Jewellery Heist 3D — store scene</title>
-<meta name="description" content="An original real-time 3D browser mini game: a jewellery store, a character, weapons, glass cases and a getaway.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3Cpath d='M12 26 H52 M32 8 L24 26 L32 56 L40 26 L32 8' stroke='%23ffffff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=3d10">
+<title>Jewellery Heist — Character Studio</title>
+<meta name="description" content="Character-first rebuild: a studio viewer to perfect the protagonist before the store is rebuilt.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css?v=char1">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -15,89 +15,33 @@
 </script>
 </head>
 <body>
-<canvas id="game" aria-label="Jewellery Heist 3D game canvas"></canvas>
-<div id="crosshair" class="hidden" aria-hidden="true"></div>
-<div id="vignette" aria-hidden="true"></div>
-
-<div id="hud" class="hidden">
-  <div id="topbar">
-    <div id="loot">$0</div>
-    <div id="stars" aria-label="Wanted level"></div>
-    <div id="timerWrap"><div id="timer">2:00</div><div id="timerBar"><div id="timerFill"></div></div></div>
+<canvas id="game" aria-label="Character studio canvas"></canvas>
+<header id="title">
+  <h1>JEWELLERY HEIST</h1>
+  <p>Character studio — store deleted, character first</p>
+</header>
+<div id="loading">Loading character…</div>
+<nav id="controls" aria-label="Character controls">
+  <div class="group" role="group" aria-label="Choose character">
+    <button class="charBtn selected" data-char="0">The Professional</button>
+    <button class="charBtn" data-char="1">The Varsity</button>
+    <button class="charBtn" data-char="2">The Drifter</button>
   </div>
-  <div id="objective">
-    <div id="objectiveText">Smash the cases, grab the jewellery</div>
-    <div id="objectiveBar"><div id="objectiveFill"></div></div>
-    <div id="checklist"><span id="checkSmash"></span><span id="checkLoot"></span><span id="checkEscape"></span></div>
+  <div class="group" role="group" aria-label="Animation">
+    <button class="animBtn selected" data-anim="idle">Idle</button>
+    <button class="animBtn" data-anim="walk">Walk</button>
+    <button class="animBtn" data-anim="run">Run</button>
+    <button class="animBtn" data-anim="aim">Aim</button>
   </div>
-  <canvas id="minimap" width="150" height="104" aria-label="Store map"></canvas>
-  <div id="prompt" class="hidden"></div>
-  <div id="bagBox"><div id="bagLabel">DUFFEL $0 / $40,000</div><div id="bagBar"><div id="bagFill"></div></div></div>
-  <div id="lootPopups" aria-hidden="true"></div>
-  <div id="weaponBox">
-    <div id="weaponIcon" aria-hidden="true"></div>
-    <div id="weaponName">Pistol</div>
-    <div id="ammo">12 / 12</div>
-    <div id="ammoPips" aria-hidden="true"></div>
-    <div id="reloadHint"></div>
+  <div class="group" role="group" aria-label="Props and camera">
+    <button id="btnWeapon" class="toggle on">Pistol</button>
+    <button id="btnDuffel" class="toggle on">Duffel</button>
+    <button id="btnClose" class="toggle">Close-up</button>
+    <button id="btnSpin" class="toggle">Turntable</button>
   </div>
-  <div id="toast" class="hidden"></div>
-  <div id="joystick"><div id="stick"></div></div>
-  <div id="buttons">
-    <button id="btnWeapon" aria-label="Switch weapon">WEAPON</button>
-    <button id="btnReload" aria-label="Reload">RELOAD</button>
-    <button id="btnFire" aria-label="Fire">FIRE</button>
-  </div>
-  <div id="sysBtns">
-    <button id="btnPause" aria-label="Pause">II</button>
-    <button id="btnSound" aria-label="Toggle sound">Sound on</button>
-    <button id="btnQuality" aria-label="Toggle resolution quality">Ultra res</button>
-  </div>
-</div>
-
-<section id="menu">
-  <div class="panel">
-    <svg class="gem" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L54 25 L32 58 L10 25 Z" fill="#7fe7ff"/><path d="M10 25 H54 M32 6 L23 25 L32 58 L41 25 L32 6" stroke="#fff" stroke-width="2.5" fill="none"/></svg>
-    <h1>JEWELLERY<br><span>HEIST 3D</span></h1>
-    <p class="tag">One store. Three characters to choose from. Three weapons. Customers, a shop assistant and a security guard are inside. Smash the curved glass counters, fill your duffel bag, and get out the door before the lockdown timer ends.</p>
-    <div class="charSelect" role="group" aria-label="Choose your character">
-      <button class="charBtn selected" data-char="suit"><strong>The Professional</strong><span>Burgundy suit, duffel bag, pistol</span></button>
-      <button class="charBtn" data-char="varsity"><strong>The Varsity</strong><span>Green hoodie, trainers</span></button>
-      <button class="charBtn" data-char="denim"><strong>The Drifter</strong><span>Denim jacket, beard</span></button>
-    </div>
-    <button id="btnStart" class="primary" disabled>Loading real 3D characters...</button>
-    <div class="row">
-      <button id="btnQualityMenu">Resolution: Ultra</button>
-      <button id="btnSoundMenu">Sound: On</button>
-    </div>
-    <div class="how">
-      <p><strong>Phone:</strong> left thumb joystick to walk, drag on the right side to look and aim, hold FIRE to shoot.</p>
-      <p><strong>Keyboard and mouse:</strong> WASD or arrows to walk, hold and drag the mouse to aim, click to shoot, 1 / 2 / 3 or Q to switch weapon, R to reload, P to pause.</p>
-      <p>Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the glowing exit door. Shooting sets off the alarm and your wanted stars rise.</p>
-    </div>
-    <p id="loadNote" class="fine"></p>
-    <p class="fine">Original fan-made mini game with clothed 3D character models by Polyfork (CC BY 4.0). Nobody gets hurt, only glass. Customers flee and put their hands up; aim at the guard and he backs off.</p>
-  </div>
-</section>
-
-<section id="overlay" class="hidden">
-  <div class="panel small">
-    <h2 id="overlayTitle">Paused</h2>
-    <p id="overlayText"></p>
-    <button id="btnResume" class="primary">Resume</button>
-    <button id="btnRestart">Restart</button>
-  </div>
-</section>
-
-<script type="module" src="game.js?v=3d10"></script>
-<script>
-setTimeout(function(){
-  var b=document.getElementById('btnStart');
-  if(b && b.disabled){
-    b.textContent='Still loading... check your connection';
-    document.getElementById('loadNote').textContent='The 3D engine and real character models load from a CDN. If this stays stuck, refresh or try a newer browser.';
-  }
-},14000);
-</script>
+  <p id="hint">Drag to orbit · pinch or scroll to zoom</p>
+  <p id="credit">Characters: Microsoft Rocketbox avatar library (MIT, © 2020 Microsoft), converted GLB via models.codelove.in. Original studio scene, no game assets.</p>
+</nav>
+<script type="module" src="game.js?v=char1"></script>
 </body>
 </html>
