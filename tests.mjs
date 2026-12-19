@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const {
   NovaBrain, FUN_FACTS, evaluateMath, research, parseResearchIntent,
   cleanResearchQuery, escapeHtml, isPlaceQuestion, parseFollowUp,
-  scoreResearchCandidate, shapeResearchAnswer
+  isHebrewText, scoreResearchCandidate, shapeResearchAnswer
 } = require(join(here, 'brain.js'));
 
 let passed = 0;
@@ -1087,6 +1087,66 @@ console.log('Search routing + v2 gibberish guard (screenshot regression)');
   check('persistent gibberish -> honest fallback, never shown',
     badReply.source !== 'v2' && !/4479/.test(badReply.text) &&
     badReply.text.length > 10);
+}
+
+console.log('English-only by design (Hebrew out of scope)');
+{
+  const hebrewQ = 'מה שלומך היום?';
+  check('Hebrew script is detected, English is not',
+    isHebrewText(hebrewQ) && isHebrewText('שלום, מה קורה?') &&
+    !isHebrewText('How are you today?') &&
+    !isHebrewText('What is Hebrew?'));
+  const syncReply = new NovaBrain().reply(hebrewQ);
+  check('Hebrew input gets a polite English-only note (sync)',
+    /English only by design/.test(syncReply.text) &&
+    /ask me in English/i.test(syncReply.text) &&
+    !/[\u0590-\u05FF]/.test(syncReply.text));
+  check('English question about Hebrew still answered in English',
+    /Semitic language/.test(
+      new NovaBrain().reply('what is hebrew?').text));
+
+  let hebrewFetchCalls = 0;
+  let hebrewV2Calls = 0;
+  const hebrewBrain = new NovaBrain({
+    fetch: async () => { hebrewFetchCalls++; throw new Error('offline'); },
+    v2: {
+      isLoaded: () => true,
+      generate: async () => {
+        hebrewV2Calls++;
+        return { text: 'broken hebrew guess', tokens: 1, seconds: 0.1 };
+      }
+    }
+  });
+  const asyncReply = await hebrewBrain.replyAsync(hebrewQ);
+  check('Hebrew input never researches or calls v2 (async)',
+    /English only by design/.test(asyncReply.text) &&
+    hebrewFetchCalls === 0 && hebrewV2Calls === 0);
+
+  check('both v2 system prompts require English replies',
+    /Always reply in English/.test(
+      V2.systemPromptFor('SmolLM2-135M-Instruct')) &&
+    /Always reply in English/.test(
+      V2.systemPromptFor('Qwen2.5-0.5B-Instruct')) &&
+    /English-only by design/.test(
+      V2.systemPromptFor('Qwen2.5-0.5B-Instruct')));
+
+  const benchHtml = readFileSync(join(here, 'benchmark.html'), 'utf8');
+  const readme = readFileSync(join(here, 'README.md'), 'utf8');
+  check('benchmark rubric is English-only, Hebrew out of scope',
+    /English-only/.test(benchHtml) &&
+    /Hebrew is out of scope/.test(benchHtml) &&
+    /accuracy, completeness and format in English/.test(benchHtml) &&
+    !/in English <em>and<\/em> Hebrew/.test(benchHtml) &&
+    !/repeat with a\s+Hebrew lesson/.test(benchHtml));
+  check('README replacement rule is English-only',
+    /Gemini comparison protocol \(English-only\)/.test(readme) &&
+    /Hebrew is out of scope/.test(readme) &&
+    /accuracy, completeness\s+and format in English/.test(readme) &&
+    !/Hebrew is much/.test(readme));
+  const indexHtml = readFileSync(join(here, 'index.html'), 'utf8');
+  check('UI copy says English-only by design, no Hebrew-weak caveat',
+    /English-only by design/.test(indexHtml) &&
+    !/Hebrew is much weaker/.test(indexHtml + readme));
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

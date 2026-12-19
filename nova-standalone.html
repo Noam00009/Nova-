@@ -756,7 +756,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           and it will not auto-load again. If a load ever crashes
           the tab, Nova notices on the next open and stays in
           Classic mode instead of crash-looping. On iPhone it uses
-          the safest single-thread CPU path — slow, but it loads. Text only, English-first (Hebrew is much weaker),
+          the safest single-thread CPU path — slow, but it loads. Text only and English-only by design,
           slower and less smart than Gemini — but free and private.
         </p>
         <div class="status-row spaced">
@@ -1758,6 +1758,27 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       state.factRounds = (state.factRounds || 0) + 1;
     }
     return FUN_FACTS[state.factOrder[state.factIndex++]];
+  }
+
+  // Nova is English-only by design (owner's decision, 2026-12-19):
+  // Hebrew is out of scope, so Hebrew-script input gets a polite
+  // English note instead of broken Hebrew from a tiny model.
+  function isHebrewText(input) {
+    var text = String(input || '');
+    var hebrew = (text.match(/[\u0590-\u05FF]/g) || []).length;
+    if (hebrew < 2) return false;
+    var letters = (text.match(/[A-Za-z\u0590-\u05FF]/g) || []).length;
+    return letters > 0 && hebrew / letters >= 0.3;
+  }
+
+  function englishOnlyReply() {
+    return {
+      text: 'I work in English only by design, so I can\'t answer ' +
+        'in Hebrew properly. Please ask me in English and I\'ll ' +
+        'help right away.',
+      source: 'chat',
+      sources: []
+    };
   }
 
   // Returns { text, source: 'chat' } for conversational input, else null.
@@ -2765,6 +2786,10 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     var onToken = options && options.onToken;
     if (!text) return Promise.resolve(this.reply(text));
 
+    // English-only by design: Hebrew input gets a polite English
+    // note — never research, never the tiny model guessing Hebrew.
+    if (isHebrewText(text)) return Promise.resolve(englishOnlyReply());
+
     // 0. Short follow-ups ("the place", "tell me more") use the last
     //    research topic — they must never fall through to the tiny
     //    neural net, which would answer with word salad.
@@ -2893,6 +2918,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     if (!text) {
       return { text: 'Say something and I\'ll do my best to answer.', source: 'knowledge' };
     }
+    if (isHebrewText(text)) return englishOnlyReply();
 
     // 1. Conversation first (smalltalk never researches, never salads).
     this.knowledge.chatState.name = this.knowledge.memory.name;
@@ -2975,6 +3001,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     needsSourcedAnswer: needsSourcedAnswer,
     isRelevantResearchResult: isRelevantResearchResult,
     parseFollowUp: parseFollowUp,
+    isHebrewText: isHebrewText,
+    englishOnlyReply: englishOnlyReply,
     scoreResearchCandidate: scoreResearchCandidate,
     shapeResearchAnswer: shapeResearchAnswer
   };
@@ -3003,13 +3031,14 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
  *     q4f16 112 MB / q8 131 MB. The earlier 360M phone model
  *     (275 MB) OOM-crashed iPhone Safari ("A problem repeatedly
  *     occurred"), so phones get the tiny model: weaker, but it
- *     loads and chats instead of killing the tab. English-first;
- *     Hebrew is weak. iOS uses single-thread WASM (safest backend;
+ *     loads and chats instead of killing the tab. English-only
+ *     by design (Hebrew is out of scope). iOS uses single-thread
+ *     WASM (safest backend;
  *     iOS WebGPU is new/fragile), capped generation + context.
  *   Desktop: Qwen2.5-0.5B-Instruct (Qwen team, Apache-2.0) —
  *     q4f16 483 MB / q8 512 MB. Qwen has no smaller usable quant
  *     (its q4 build is 786 MB, larger than q4f16), and it follows
- *     instructions / multilingual prompts better where memory allows.
+ *     instructions / English prompts better where memory allows.
  * plus a few MB of tokenizer/config files.
  *
  * Crash-loop guard: before a load starts we write a timestamped
@@ -3047,8 +3076,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     // phone prompt to two short sentences.
     if (modelName && /SmolLM2-135M/i.test(modelName)) {
       return 'You are Nova, a friendly AI assistant (' + modelName +
-        '). Answer the user directly, briefly and clearly. ' +
-        'If you do not know, say so. Never invent facts.';
+        '). Always reply in English. Answer directly, briefly ' +
+        'and clearly. If you do not know, say so. Never invent facts.';
     }
     return 'You are Nova, a friendly AI assistant running entirely ' +
       'inside the user\'s browser (your model is the open-weight ' +
@@ -3060,7 +3089,10 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       'are not Gemini, ChatGPT or Muse — never claim to be. You ' +
       'have no internet access in this mode and your knowledge may ' +
       'be out of date; for current facts, suggest the user ask ' +
-      'Nova to search, which researches Wikipedia with sources.';
+      'Nova to search, which researches Wikipedia with sources. ' +
+      'Always reply in English: Nova is English-only by design, ' +
+      'so if the user writes in Hebrew or another language, ' +
+      'politely ask them to ask in English instead.';
   }
 
   var SYSTEM_PROMPT = systemPromptFor(MODEL_NAME);

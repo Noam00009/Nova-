@@ -143,7 +143,7 @@ v2 with conversation history the moment it is ready.
 - **Desktop: Qwen2.5-0.5B-Instruct** (Qwen team, Apache-2.0) —
   q4f16 **~495 MB**, q8 ~524 MB. Qwen has no smaller usable quant
   (its q4 build is 786 MB, larger than q4f16), and it follows
-  instructions and multilingual prompts better where memory allows.
+  instructions and English prompts better where memory allows.
 
 - **Opt-out, failure and crash-loop handling:** cancelling the
   download or turning v2 off stores an explicit opt-out. Before a
@@ -172,10 +172,12 @@ v2 with conversation history the moment it is ready.
   already OOM-crashed iPhone Safari once, and no crash-risk
   regression is worth a slightly smarter phone brain.
 - **Honest limits vs Gemini:** 0.135–0.5B parameters vs Gemini's far
-  larger scale. Text only, English-first — **Hebrew is much
-  weaker**, especially on the phone model — slower, shallower
-  reasoning, frozen knowledge, can hallucinate. A real model, not a
-  Gemini equal.
+  larger scale. Text only and **English-only by design** — Hebrew
+  is out of scope (owner's decision, 2026-12-19) and Nova does not
+  claim to support it; Hebrew input gets a polite English note
+  asking the user to ask in English. Slower, shallower reasoning,
+  frozen knowledge, can hallucinate. A real model, not a Gemini
+  equal.
 
 ### The Trace-jobs benchmark (`benchmark.html`)
 
@@ -187,14 +189,15 @@ outputs with timing, automated pass/fail checks (format, grounding,
 no invented homework), and the Nova Classic extractive baseline for
 comparison.
 
-**Gemini comparison protocol:** run the same transcript through Trace
-so Gemini produces the same six outputs, score both 1–5 on accuracy,
-completeness, format, Hebrew (repeat with a Hebrew lesson), speed and
-cost. **Replace Gemini only if** v2 passes the automated checks,
-scores within ~1 point of Gemini on accuracy/completeness in English
-*and* Hebrew, and runs acceptably on a normal phone. Until then,
-Gemini stays in Trace and v2 is the free, private, instant layer.
-This build does not modify Trace.
+**Gemini comparison protocol (English-only):** run the same
+transcript through Trace so Gemini produces the same six outputs,
+score both 1–5 on accuracy, completeness, format, speed and cost.
+Hebrew is out of scope by the owner's decision (2026-12-19) and is
+not scored. **Replace Gemini only if** v2 passes the automated
+checks, scores within ~1 point of Gemini on accuracy, completeness
+and format in English, and runs acceptably on a normal phone. Until
+then, Gemini stays in Trace and v2 is the free, private, instant
+layer. This build does not modify Trace.
 
 
 ## JARVIS-style voice
@@ -310,5 +313,5 @@ on reload.
 2. Attention instead of concatenated embeddings — the core idea behind
    transformers, at toy scale
 3. Save the trained weights to `localStorage` so it doesn't retrain
-4. More knowledge: countries, elements, famous people, Hebrew phrases
+4. More knowledge: countries, elements, famous people (English only)
 5. ~~Voice input/output with the browser's built-in speech APIs~~ — done: JARVIS-style voice (see above)

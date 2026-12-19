@@ -14,13 +14,14 @@
  *     q4f16 112 MB / q8 131 MB. The earlier 360M phone model
  *     (275 MB) OOM-crashed iPhone Safari ("A problem repeatedly
  *     occurred"), so phones get the tiny model: weaker, but it
- *     loads and chats instead of killing the tab. English-first;
- *     Hebrew is weak. iOS uses single-thread WASM (safest backend;
+ *     loads and chats instead of killing the tab. English-only
+ *     by design (Hebrew is out of scope). iOS uses single-thread
+ *     WASM (safest backend;
  *     iOS WebGPU is new/fragile), capped generation + context.
  *   Desktop: Qwen2.5-0.5B-Instruct (Qwen team, Apache-2.0) —
  *     q4f16 483 MB / q8 512 MB. Qwen has no smaller usable quant
  *     (its q4 build is 786 MB, larger than q4f16), and it follows
- *     instructions / multilingual prompts better where memory allows.
+ *     instructions / English prompts better where memory allows.
  * plus a few MB of tokenizer/config files.
  *
  * Crash-loop guard: before a load starts we write a timestamped
@@ -58,8 +59,8 @@
     // phone prompt to two short sentences.
     if (modelName && /SmolLM2-135M/i.test(modelName)) {
       return 'You are Nova, a friendly AI assistant (' + modelName +
-        '). Answer the user directly, briefly and clearly. ' +
-        'If you do not know, say so. Never invent facts.';
+        '). Always reply in English. Answer directly, briefly ' +
+        'and clearly. If you do not know, say so. Never invent facts.';
     }
     return 'You are Nova, a friendly AI assistant running entirely ' +
       'inside the user\'s browser (your model is the open-weight ' +
@@ -71,7 +72,10 @@
       'are not Gemini, ChatGPT or Muse — never claim to be. You ' +
       'have no internet access in this mode and your knowledge may ' +
       'be out of date; for current facts, suggest the user ask ' +
-      'Nova to search, which researches Wikipedia with sources.';
+      'Nova to search, which researches Wikipedia with sources. ' +
+      'Always reply in English: Nova is English-only by design, ' +
+      'so if the user writes in Hebrew or another language, ' +
+      'politely ask them to ask in English instead.';
   }
 
   var SYSTEM_PROMPT = systemPromptFor(MODEL_NAME);

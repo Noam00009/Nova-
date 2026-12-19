@@ -873,6 +873,27 @@
     return FUN_FACTS[state.factOrder[state.factIndex++]];
   }
 
+  // Nova is English-only by design (owner's decision, 2026-12-19):
+  // Hebrew is out of scope, so Hebrew-script input gets a polite
+  // English note instead of broken Hebrew from a tiny model.
+  function isHebrewText(input) {
+    var text = String(input || '');
+    var hebrew = (text.match(/[\u0590-\u05FF]/g) || []).length;
+    if (hebrew < 2) return false;
+    var letters = (text.match(/[A-Za-z\u0590-\u05FF]/g) || []).length;
+    return letters > 0 && hebrew / letters >= 0.3;
+  }
+
+  function englishOnlyReply() {
+    return {
+      text: 'I work in English only by design, so I can\'t answer ' +
+        'in Hebrew properly. Please ask me in English and I\'ll ' +
+        'help right away.',
+      source: 'chat',
+      sources: []
+    };
+  }
+
   // Returns { text, source: 'chat' } for conversational input, else null.
   // `state` carries { name, counters } so variants rotate and the
   // user's name is used when known.
@@ -1878,6 +1899,10 @@
     var onToken = options && options.onToken;
     if (!text) return Promise.resolve(this.reply(text));
 
+    // English-only by design: Hebrew input gets a polite English
+    // note — never research, never the tiny model guessing Hebrew.
+    if (isHebrewText(text)) return Promise.resolve(englishOnlyReply());
+
     // 0. Short follow-ups ("the place", "tell me more") use the last
     //    research topic — they must never fall through to the tiny
     //    neural net, which would answer with word salad.
@@ -2006,6 +2031,7 @@
     if (!text) {
       return { text: 'Say something and I\'ll do my best to answer.', source: 'knowledge' };
     }
+    if (isHebrewText(text)) return englishOnlyReply();
 
     // 1. Conversation first (smalltalk never researches, never salads).
     this.knowledge.chatState.name = this.knowledge.memory.name;
@@ -2088,6 +2114,8 @@
     needsSourcedAnswer: needsSourcedAnswer,
     isRelevantResearchResult: isRelevantResearchResult,
     parseFollowUp: parseFollowUp,
+    isHebrewText: isHebrewText,
+    englishOnlyReply: englishOnlyReply,
     scoreResearchCandidate: scoreResearchCandidate,
     shapeResearchAnswer: shapeResearchAnswer
   };
