@@ -6,7 +6,7 @@
 <title>Jewellery Heist 3D — store scene</title>
 <meta name="description" content="An original real-time 3D browser mini game: a jewellery store, a character, weapons, glass cases and a getaway.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3Cpath d='M12 26 H52 M32 8 L24 26 L32 56 L40 26 L32 8' stroke='%23ffffff' stroke-width='2.5' fill='none'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=3d2">
+<link rel="stylesheet" href="styles.css?v=3d3">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -26,10 +26,11 @@
     <div id="timer">2:00</div>
   </div>
   <div id="objective">
-    <div id="objectiveTitle">The job</div>
     <div id="objectiveText">Smash the cases, grab the jewellery</div>
     <div id="objectiveBar"><div id="objectiveFill"></div></div>
   </div>
+  <canvas id="minimap" width="150" height="104" aria-label="Store map"></canvas>
+  <div id="prompt" class="hidden"></div>
   <div id="weaponBox">
     <div id="weaponName">Pistol</div>
     <div id="ammo">12 / 12</div>
@@ -53,7 +54,7 @@
   <div class="panel">
     <svg class="gem" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 L54 25 L32 58 L10 25 Z" fill="#7fe7ff"/><path d="M10 25 H54 M32 6 L23 25 L32 58 L41 25 L32 6" stroke="#fff" stroke-width="2.5" fill="none"/></svg>
     <h1>JEWELLERY<br><span>HEIST 3D</span></h1>
-    <p class="tag">One store. One character. Three weapons. Customers, a shop assistant and a security guard are inside. Smash the glass cases, grab the jewellery, and get out the door before the lockdown timer ends.</p>
+    <p class="tag">One store. One character. Three weapons. Customers, a shop assistant and a security guard are inside. Smash the curved glass counters, fill your duffel bag, and get out the door before the lockdown timer ends.</p>
     <button id="btnStart" class="primary" disabled>Loading 3D store...</button>
     <div class="row">
       <button id="btnQualityMenu">Resolution: Ultra</button>
@@ -64,6 +65,7 @@
       <p><strong>Keyboard and mouse:</strong> WASD or arrows to walk, hold and drag the mouse to aim, click to shoot, 1 / 2 / 3 or Q to switch weapon, R to reload, P to pause.</p>
       <p>Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the glowing exit door. Shooting sets off the alarm and your wanted stars rise.</p>
     </div>
+    <p id="loadNote" class="fine"></p>
     <p class="fine">Original fan-made mini game. Nobody gets hurt, only glass. Customers flee and put their hands up; aim at the guard and he backs off.</p>
   </div>
 </section>
@@ -77,7 +79,7 @@
   </div>
 </section>
 
-<script type="module" src="game.js?v=3d2"></script>
+<script type="module" src="game.js?v=3d3"></script>
 <script>
 setTimeout(function(){
   var b=document.getElementById('btnStart');
