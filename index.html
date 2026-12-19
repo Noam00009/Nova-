@@ -44,7 +44,7 @@
       <h2>Nova v2 · real AI model</h2>
       <div class="card">
         <p class="side-note lead">
-          Load <strong>Qwen2.5-0.5B-Instruct</strong>, a real
+          Nova's real AI brain: <strong>Qwen2.5-0.5B-Instruct</strong>, a real
           open-weight AI model (Apache-2.0, by the Qwen team — Nova is
           the app around it). It downloads once
           (<strong>~500&nbsp;MB</strong>, best on Wi-Fi), is cached by
@@ -67,6 +67,7 @@
             Download and load Nova v2 (~500 MB)
           </button>
           <button class="btn btn-ghost" id="v2CancelBtn" type="button" hidden>Cancel download</button>
+          <button class="btn btn-ghost" id="v2OffBtn" type="button" hidden>Turn off Nova v2 (stop auto-loading)</button>
         </div>
         <a class="bench-link" href="benchmark.html">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5h5M10.5 3.5v5.2L5.6 18a2 2 0 0 0 1.8 3h9.2a2 2 0 0 0 1.8-3l-4.9-9.3V3.5"/><path d="M7.5 15h9"/></svg>
@@ -150,7 +151,7 @@
       </div>
         <div class="topbar-text">
           <span class="topbar-name">Nova</span>
-          <span class="pill">Classic + optional v2 model · web research · no API keys</span>
+          <span class="pill" id="modePill">Classic mode · real AI brain not loaded yet</span>
         </div>
       </div>
       <button class="icon-btn" id="voiceHeaderBtn" type="button" aria-label="Toggle JARVIS-style voice" aria-pressed="false" title="JARVIS-style voice on/off"></button>

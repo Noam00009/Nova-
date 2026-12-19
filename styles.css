@@ -652,3 +652,28 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     animation: none !important;
   }
 }
+
+/* ---------- First-run real-brain card ---------- */
+.brain-card {
+  margin: 26px auto 4px; max-width: 560px; text-align: left;
+  background: var(--panel); border: 1px solid rgba(217, 119, 60, .35);
+  border-radius: var(--r-lg); padding: 20px 22px;
+  box-shadow: var(--shadow);
+}
+.brain-card h2 {
+  font-size: 18px; font-weight: 750; letter-spacing: -.01em;
+  margin: 0 0 8px; display: flex; align-items: center; gap: 9px;
+}
+.brain-card h2 svg { width: 20px; height: 20px; color: var(--accent-2); flex: 0 0 20px; }
+.brain-card p { font-size: 14px; line-height: 1.6; margin: 0 0 14px; }
+.brain-card .brain-card-status { font-size: 13px; font-weight: 650; color: var(--muted); margin: 12px 0 0; }
+.brain-card .progress { margin: 10px 0 2px; }
+.brain-card .btn { width: 100%; justify-content: center; min-height: 48px; font-size: 15px; }
+.brain-card.loaded { border-color: rgba(15, 118, 110, .45); }
+.pill.v2-on { color: #0f766e; border-color: rgba(15, 118, 110, .45); background: rgba(204, 251, 241, .7); }
+.pill.v2-loading { color: var(--accent); }
+.source-tag[data-source="chat"] svg { color: var(--accent-2); }
+@media (max-width: 560px) {
+  .pill { display: block; font-size: 10.5px; padding: 2px 8px; }
+  .brain-card { padding: 17px 18px; }
+}

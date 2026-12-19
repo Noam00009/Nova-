@@ -28,9 +28,14 @@
   var SYSTEM_PROMPT =
     'You are Nova, a friendly AI assistant running entirely inside the ' +
     'user\'s browser (your model is the open-weight Qwen2.5-0.5B-Instruct). ' +
-    'Answer helpfully and concisely. Be honest about uncertainty: if you ' +
-    'do not know something, say so instead of inventing facts. You have ' +
-    'no internet access in this mode and your knowledge may be out of date.';
+    'Chat like a person: warm, natural and concise, not like an ' +
+    'encyclopedia. Remember the conversation so far and answer ' +
+    'follow-ups in context. Be honest about uncertainty: if you do ' +
+    'not know something, say so instead of inventing facts. You are ' +
+    'not human, and you are not Gemini, ChatGPT or Muse — never claim ' +
+    'to be. You have no internet access in this mode and your ' +
+    'knowledge may be out of date; for current facts, suggest the ' +
+    'user ask Nova to search, which researches Wikipedia with sources.';
 
   /* ---------------------------------------------------------------- *
    * Device detection (pure logic, unit-tested)
@@ -90,6 +95,26 @@
       }
       return caps;
     }).catch(function () { return caps; });
+  }
+
+
+  /* ---------------------------------------------------------------- *
+   * Auto-load preference (pure logic, unit-tested with fake storage)
+   * Once the user downloads v2, remember it: on return visits the
+   * cached model loads automatically. Turning v2 off (or cancelling
+   * the first download) stores 'off' so Nova never nags or surprises.
+   * ---------------------------------------------------------------- */
+  var PREF_KEY = 'nova-v2-autoload';
+  function shouldAutoLoad(storage) {
+    try {
+      return !!storage && storage.getItem(PREF_KEY) === 'on';
+    } catch (e) { return false; }
+  }
+  function setAutoLoadPreference(storage, on) {
+    try {
+      if (storage) storage.setItem(PREF_KEY, on ? 'on' : 'off');
+    } catch (e) { /* private mode etc. — preference just won't stick */ }
+    return !!on;
   }
 
   /* ---------------------------------------------------------------- *
@@ -228,7 +253,7 @@
 
   function chatMessages(history, userText) {
     var messages = [{ role: 'system', content: SYSTEM_PROMPT }];
-    (history || []).slice(-8).forEach(function (m) {
+    (history || []).slice(-16).forEach(function (m) {
       messages.push({ role: m.role, content: m.content });
     });
     messages.push({ role: 'user', content: userText });
@@ -530,6 +555,9 @@
     cancelLoad: cancelLoad,
     generate: generate,
     chatMessages: chatMessages,
+    PREF_KEY: PREF_KEY,
+    shouldAutoLoad: shouldAutoLoad,
+    setAutoLoadPreference: setAutoLoadPreference,
     isLoaded: isLoaded,
     getStatus: getStatus,
     getPlan: getPlan,

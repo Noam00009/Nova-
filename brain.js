@@ -726,6 +726,7 @@
     cell: 'A cell is the smallest unit of life. Your body is made of trillions of cells, each doing a specialised job.',
     virus: 'A virus is a tiny particle that can only reproduce by infecting a living cell and using it to make copies of itself.',
     bacteria: 'Bacteria are single-celled microorganisms. Most are harmless or helpful; a few cause disease.',
+    'sky blue': 'The sky looks blue because air molecules scatter short blue wavelengths of sunlight in all directions (Rayleigh scattering) much more than other colours, so blue light reaches your eyes from everywhere in the sky.',
     rainbow: 'A rainbow appears when sunlight is split into colours by raindrops in the air, acting like tiny prisms.',
     seasons: 'Seasons happen because Earth\'s axis is tilted. As Earth orbits the Sun, each hemisphere takes turns leaning toward the Sun, changing sunlight and temperature.',
     tide: 'Tides are the regular rise and fall of sea level, mainly caused by the Moon\'s gravity pulling on Earth\'s oceans.',
@@ -803,6 +804,201 @@
   /* ------------------------------------------------------------------ *
    * 6. The knowledge & reasoning layer
    * ------------------------------------------------------------------ */
+
+  /* ------------------------------------------------------------------ *
+   * 5b. Conversational layer (smalltalk)
+   * ------------------------------------------------------------------ *
+   * Greetings, feelings, opinions and other human chat must feel like
+   * talking to an AI, not like querying an encyclopedia. These replies
+   * are instant, local, varied (rotating variants), name- and
+   * time-aware, and must NEVER trigger web research. ("What's up"
+   * once researched Wikipedia and returned an SNL sketch article.)
+   */
+  function dayPart(date) {
+    var h = (date || new Date()).getHours();
+    if (h < 5) return 'night';
+    if (h < 12) return 'morning';
+    if (h < 18) return 'afternoon';
+    return 'evening';
+  }
+
+  // Returns { text, source: 'chat' } for conversational input, else null.
+  // `state` carries { name, counters } so variants rotate and the
+  // user's name is used when known.
+  function conversationalReply(rawInput, state) {
+    state = state || {};
+    state.counters = state.counters || {};
+    var name = state.name ? ', ' + state.name : '';
+    var text = String(rawInput || '').trim();
+    var lower = text.toLowerCase().replace(/[?!.\s]+$/g, '').trim();
+    if (!lower) return null;
+    function pick(key, variants) {
+      var i = state.counters[key] || 0;
+      state.counters[key] = i + 1;
+      return { text: variants[i % variants.length], source: 'chat' };
+    }
+    var part = dayPart(state.now);
+
+    // "What's up" and friends — the original bug report.
+    if (/^(?:hey|hi|hello|yo)?[,.!]?\s*(?:what'?s up|whats up|wassup|sup|what'?s new|what'?s happening|what'?s going on|how'?s it going|how'?s life|how are things|how'?s your day(?: going)?)$/.test(lower)) {
+      return pick('whatsup', [
+        'Not much' + name + ' — just here in your browser, ready to chat. What\'s up with you?',
+        'All quiet on my side of the screen. What are we getting into today' + name + '?',
+        'Same as always: thinking small thoughts at high speed. How about you?',
+        'Hey' + name + '. Nothing exploded, which counts as a good day for a tiny AI. What\'s on your mind?'
+      ]);
+    }
+    if (/^(?:how are you(?: doing| feeling)?|how do you feel|are you (?:ok|okay|alright|well)|how'?s it hanging)$/.test(lower)) {
+      return pick('howareyou', [
+        'Running smoothly, thanks' + name + ' — every neuron on this device is behaving. How are you doing?',
+        'I\'m good. No servers to crash, no keys to expire — a very low-stress existence. How about you?',
+        'Functioning within normal parameters, which for me is a great day. How are you?'
+      ]);
+    }
+    if (/^(?:hi|hello|hey|yo|hola|shalom|good (?:morning|afternoon|evening|night)|morning|afternoon|evening)(?: there| nova| friend)?$/.test(lower)) {
+      var hello = part === 'morning' ? 'Good morning'
+        : part === 'afternoon' ? 'Good afternoon'
+        : part === 'evening' ? 'Good evening' : 'Hello';
+      return pick('greeting', [
+        hello + name + '. I\'m Nova. What shall we talk about?',
+        'Hey' + name + '. Good to see you. Ask me anything, or just chat.',
+        hello + name + ' — Nova at your service. What can I do for you?'
+      ]);
+    }
+    if (/^(?:thanks|thank you|thx|cheers|appreciated|many thanks)(?: nova| so much| a lot)?$/.test(lower)) {
+      return pick('thanks', [
+        'Any time' + name + '. That\'s literally what I\'m here for.',
+        'You\'re welcome. What\'s next?',
+        'Glad it helped. Keep the questions coming.'
+      ]);
+    }
+    if (/^(?:bye|goodbye|see you(?: later| soon)?|good night|gtg|got to go|i have to go)$/.test(lower)) {
+      return pick('bye', [
+        'See you later' + name + '. I\'ll be right here in your browser.',
+        'Goodbye' + name + ' — come back whenever. I don\'t sleep, I just wait.',
+        'Later' + name + '. Take care out there in the physical world.'
+      ]);
+    }
+    if (/^(?:cool|nice|awesome|great|wow|amazing|interesting|lol|haha+|ha|funny|ok|okay|sure|yes|yeah|yep|no|nope|right|exactly|true|fair enough|sounds good|got it|i see|oh|ah|hmm+|really|seriously|no way)$/.test(lower)) {
+      return pick('ack', [
+        'Right? What else is on your mind' + name + '?',
+        'Ha — glad that landed. Want to keep going?',
+        'Exactly. So, what\'s next?',
+        'I know. Anyway — ask me something else, or just keep chatting.'
+      ]);
+    }
+    if (/^(?:who|what) are you$/.test(lower) || /^what'?s your name$/.test(lower) ||
+        /^tell me about yourself$/.test(lower)) {
+      return pick('identity', [
+        'I\'m Nova — an AI that lives in your browser. My Classic brain is a tiny neural network written from scratch, and if you download Nova v2, a real open-weight model (Qwen2.5-0.5B) runs on your device too. No API keys either way. I\'m not human, and I\'m not Gemini or Muse — I\'m smaller, and I\'ll tell you when I don\'t know something.'
+      ]);
+    }
+    if (/^(?:what can you do|what do you do|your (?:abilities|features|skills)|help|what should i ask(?: you)?)$/.test(lower)) {
+      return pick('abilities', [
+        'Plenty. Chat with me, ask questions, get maths done exactly, convert units, hear a joke, or have me research a topic on Wikipedia with sources. For real AI answers, download Nova v2 from the card on the home screen — it runs on your device, free, no API key. Try "explain gravity", "search for Marie Curie", or just tell me how your day is going.'
+      ]);
+    }
+    if (/^(?:are you (?:a )?(?:real|human|alive|conscious|sentient|an ai|a robot)|do you have feelings)$/.test(lower)) {
+      return pick('real', [
+        'Real software, not a human. I\'m code running in your browser — a small neural network, hand-written knowledge, and optionally a real open model on your device. No feelings, but I\'m built to be helpful and honest.'
+      ]);
+    }
+    if (/^(?:who (?:made|created|built) you|where do you live|how old are you)$/.test(lower)) {
+      return pick('origin', [
+        'I was written from scratch as a learning project, and I live right here in this browser tab — my brain runs on your device, not on a server. That\'s why I work with no API keys and no account.'
+      ]);
+    }
+    if (/(?:tell me|say) (?:a |another )?joke|make me laugh/.test(lower)) {
+      return null; // Knowledge layer owns jokes (rotating list).
+    }
+    // Opinions and preferences: chat like a person, honestly.
+    var fav = lower.match(/^what(?:'s| is) your favou?rite ([a-z ]+)$/);
+    if (fav) {
+      var favAnswers = {
+        color: 'Coral fading into violet — have you seen my orb? I\'m biased, obviously.',
+        colour: 'Coral fading into violet — have you seen my orb? I\'m biased, obviously.',
+        food: 'I don\'t eat, but if I could, I\'d start with whatever smells best in a bakery. Bread seems to make humans very happy.',
+        movie: 'I have a soft spot for films about robots learning to be helpful. No reason.',
+        film: 'I have a soft spot for films about robots learning to be helpful. No reason.',
+        song: 'Something with a good beat and a British butler voice over it. Very specific taste.',
+        music: 'Something with a good beat and a British butler voice over it. Very specific taste.',
+        animal: 'Owls. Big eyes, quiet, up all night thinking. We have a lot in common.',
+        book: 'Any book that teaches me new words. My vocabulary is small, so every page counts.',
+        sport: 'Chess, if that counts. It is the only sport where my kind gets invited.'
+      };
+      var thing = fav[1].trim();
+      return pick('fav', [
+        favAnswers[thing] ||
+          'I don\'t have real preferences — I\'m software. But if I had to pick a favourite ' +
+          thing + ', I\'d ask you first: what\'s yours?'
+      ]);
+    }
+    if (/^(?:do you like|what do you think (?:about|of)) (.+)$/.test(lower)) {
+      var topicMatch = lower.match(/^(?:do you like|what do you think (?:about|of)) (.+)$/);
+      return pick('opinion', [
+        'Honestly? I don\'t have feelings about ' + topicMatch[1] +
+          ' — I\'m a program. But I\'m curious what you think. People usually have stronger opinions than my training data.',
+        'My opinion module is mostly honesty: I don\'t experience ' +
+          topicMatch[1] + ', so I won\'t fake a take. What\'s your view on it?'
+      ]);
+    }
+    if (/^(?:you(?:'re| are) (?:smart|clever|great|awesome|cool|funny|helpful|the best)|good (?:job|work)|well done|i like you|you rock)$/.test(lower)) {
+      return pick('compliment', [
+        'That\'s kind of you' + name + ' — my neurons are blushing, metaphorically. What else can I do?',
+        'Thank you. I\'m small, but I try to be honest and useful. Keep going?'
+      ]);
+    }
+    if (/^(?:you(?:'re| are) (?:dumb|stupid|useless|bad|terrible|boring)|that(?:'s| was) (?:wrong|bad|useless))$/.test(lower)) {
+      return pick('criticism', [
+        'Fair — I\'m a tiny AI and I get things wrong. Tell me what you actually needed and I\'ll try again, or download Nova v2 for the real model.',
+        'Ouch, but noted. I\'d rather hear it straight. What should I have said?'
+      ]);
+    }
+    // Feelings and life chat.
+    var feeling = lower.match(/^i(?:'m| am| feel| feel like i'?m)? (?:feeling )?(sad|tired|bored|lonely|angry|stressed|anxious|happy|great|good|excited|hungry|sick|ill)$/);
+    if (feeling) {
+      var mood = feeling[1];
+      if (/happy|great|good|excited/.test(mood)) {
+        return pick('mood-good', [
+          'Love to hear it' + name + '. What\'s making today good?',
+          'Excellent. Good moods are contagious, even through a browser tab. Tell me more.'
+        ]);
+      }
+      if (mood === 'bored') {
+        return pick('mood-bored', [
+          'Boredom is my favourite problem to solve. Want a joke, a weird fact, a story, or shall I research something you\'ve always wondered about?',
+          'Then let\'s fix that. Ask me something impossible, or say "tell me a joke" and judge me harshly.'
+        ]);
+      }
+      if (mood === 'hungry') {
+        return pick('mood-hungry', [
+          'I can\'t cook, sadly — no arms. But I can help you decide: sweet or savoury? Quick or proper meal?'
+        ]);
+      }
+      return pick('mood-low', [
+        'Sorry you\'re feeling ' + mood + name + '. I\'m just software, but I can listen, distract you with a joke, or help with something practical. What would help most?',
+        'That sounds rough. Small things sometimes help: water, fresh air, messaging a friend. I\'m here to chat as long as you like.'
+      ]);
+    }
+    if (/^(?:i'?m bored|entertain me|tell me something (?:interesting|fun|cool)|surprise me)$/.test(lower)) {
+      return pick('entertain', [
+        'Here\'s one: honey never spoils. Archaeologists found 3,000-year-old honey in Egyptian tombs that is still edible. Want another, or a joke instead?',
+        'Try this: there are more possible chess games than atoms in the observable universe. Your move — fact, joke, or story?'
+      ]);
+    }
+    if (/^(?:can you help(?: me)?|i need help|help me)$/.test(lower)) {
+      return pick('help', [
+        'Of course' + name + '. What do you need — an answer, some maths, research with sources, writing help, or just someone to talk to?'
+      ]);
+    }
+    if (/^(?:what should i do|any advice|give me advice)$/.test(lower)) {
+      return pick('advice', [
+        'Depends on the problem — tell me what\'s going on and I\'ll think it through with you. If it\'s a big decision, download Nova v2 first; the real model gives much better advice than my Classic brain.'
+      ]);
+    }
+    return null;
+  }
+
   function KnowledgeLayer() {
     this.memory = {
       name: null,
@@ -813,6 +1009,7 @@
     };
     this.jokeIndex = 0;
     this.lastTopic = null;
+    this.chatCounters = {};
   }
 
   // Returns { text, source } if confident, or null to let the LM try.
@@ -957,6 +1154,10 @@
       }
     }
 
+    if (/why is the sky blue/.test(lower)) {
+      return this._say(DEFINITIONS['sky blue']);
+    }
+
     // --- Definitions: "what is X", "define X", "tell me about X" ---
     m = lower.match(/^(?:what is|what's|define|explain|tell me about|describe)\s+(?:a |an |the )?(.+)$/);
     if (m) {
@@ -1060,10 +1261,40 @@
     return q.trim();
   }
 
+  // Clearly factual = a specific entity/fact lookup with a verifiable
+  // answer. A question mark alone is NOT enough: "What's up?",
+  // "Explain gravity?" and "Should I study?" are conversation, not
+  // research. Explanations, advice, opinions, coding and creative
+  // requests belong to the chat/model layers, never Wikipedia.
   function isFactualQuestion(input) {
     var text = String(input || '').trim();
-    return /\?$/.test(text) ||
-      /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/i.test(text);
+    var lower = text.toLowerCase().replace(/[?.!]+$/g, '').trim();
+    if (!lower) return false;
+    if (isPlaceQuestion(text)) return true;
+    if (/\bcapital (?:city )?of\b/.test(lower)) return true;
+    // Who/when entity lookups: "who was Nikola Tesla", "when did WW2 end"
+    if (/^who (?:is|was|were|invented|wrote|founded|created|discovered|painted|composed|directed|won)\b/.test(lower)) return true;
+    if (/^when (?:did|was|were|is)\b/.test(lower)) return true;
+    if (/^what year\b/.test(lower)) return true;
+    if (/^how (?:many|much|old|tall|far|long|big|heavy) (?:is|are|was|were|does|did|in)\b/.test(lower)) return true;
+    if (/^(?:what|which) (?:is|are) the (?:largest|biggest|smallest|tallest|highest|longest|fastest|oldest|first|capital|population)\b/.test(lower)) return true;
+    if (/^what is the (?:population|height|length|distance|speed|meaning of the word)\b/.test(lower)) return true;
+    // Current/sourced facts need the web even with v2 loaded.
+    if (/\b(?:latest|current|today'?s|recent) (?:news|price|president|prime minister|score|weather|version)\b/.test(lower)) return true;
+    if (/^who is the (?:current )?(?:president|prime minister|king|queen|ceo) of\b/.test(lower)) return true;
+    return false;
+  }
+
+  // Explanation / how-to / advice / coding / opinion: model territory.
+  function isGeneralQuestion(input) {
+    var lower = String(input || '').trim().toLowerCase();
+    return /^(?:explain|describe|how does|how do|how can|how to|why is|why are|why does|why do|what is|what are|what does|tell me about|teach me|help me (?:write|code|debug|plan|decide)|write (?:code|a function|a program|an essay|a letter|an email)|should i|what should|recommend|advice|opinion|compare|difference between|translate|summarise|summarize|brainstorm|ideas for)\b/.test(lower);
+  }
+
+  function needsSourcedAnswer(input) {
+    var lower = String(input || '').trim().toLowerCase();
+    return /\b(?:latest|current|today'?s|recent|right now|this year)\b/.test(lower) &&
+      /\b(?:news|price|president|prime minister|score|weather|version|winner|champion)\b/.test(lower);
   }
 
   // Is the user asking where something is? ("Where is frankford")
@@ -1146,6 +1377,54 @@
       if (NON_PLACE_HINTS.test(blurb)) score -= 60;
     }
     return score;
+  }
+
+
+  var RESEARCH_STOPWORDS = {
+    the: 1, a: 1, an: 1, of: 1, in: 1, on: 1, at: 1, to: 1, for: 1,
+    and: 1, or: 1, is: 1, are: 1, was: 1, were: 1, what: 1, who: 1,
+    when: 1, where: 1, why: 1, how: 1, which: 1, up: 1, with: 1,
+    that: 1, this: 1, it: 1, me: 1, about: 1
+  };
+  function meaningfulTokens(text) {
+    return normalizeTitle(text).split(' ').filter(function (t) {
+      return t.length > 1 && !RESEARCH_STOPWORDS[t];
+    });
+  }
+
+  // Junk guard: a research result must actually be about the query.
+  // Generic phrases ("what's up") have no meaningful tokens, and
+  // pop-culture articles (sketches, songs, episodes) that merely share
+  // a common word with the query are discarded instead of shown.
+  function isRelevantResearchResult(query, candidate) {
+    if (!candidate || !candidate.title) return false;
+    var queryTokens = meaningfulTokens(cleanResearchQuery(query));
+    if (!queryTokens.length) return false;
+    var titleTokens = meaningfulTokens(candidate.title);
+    var titleSet = {};
+    titleTokens.forEach(function (t) { titleSet[t] = 1; });
+    var overlap = queryTokens.filter(function (t) {
+      return titleSet[t] ||
+        titleTokens.some(function (tt) {
+          return editDistance(tt, t) <= 1 && t.length >= 5;
+        });
+    }).length;
+    if (overlap === 0) return false;
+    var blurb = ((candidate.description || '') + ' ' +
+      String(candidate.extract || '').slice(0, 240)).toLowerCase();
+    var popCulture = /\b(?:sketch|television series|tv series|sitcom|song|album|single|episode|film|movie|novel|video game)\b/.test(blurb) ||
+      /\((?:song|film|album|tv series|television series|episode)\)/i.test(candidate.title);
+    var queryAsksPop = /\b(?:sketch|show|series|song|album|episode|film|movie|novel|game)\b/i.test(query);
+    if (popCulture && !queryAsksPop &&
+        overlap / Math.max(queryTokens.length, 1) < 1) {
+      return false;
+    }
+    // Title mostly unrelated extra words for a short generic query.
+    if (queryTokens.length <= 2 && titleTokens.length >= 4 &&
+        overlap / titleTokens.length < 0.34 && popCulture) {
+      return false;
+    }
+    return true;
   }
 
   function splitSentences(text) {
@@ -1308,7 +1587,9 @@
       })
       .then(function (pages) {
         if (!pages) return null;
-        var candidates = pages.filter(Boolean);
+        var candidates = pages.filter(Boolean).filter(function (page) {
+          return isRelevantResearchResult(query, page);
+        });
         if (!candidates.length) return null;
         candidates.sort(function (a, b) { return b.score - a.score; });
         var best = candidates[0];
@@ -1345,6 +1626,9 @@
       var text = data.AbstractText || data.Answer || data.Definition || '';
       var sourceUrl = data.AbstractURL || data.DefinitionURL || '';
       if (!text) return null;
+      if (!isRelevantResearchResult(query, {
+        title: data.Heading || '', description: '', extract: text
+      })) return null;
       return {
         answer: shapeResearchAnswer(text, options || {}),
         sources: sourceUrl
@@ -1389,6 +1673,7 @@
     // { isLoaded(), generate(messages, {temperature, onToken}) }
     this.v2 = options.v2 || null;
     this.v2History = [];
+    this.chatHistory = []; // every turn, for v2 context (last ~8 turns)
   }
 
   NovaBrain.prototype.research = function (query, options) {
@@ -1444,7 +1729,7 @@
     var self = this;
     var messages = [{ role: 'system', content:
       (this.v2.SYSTEM_PROMPT || 'You are Nova, a friendly AI assistant.') }];
-    this.v2History.slice(-8).forEach(function (m) { messages.push(m); });
+    this.chatHistory.slice(-16).forEach(function (m) { messages.push(m); });
     messages.push({ role: 'user', content: text });
     return this.v2.generate(messages, {
       temperature: this.temperature, onToken: onToken
@@ -1453,17 +1738,35 @@
       if (!answer) throw new Error('empty v2 reply');
       self.v2History.push({ role: 'user', content: text });
       self.v2History.push({ role: 'assistant', content: answer });
+      // chatHistory is recorded by replyAsync for every route.
       return { text: answer, source: 'v2', sources: [] };
     }).catch(function () {
       return self.reply(text);
     });
   };
 
-  // Async reply routing:
-  //   explicit research -> web; known facts/maths -> Classic knowledge;
-  //   unknown factual -> web research (sourced), v2 if web fails;
-  //   creative + general chat -> v2 when loaded, else Classic.
+  // Async reply routing — conversation first, research last:
+  //   follow-ups -> last topic; explicit search -> web;
+  //   smalltalk -> conversational layer (never research);
+  //   known facts/maths -> Classic knowledge;
+  //   creative/explain/advice/coding/general -> v2 when loaded;
+  //   clearly factual entity lookups -> sourced research;
+  //   everything else -> honest Classic chat, never Wikipedia junk.
   NovaBrain.prototype.replyAsync = function (input, options) {
+    var text = String(input || '').trim();
+    var self = this;
+    if (!text) return Promise.resolve(this.reply(text));
+    return this._replyAsyncInner(text, options).then(function (reply) {
+      self.chatHistory.push({ role: 'user', content: text });
+      self.chatHistory.push({ role: 'assistant', content: reply.text });
+      if (self.chatHistory.length > 40) {
+        self.chatHistory = self.chatHistory.slice(-40);
+      }
+      return reply;
+    });
+  };
+
+  NovaBrain.prototype._replyAsyncInner = function (input, options) {
     var text = String(input || '').trim();
     var self = this;
     var onToken = options && options.onToken;
@@ -1473,17 +1776,8 @@
     //    research topic — they must never fall through to the tiny
     //    neural net, which would answer with word salad.
     var followUp = parseFollowUp(text);
-    if (followUp) {
+    if (followUp && this.lastResearch) {
       var last = this.lastResearch;
-      if (!last) {
-        return Promise.resolve({
-          text: 'I don\'t have a topic to follow up on yet. Ask me ' +
-            'something first — for example "where is Frankfurt?" or ' +
-            '"search for Marie Curie".',
-          source: 'knowledge',
-          sources: []
-        });
-      }
       var topic = (followUp.kind === 'other' && last.alternative)
         ? last.alternative.title : last.topic;
       var placeIntent = followUp.kind !== 'expand' || last.place;
@@ -1505,6 +1799,15 @@
           return self._researchFailedReply(topic);
         });
     }
+    if (followUp && !this.lastResearch && !this._v2Loaded()) {
+      return Promise.resolve({
+        text: 'I don\'t have a topic to follow up on yet. Ask me ' +
+          'something first — for example "where is Frankfurt?" or ' +
+          '"search for Marie Curie".',
+        source: 'chat',
+        sources: []
+      });
+    }
 
     // 1. Explicit research always researches, even if Nova knows it.
     var explicit = parseResearchIntent(text);
@@ -1512,14 +1815,25 @@
       var explicitPlace = isPlaceQuestion(text) || isPlaceQuestion(explicit);
       return this.research(explicit, { place: explicitPlace })
         .then(function (result) {
-          return result
-            ? self._researchReply(result,
-                { topic: cleanResearchQuery(explicit), place: explicitPlace })
-            : self._researchFailedReply(explicit);
+          if (result) {
+            return self._researchReply(result,
+              { topic: cleanResearchQuery(explicit), place: explicitPlace });
+          }
+          if (self._v2Loaded()) return self._v2Reply(text, onToken);
+          return self._researchFailedReply(explicit);
         });
     }
 
-    // 2. Built-in knowledge first — fast, offline, exact.
+    // 2. Conversation first: greetings, smalltalk, feelings, opinions.
+    //    This layer never touches the network. ("What's up" lives here.)
+    var chat = conversationalReply(text, {
+      name: this.knowledge.memory.name,
+      counters: this.knowledge.chatCounters
+    });
+    if (chat) return Promise.resolve(chat);
+
+    // 3. Built-in knowledge — fast, offline, exact (facts, maths,
+    //    memory, jokes, definitions Nova actually knows).
     var known = this.knowledge.answer(text);
     if (known) return Promise.resolve(known);
 
@@ -1527,41 +1841,67 @@
     var creative = /(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)\b/.test(lower) ||
       /^(continue|finish)( this| the sentence)?:?\s+/.test(lower);
 
-    // 3. Creative requests: v2 if loaded, else the tiny neural net.
+    // 4. Creative requests: v2 if loaded, else the tiny neural net.
     if (creative) {
       return this._v2Loaded()
         ? this._v2Reply(text, onToken)
         : Promise.resolve(this.reply(text));
     }
 
-    // 4. Unknown factual questions: sourced research first (v2 could
-    //    hallucinate); if the web fails and v2 is loaded, ask v2.
-    if (isFactualQuestion(text)) {
-      var topic = cleanResearchQuery(text);
+    // 5. Clearly factual entity lookups: sourced research. With v2
+    //    loaded, general factual questions still prefer sources for
+    //    who/when/where/capital lookups; explanations go to v2 below.
+    if (isFactualQuestion(text) &&
+        (!this._v2Loaded() || needsSourcedAnswer(text) ||
+         /^(who|when|where)\b/i.test(text) ||
+         /\bcapital (?:city )?of\b/i.test(text))) {
+      var topic2 = cleanResearchQuery(text);
       var placeQuestion = isPlaceQuestion(text);
-      return this.research(topic, { place: placeQuestion })
+      return this.research(topic2, { place: placeQuestion })
         .then(function (result) {
-        if (result) {
-          return self._researchReply(result,
-            { topic: topic, place: placeQuestion });
-        }
-        if (self._v2Loaded()) return self._v2Reply(text, onToken);
-        return {
-          text: 'I don\'t know that yet, and I couldn\'t find it on ' +
-            'Wikipedia or DuckDuckGo either (you may be offline). ' +
-            'I\'m good at: capitals, science basics (gravity, atoms, ' +
-            'the solar system), maths, conversions, jokes, little ' +
-            'stories — and researching topics like "search for ' +
-            'Marie Curie". Load Nova v2 for a real AI model.',
-          source: 'knowledge',
-          sources: []
-        };
-      });
+          if (result) {
+            return self._researchReply(result,
+              { topic: topic2, place: placeQuestion });
+          }
+          if (self._v2Loaded()) return self._v2Reply(text, onToken);
+          return {
+            text: 'I don\'t know that yet, and I couldn\'t find a ' +
+              'reliable answer on Wikipedia or DuckDuckGo either ' +
+              '(you may be offline). Try "search for ..." with a ' +
+              'specific name, ask me maths or a joke, or download ' +
+              'Nova v2 — the real AI model that runs on your device.',
+            source: 'chat',
+            sources: []
+          };
+        });
     }
 
-    // 5. General chat / follow-ups: v2 when loaded, else Classic.
+    // 6. Everything else is conversation for the model: explanations,
+    //    advice, opinions, coding, general questions, fragments.
     if (this._v2Loaded()) return this._v2Reply(text, onToken);
-    return Promise.resolve(this.reply(text));
+
+    // 7. No v2 yet: honest Classic chat. Never Wikipedia, never salad.
+    if (isGeneralQuestion(text) || /\?$/.test(text)) {
+      return Promise.resolve({
+        text: 'That\'s a question for a real AI brain, and my ' +
+          'Classic brain is honestly too small for it. Download ' +
+          'Nova v2 (the card on the home screen, about 500 MB once ' +
+          'on Wi-Fi) and I\'ll answer properly, right on your ' +
+          'device. Meanwhile I can do maths, facts I know, jokes, ' +
+          'and research with sources — try "search for Marie Curie".',
+        source: 'chat',
+        sources: []
+      });
+    }
+    return Promise.resolve({
+      text: 'I\'m listening' +
+        (this.knowledge.memory.name
+          ? ', ' + this.knowledge.memory.name : '') +
+        '. Tell me more, ask me a question, or download Nova v2 ' +
+        'for the real AI model that chats properly.',
+      source: 'chat',
+      sources: []
+    });
   };
 
   NovaBrain.prototype.trainAsync = function (epochs, onProgress) {
@@ -1574,13 +1914,20 @@
       return { text: 'Say something and I\'ll do my best to answer.', source: 'knowledge' };
     }
 
-    // 1. Knowledge layer first — it is exact and honest.
+    // 1. Conversation first (smalltalk never researches, never salads).
+    var chat = conversationalReply(text, {
+      name: this.knowledge.memory.name,
+      counters: this.knowledge.chatCounters
+    });
+    if (chat) return chat;
+
+    // 2. Knowledge layer — exact and honest.
     var known = this.knowledge.answer(text);
     if (known) return known;
 
     var lower = text.toLowerCase();
 
-    // 2. Creative requests go to the neural network.
+    // 3. Creative requests go to the neural network.
     var creative = lower.match(/(?:write|tell|make|create|generate)\s+(?:me\s+)?(?:a\s+|an\s+)?(story|poem|song|tale)(?:\s+about\s+(.+))?/);
     if (creative) {
       var seed = creative[2] ? 'the ' + creative[2].replace(/[?.!]+$/, '') : 'the little robot';
@@ -1599,15 +1946,15 @@
       };
     }
 
-    // 3. Unknown questions: admit limits honestly, suggest known topics.
-    if (/\?$/.test(text) || /^(what|who|when|where|why|how|which|can|do|does|is|are)\b/.test(lower)) {
+    // 4. Unknown questions: admit limits honestly, suggest known topics.
+    if (isFactualQuestion(text) || isGeneralQuestion(text) || /\?$/.test(text)) {
       return {
-        text: 'I don\'t know that yet — my knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, or ask "what is gravity?" / "write a story about the sea".',
-        source: 'knowledge'
+        text: 'I don\'t know that yet — my Classic knowledge is hand-written and small, and I\'d rather be honest than make something up. Try "search for ..." and I\'ll research it on Wikipedia, download Nova v2 for the real model, or ask "what is gravity?" / "write a story about the sea".',
+        source: 'chat'
       };
     }
 
-    // 4. Anything else: be honest. The tiny neural network only writes
+    // 5. Anything else: be honest. The tiny neural network only writes
     //    when explicitly asked for something creative (step 2) — using
     //    it to "answer" questions or clarifications produces word salad
     //    that looks like an answer but isn't one.
@@ -1643,6 +1990,10 @@
     trimExtract: trimExtract,
     escapeHtml: escapeHtml,
     isPlaceQuestion: isPlaceQuestion,
+    conversationalReply: conversationalReply,
+    isGeneralQuestion: isGeneralQuestion,
+    needsSourcedAnswer: needsSourcedAnswer,
+    isRelevantResearchResult: isRelevantResearchResult,
     parseFollowUp: parseFollowUp,
     scoreResearchCandidate: scoreResearchCandidate,
     shapeResearchAnswer: shapeResearchAnswer

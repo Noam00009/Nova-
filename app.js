@@ -39,7 +39,8 @@
     neural: { icon: 'brain', text: 'Nova Classic neural network' },
     research: { icon: 'globe', text: 'Researched on the web' },
     v2: { icon: 'cpu', text: 'Nova v2 · Qwen2.5-0.5B on your device' },
-    knowledge: { icon: 'book', text: 'Built-in knowledge' }
+    knowledge: { icon: 'book', text: 'Built-in knowledge' },
+    chat: { icon: 'nova', text: 'Nova Classic' }
   };
 
 
@@ -167,7 +168,9 @@
   }
 
   var SUGGESTIONS = [
+    'What\'s up?',
     'What can you do?',
+    'Explain gravity simply',
     'What is gravity?',
     'Capital of Japan',
     'What is 15% of 240?',
@@ -186,10 +189,23 @@
     welcome.innerHTML =
       orbMarkup('hero') +
       '<h1>Hello, I’m Nova.</h1>' +
-      '<p>A tiny AI whose brain lives in your browser — no keys, no servers. ' +
-      'My little neural network is training on your device right now, and ' +
-      'for questions I don\'t know I can research Wikipedia and DuckDuckGo. ' +
-      'Ask me something, or tap a suggestion below.</p>';
+      '<p>An AI whose brain lives in your browser — no keys, no servers. ' +
+      'Chat with me, ask questions, or have me research a topic with sources.</p>' +
+      '<div class="brain-card" id="brainCard">' +
+      '<h2>' + ICONS.cpu + 'Nova’s real AI brain</h2>' +
+      '<p id="brainCardText">Right now I’m in Classic mode: friendly chat, ' +
+      'exact maths, facts I know, and Wikipedia research. Download my real ' +
+      'AI brain once (<strong>about 500 MB, best on Wi-Fi</strong>) and I ' +
+      'become a proper AI that answers, explains and remembers the ' +
+      'conversation — entirely on your device, free, no API key. ' +
+      'After the first download it loads automatically every visit. ' +
+      'Needs a modern browser (iPhone: iOS 26+ Safari for good speed); ' +
+      'on weaker devices Classic mode still chats fine.</p>' +
+      '<div class="progress" aria-hidden="true"><div class="progress-bar" id="brainCardBar"></div></div>' +
+      '<button class="btn btn-accent" id="v2HeroBtn" type="button">' +
+      'Download Nova’s real AI brain (~500 MB)</button>' +
+      '<p class="brain-card-status" id="brainCardStatus">Classic mode — real AI brain not loaded yet.</p>' +
+      '</div>';
     chatEl.appendChild(welcome);
     renderSuggestions();
   }
@@ -317,7 +333,9 @@
     inputEl.value = '';
     autoGrow();
 
-    var researching = !!window.NovaBrainLib.parseResearchIntent(message);
+    var researching = !!window.NovaBrainLib.parseResearchIntent(message) ||
+      (!window.NovaBrainLib.conversationalReply(message, {}) &&
+       window.NovaBrainLib.isFactualQuestion(message));
     var v2Ready = !!(window.NovaV2 && window.NovaV2.isLoaded());
     var typing = addTyping(researching ? 'Researching the web…'
       : v2Ready ? 'Nova v2 is thinking…' : null);
@@ -540,85 +558,187 @@
 
   inputEl.focus();
 
-  /* ---------------- Nova v2 model loading ---------------- */
+  /* ---------------- Nova v2: the real AI brain ----------------
+     Prominent first-run card + sidebar controls share one loader.
+     After a successful download the preference is remembered, so
+     return visits auto-load the cached model (orb shows progress).
+     Turning v2 off stores the preference and stops auto-loading. */
   (function wireV2() {
     var btn = document.getElementById('v2LoadBtn');
     if (!btn || !window.NovaV2) return;
     var cancelBtn = document.getElementById('v2CancelBtn');
+    var offBtn = document.getElementById('v2OffBtn');
     var statusEl2 = document.getElementById('v2Status');
     var statsEl2 = document.getElementById('v2Stats');
     var barEl2 = document.getElementById('v2Bar');
     var dotEl2 = document.getElementById('v2Dot');
+    var pill = document.getElementById('modePill');
+    var planInfo = null;
+    var loading = false;
+
+    function storage() {
+      try { return window.localStorage; } catch (e) { return null; }
+    }
+    function heroEls() {
+      return {
+        card: document.getElementById('brainCard'),
+        btn: document.getElementById('v2HeroBtn'),
+        bar: document.getElementById('brainCardBar'),
+        status: document.getElementById('brainCardStatus'),
+        text: document.getElementById('brainCardText')
+      };
+    }
+    function setMode(state, detail) {
+      // state: classic | loading | loaded | unsupported
+      if (pill) {
+        pill.className = 'pill' +
+          (state === 'loaded' ? ' v2-on' : state === 'loading' ? ' v2-loading' : '');
+        pill.textContent = state === 'loaded'
+          ? 'Nova v2 loaded · real AI on your device'
+          : state === 'loading'
+            ? 'Loading Nova’s real AI brain… ' + (detail || '')
+            : state === 'unsupported'
+              ? 'Classic mode · this device cannot run the real brain'
+              : 'Classic mode · real AI brain not loaded yet';
+      }
+      var hero = heroEls();
+      if (hero.card) hero.card.classList.toggle('loaded', state === 'loaded');
+      if (hero.status) {
+        hero.status.textContent = state === 'loaded'
+          ? 'Nova v2 is loaded — I’m a real AI now. Ask me anything.'
+          : state === 'loading'
+            ? 'Loading my real AI brain… ' + (detail || 'keep this tab open.')
+            : state === 'unsupported'
+              ? 'This device/browser cannot run the real brain, so Classic mode is answering. Try a computer with Chrome, or iOS 26+ Safari.'
+              : 'Classic mode — real AI brain not loaded yet.';
+      }
+      if (hero.btn) {
+        hero.btn.hidden = state === 'loaded' || state === 'loading';
+        hero.btn.disabled = state === 'unsupported';
+        if (state === 'unsupported') {
+          hero.btn.textContent = 'Real AI brain not supported on this device';
+        }
+      }
+      if (offBtn) offBtn.hidden = state !== 'loaded';
+    }
 
     window.NovaV2.detectCaps().then(function (caps) {
-      var plan = window.NovaV2.planDevice(caps);
-      statsEl2.textContent = plan.note +
-        (plan.supported
-          ? ' Download: ~' + plan.downloadMB + ' MB once, then cached.'
+      planInfo = window.NovaV2.planDevice(caps);
+      statsEl2.textContent = planInfo.note +
+        (planInfo.supported
+          ? ' Download: ~' + planInfo.downloadMB + ' MB once, then cached and auto-loaded.'
           : '');
-      if (!plan.supported) btn.disabled = true;
-      if (caps.mobile && plan.device === 'wasm') {
+      if (!planInfo.supported) {
+        btn.disabled = true;
+        setMode('unsupported');
+        return;
+      }
+      if (caps.mobile && planInfo.device === 'wasm') {
         statsEl2.textContent += ' On this phone, v2 will probably be ' +
           'very slow or crash the tab — a computer with WebGPU is ' +
           'the best place to try it first.';
       }
+      setMode(window.NovaV2.isLoaded() ? 'loaded' : 'classic');
+      // Return visit after a successful download: auto-load from cache.
+      if (window.NovaV2.shouldAutoLoad(storage()) &&
+          !window.NovaV2.isLoaded()) {
+        loadV2(true);
+      }
     });
 
-    cancelBtn.addEventListener('click', function () {
-      setOrb('downloading', false);
-      setOrbProgress(0);
-      window.NovaV2.cancelLoad();
-      statusEl2.textContent = 'Download cancelled — Nova Classic is answering.';
-      btn.hidden = false;
-      cancelBtn.hidden = true;
-      barEl2.style.width = '0%';
-    });
-
-    btn.addEventListener('click', function () {
+    function loadV2(auto) {
+      if (loading || window.NovaV2.isLoaded()) return;
+      loading = true;
       btn.hidden = true;
       cancelBtn.hidden = false;
       setOrbProgress(0);
       setOrb('downloading', true);
       dotEl2.className = 'dot training';
-      statusEl2.textContent = 'Downloading the model… keep this tab open.';
+      statusEl2.textContent = auto
+        ? 'Loading your cached Nova v2 brain…'
+        : 'Downloading the model… keep this tab open.';
+      setMode('loading', auto ? '(from cache)' : '');
       window.NovaV2.loadModel(function (p) {
         if (p.totalMB > 0) {
           setOrbProgress(p.percent / 100);
           barEl2.style.width = p.percent.toFixed(1) + '%';
-          statusEl2.textContent = 'Downloading… ' +
-            p.loadedMB.toFixed(0) + ' / ' + p.totalMB.toFixed(0) +
-            ' MB (' + p.percent.toFixed(0) + '%)';
+          var hero = heroEls();
+          if (hero.bar) hero.bar.style.width = p.percent.toFixed(1) + '%';
+          var detail = p.loadedMB.toFixed(0) + ' / ' +
+            p.totalMB.toFixed(0) + ' MB (' + p.percent.toFixed(0) + '%)';
+          statusEl2.textContent = 'Downloading… ' + detail;
+          setMode('loading', detail);
         }
       }).then(function (plan) {
+        loading = false;
+        window.NovaV2.setAutoLoadPreference(storage(), true);
         setOrbProgress(1);
         setOrb('downloading', false);
         cancelBtn.hidden = true;
+        btn.hidden = true;
         barEl2.style.width = '100%';
         dotEl2.className = 'dot ready';
         statusEl2.textContent = 'Nova v2 is loaded and answering.';
         statsEl2.textContent = 'Running on ' +
           (plan.device === 'webgpu' ? 'your GPU (WebGPU)' : 'your CPU (WASM — slow)') +
           '. Model: Qwen2.5-0.5B-Instruct (Apache-2.0), cached in ' +
-          'your browser. Facts/maths/research still use the instant ' +
-          'layers; general chat now uses v2.';
-        addMessage('nova',
-          'Nova v2 is loaded — a real open-weight AI model ' +
-          '(Qwen2.5-0.5B-Instruct) is now running on your device. ' +
-          'Ask me anything, or open the Trace-jobs benchmark in the ' +
-          'menu to test me against Gemini\'s jobs.', 'v2', []);
+          'your browser and auto-loaded on future visits. Chat, ' +
+          'explanations and creative work use v2; maths and known ' +
+          'facts stay instant; research shows sources.';
+        setMode('loaded');
+        if (!auto) {
+          addMessage('nova',
+            'That’s better — my real AI brain is loaded. I’m Nova v2 ' +
+            'now: a real open-weight model (Qwen2.5-0.5B) running on ' +
+            'your device, and I’ll remember our conversation as we ' +
+            'chat. Ask me anything.', 'v2', []);
+        }
       }).catch(function (err) {
+        loading = false;
         setOrb('downloading', false);
         setOrbProgress(0);
         cancelBtn.hidden = true;
-        if (!/cancelled/.test(String(err && err.message))) {
+        if (/cancelled/.test(String(err && err.message))) {
+          window.NovaV2.setAutoLoadPreference(storage(), false);
+          btn.hidden = false;
+          statusEl2.textContent =
+            'Download cancelled — Nova Classic is answering.';
+          setMode('classic');
+        } else {
           btn.hidden = false;
           btn.textContent = 'Try loading Nova v2 again';
           dotEl2.className = 'dot';
           statusEl2.textContent = 'Could not load v2: ' +
             String(err && err.message || err) +
             ' Nova Classic still works.';
+          setMode('classic');
         }
       });
+    }
+
+    cancelBtn.addEventListener('click', function () {
+      window.NovaV2.cancelLoad();
     });
+    btn.addEventListener('click', function () { loadV2(false); });
+    if (offBtn) {
+      offBtn.addEventListener('click', function () {
+        window.NovaV2.setAutoLoadPreference(storage(), false);
+        statusEl2.textContent =
+          'Nova v2 will not auto-load next visit. It stays loaded ' +
+          'for this session; reload the page for Classic mode.';
+        offBtn.hidden = true;
+      });
+    }
+    // Hero card button is re-created with the welcome screen: delegate.
+    chatEl.addEventListener('click', function (e) {
+      if (e.target && e.target.id === 'v2HeroBtn') loadV2(false);
+    });
+    // Keep hero card in sync when welcome is re-shown.
+    var origShowWelcome = showWelcome;
+    showWelcome = function () {
+      origShowWelcome();
+      setMode(window.NovaV2.isLoaded() ? 'loaded'
+        : loading ? 'loading' : 'classic');
+    };
   })();
 })();

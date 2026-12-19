@@ -363,7 +363,7 @@ check('chat: "tell me more" expands last topic via research',
 const noContextBrain = new NovaBrain({ fetch: frankfordFetch });
 const noContextReply = await noContextBrain.replyAsync('the place');
 check('follow-up with no context asks for a topic, not neural',
-  noContextReply.source === 'knowledge' &&
+  noContextReply.source === 'chat' &&
   /don.t have a topic/.test(noContextReply.text));
 
 const guardBrain = new NovaBrain({ fetch: deadFetch });
@@ -615,6 +615,173 @@ check('recognition unsupported detection',
   Voice.recognitionSupported({}) === false &&
   Voice.recognitionSupported({ webkitSpeechRecognition: function () {} }) === true &&
   Voice.recognitionSupported({ SpeechRecognition: function () {} }) === true);
+
+
+console.log('Actual-AI routing: conversation first, research last');
+{
+  const { conversationalReply, isFactualQuestion, isGeneralQuestion,
+    isRelevantResearchResult } = require(join(here, 'brain.js'));
+  let routeFetchCalls = 0;
+  const routeFetch = async (url) => { routeFetchCalls++; return wikiFetch(url); };
+  const routeBrain = new NovaBrain({ fetch: routeFetch });
+
+  const whatsUp = await routeBrain.replyAsync("What's up");
+  check('"What\'s up" is conversation, not Wikipedia (the screenshot bug)',
+    whatsUp.source === 'chat' && !/Wikipedia|sketch/i.test(whatsUp.text) &&
+    routeFetchCalls === 0, JSON.stringify(whatsUp));
+  for (const phrase of ['hi', 'how are you?', 'thanks', 'bye', 'cool',
+      'who are you?', 'what can you do?', 'how\'s it going',
+      'what is your favourite colour', 'do you like football',
+      'I am bored', 'you are smart']) {
+    const before = routeFetchCalls;
+    const r = await routeBrain.replyAsync(phrase);
+    check(`smalltalk "${phrase}" -> chat, no fetch`,
+      r.source === 'chat' && routeFetchCalls === before,
+      JSON.stringify(r));
+  }
+  check('conversational variants rotate',
+    conversationalReply("what's up", { counters: {} }).text !==
+    (() => { const st = { counters: {} };
+      conversationalReply("what's up", st);
+      return conversationalReply("what's up", st).text; })());
+  check('conversational reply uses known name',
+    /Noam/.test(conversationalReply("what's up",
+      { name: 'Noam', counters: {} }).text));
+
+  const gravity = await routeBrain.replyAsync('Explain gravity simply');
+  check('"explain gravity" -> knowledge/v2, never Wikipedia',
+    gravity.source !== 'research' && routeFetchCalls === 0);
+  const sky = await routeBrain.replyAsync('Why is the sky blue?');
+  check('"why is the sky blue" -> known explanation, no fetch',
+    /scatter/i.test(sky.text) && routeFetchCalls === 0);
+  const advice = await routeBrain.replyAsync('Should I study tonight?');
+  check('advice question without v2 -> honest chat, no research',
+    advice.source === 'chat' && /Nova v2/.test(advice.text) &&
+    routeFetchCalls === 0);
+  const coding = await routeBrain.replyAsync('Write code for a todo app');
+  check('coding request without v2 -> honest chat, no research',
+    coding.source === 'chat' && routeFetchCalls === 0);
+  check('isFactualQuestion rejects chat/explain/advice',
+    !isFactualQuestion("What's up?") &&
+    !isFactualQuestion('Explain gravity?') &&
+    !isFactualQuestion('Should I study?') &&
+    !isFactualQuestion('How are you?'));
+  check('isFactualQuestion accepts entity lookups',
+    isFactualQuestion('Who was Nikola Tesla?') &&
+    isFactualQuestion('Where is Frankfurt?') &&
+    isFactualQuestion('capital of Bhutan') &&
+    isFactualQuestion('When did World War 2 end?'));
+  check('isGeneralQuestion catches explain/advice/coding',
+    isGeneralQuestion('explain gravity') &&
+    isGeneralQuestion('should I study') &&
+    isGeneralQuestion('write code for a game'));
+
+  const searched = await routeBrain.replyAsync('search for Marie Curie');
+  check('"search for Marie Curie" still researches with sources',
+    searched.source === 'research' && routeFetchCalls > 0);
+  const teslaBrain = new NovaBrain({ fetch: wikiFetch });
+  const tesla = await teslaBrain.replyAsync('Who was Marie Curie?');
+  check('who-was entity lookup researches when v2 not loaded',
+    tesla.source === 'research');
+
+  // Junk relevance guard: SNL sketch must never answer "what's up"
+  check('relevance guard discards SNL sketch for generic phrase',
+    !isRelevantResearchResult("what's up", {
+      title: 'What Up with That?',
+      description: 'Recurring sketch on Saturday Night Live',
+      extract: '"What Up with That?" is a recurring sketch on the NBC ' +
+        'television series Saturday Night Live.' }));
+  check('relevance guard keeps real entity result',
+    isRelevantResearchResult('Marie Curie', {
+      title: 'Marie Curie', description: 'Physicist and chemist',
+      extract: 'Marie Curie was a physicist.' }));
+  check('relevance guard discards unrelated title',
+    !isRelevantResearchResult('quantum entanglement', {
+      title: 'Banana bread', description: 'Type of bread',
+      extract: 'Banana bread is a type of bread.' }));
+  const junkFetch = async (url) => {
+    if (url.includes('list=search')) {
+      return mockResponse({ query: { search: [{ title: 'What Up with That?' }] } });
+    }
+    if (url.includes('/page/summary/')) {
+      return mockResponse({ type: 'standard', title: 'What Up with That?',
+        description: 'Recurring sketch on Saturday Night Live',
+        extract: '"What Up with That?" is a recurring sketch on the NBC television series Saturday Night Live.',
+        content_urls: { desktop: { page: 'https://en.wikipedia.org/wiki/What_Up_with_That%3F' } } });
+    }
+    return mockResponse({ Heading: '', AbstractText: '' });
+  };
+  check('research() returns null for junk-only results',
+    (await research("what's up", junkFetch)) === null);
+
+  // v2 loaded: general chat + explain go to v2, smalltalk stays instant
+  let seenMessages = null;
+  const histV2 = {
+    SYSTEM_PROMPT: V2.SYSTEM_PROMPT,
+    isLoaded: () => true,
+    generate: async (messages) => {
+      seenMessages = messages;
+      return { text: 'v2 reply', tokens: 2, seconds: 0.1, tokensPerSecond: 20 };
+    }
+  };
+  let histFetch = 0;
+  const histBrain = new NovaBrain({
+    fetch: async (u) => { histFetch++; return wikiFetch(u); }, v2: histV2 });
+  await histBrain.replyAsync("What's up");
+  check('smalltalk stays instant chat even with v2 loaded',
+    histFetch === 0);
+  const explainV2 = await histBrain.replyAsync('Explain quantum entanglement');
+  check('explain question + v2 loaded -> v2, no Wikipedia',
+    explainV2.source === 'v2' && histFetch === 0);
+  await histBrain.replyAsync('And why does that matter?');
+  check('v2 receives recent chat history as context',
+    seenMessages.some((m) => /quantum entanglement/i.test(m.content)) &&
+    seenMessages.some((m) => /what's up/i.test(m.content)) &&
+    seenMessages[0].role === 'system');
+  const longHistory = Array.from({ length: 30 }, (_, i) =>
+    ({ role: i % 2 ? 'assistant' : 'user', content: 'turn ' + i }));
+  const built = V2.chatMessages(longHistory, 'latest');
+  check('chatMessages keeps last 8 turns (16 messages) + system + user',
+    built.length === 18 && built[1].content === 'turn 14' &&
+    built[built.length - 1].content === 'latest');
+  check('system prompt: friendly, honest, not Gemini/Muse/human',
+    /not Gemini/i.test(V2.SYSTEM_PROMPT) &&
+    /not human/i.test(V2.SYSTEM_PROMPT) &&
+    /concise/i.test(V2.SYSTEM_PROMPT));
+
+  // Auto-load preference with mocked storage
+  const fakeStorage = {
+    data: {},
+    getItem(k) { return this.data[k] ?? null; },
+    setItem(k, v) { this.data[k] = v; }
+  };
+  check('auto-load off by default (first visit)',
+    V2.shouldAutoLoad(fakeStorage) === false);
+  V2.setAutoLoadPreference(fakeStorage, true);
+  check('auto-load remembered after download',
+    V2.shouldAutoLoad(fakeStorage) === true);
+  V2.setAutoLoadPreference(fakeStorage, false);
+  check('turning v2 off stops auto-load',
+    V2.shouldAutoLoad(fakeStorage) === false);
+  check('auto-load survives broken storage',
+    V2.shouldAutoLoad(null) === false &&
+    V2.shouldAutoLoad({ getItem() { throw new Error('x'); } }) === false);
+
+  // First-run card + mode pill present in shipped UI
+  const indexHtml = readFileSync(join(here, 'index.html'), 'utf8');
+  const appJs = readFileSync(join(here, 'app.js'), 'utf8');
+  check('first-run real-brain card in welcome screen',
+    appJs.includes('brain-card') &&
+    appJs.includes('Nova’s real AI brain') &&
+    appJs.includes('v2HeroBtn') &&
+    appJs.includes('500 MB'));
+  check('header mode pill shows Classic vs v2 loaded',
+    indexHtml.includes('id="modePill"') &&
+    appJs.includes('Nova v2 loaded') &&
+    appJs.includes('Classic mode'));
+  check('auto-load wired on return visits',
+    appJs.includes('shouldAutoLoad') && appJs.includes('loadV2(true)'));
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

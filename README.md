@@ -101,13 +101,17 @@ instead of guessing.
 
 ### The router
 
-Explicit research requests always research > built-in knowledge next
-(exact, fast, offline) > unknown factual questions are researched
-online (sourced; v2 only if the web fails) > creative requests go to
-Nova v2 when loaded, otherwise the tiny neural network (clearly
-labelled; it only writes when explicitly asked for a story/poem) >
-anything else gets an honest admission of limits, never word salad
-dressed up as an answer.
+Conversation first, research last. Explicit search requests research
+> smalltalk ("What's up", "how are you", thanks, opinions, feelings)
+gets a natural conversational reply and **never** touches Wikipedia
+> built-in knowledge (exact, fast, offline) > creative, explanation,
+advice, coding and general questions go to Nova v2 when loaded >
+clearly factual entity lookups ("Who was Nikola Tesla?", "Where is
+Frankfurt?", unknown capitals) are researched with sources > anything
+else gets an honest Classic chat reply suggesting the v2 download —
+never Wikipedia junk (a relevance guard discards pop-culture
+mismatches like the SNL sketch that once answered "What's up"), and
+never neural word salad dressed up as an answer.
 
 ## Nova v2 — a real open-weight model (optional, ~500 MB)
 
@@ -122,14 +126,21 @@ still $0, and chat text never leaves the page when v2 answers.
 
 - **Download:** ~495 MB on WebGPU devices (q4f16 build), ~524 MB
   otherwise (q8 build), verified against the Hugging Face hub API on
-  2026-12-19. Best on Wi-Fi; opt-in only, with progress + cancel.
+  2026-12-19. Best on Wi-Fi; opt-in from the prominent "Nova's real
+  AI brain" card on the home screen (or the sidebar), with progress
+  and cancel. After a successful download the preference is
+  remembered: return visits **auto-load the cached model** (the orb
+  shows progress, the header pill switches from "Classic mode" to
+  "Nova v2 loaded"). Turning v2 off in the sidebar stops auto-loading.
 - **Requirements:** WebGPU for good speed (Chrome/Edge desktop &
   Android, Safari 26 / iOS 26+). Without WebGPU it falls back to
   CPU/WASM — slow, and on phones it may run out of memory and crash
   the tab. Nova Classic keeps working regardless.
-- **Routing:** facts, maths and web research still use the instant
-  Classic/research layers (labelled "Built-in knowledge" / "Researched on the web"). General chat, creative
-  writing and follow-ups go to v2 (labelled "Nova v2") once loaded. If v2
+- **Routing:** smalltalk, facts and maths stay instant Classic;
+  explicit search and factual lookups research with sources;
+  everything else — chat, explanations, advice, coding, creative
+  writing — goes to v2 (labelled "Nova v2") once loaded, with the
+  last ~8 turns of conversation as context so follow-ups work. If v2
   fails, Nova falls back to Classic instead of crashing.
 - **Honest limits vs Gemini:** 0.5B parameters vs Gemini's far larger
   scale. Text only (no images/audio), English-first — **Hebrew is
