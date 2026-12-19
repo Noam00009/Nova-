@@ -43,11 +43,48 @@
   };
 
 
+  /* ---------------- Living orb (animated icon at the top) ----------------
+     One state at a time, by priority: downloading > speaking > thinking
+     > training > idle. CSS animates the orb from body[data-orb]. */
+  var orbFlags = { training: true, thinking: false, speaking: false,
+    downloading: false };
+  function refreshOrb() {
+    var state = orbFlags.downloading ? 'downloading'
+      : orbFlags.speaking ? 'speaking'
+      : orbFlags.thinking ? 'thinking'
+      : orbFlags.training ? 'training' : 'idle';
+    document.body.setAttribute('data-orb', state);
+  }
+  function setOrb(flag, on) {
+    orbFlags[flag] = !!on;
+    refreshOrb();
+  }
+  function setOrbProgress(fraction) {
+    var orb = document.getElementById('topOrb');
+    if (orb) {
+      orb.style.setProperty('--orb-progress',
+        String(Math.max(0, Math.min(1, fraction || 0))));
+    }
+  }
+  function orbMarkup(cls) {
+    return '<div class="orb-wrap ' + cls + '" aria-hidden="true">' +
+      '<span class="orb-halo"></span>' +
+      '<svg class="orb-ring" viewBox="0 0 56 56">' +
+      '<circle class="ring-track" cx="28" cy="28" r="25"/>' +
+      '<circle class="ring-progress" cx="28" cy="28" r="25"/></svg>' +
+      '<span class="orb"></span>' +
+      '<svg class="orb-spark" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M11 3.5 12.6 8.4 17.5 10l-4.9 1.6L11 16.5 9.4 11.6 ' +
+      '4.5 10l4.9-1.6Z" fill="currentColor"/>' +
+      '<circle cx="18.2" cy="17.8" r="1.6" fill="currentColor"/></svg></div>';
+  }
+
   /* ---------------- JARVIS-style voice ---------------- */
   var voice = window.NovaVoice
     ? window.NovaVoice.createVoiceController({
         onState: function (speaking) {
           document.body.classList.toggle('nova-speaking', speaking);
+          setOrb('speaking', speaking);
           var stopBtn = document.getElementById('voiceStopBtn');
           if (stopBtn) stopBtn.hidden = !speaking;
           var avatars = chatEl.querySelectorAll('.msg.nova .avatar');
@@ -147,7 +184,7 @@
     var welcome = document.createElement('div');
     welcome.className = 'welcome';
     welcome.innerHTML =
-      '<div class="welcome-mark" aria-hidden="true">' + ICONS.nova + '</div>' +
+      orbMarkup('hero') +
       '<h1>Hello, I’m Nova.</h1>' +
       '<p>A tiny AI whose brain lives in your browser — no keys, no servers. ' +
       'My little neural network is training on your device right now, and ' +
@@ -273,6 +310,7 @@
     if (!message || busy) return;
     if (voice) voice.stop(); // never talk over a new question
     busy = true;
+    setOrb('thinking', true);
     sendBtn.disabled = true;
     suggestionsEl.innerHTML = '';
     addMessage('user', message);
@@ -308,6 +346,7 @@
       var reply = results[1];
       if (typing.parentNode) typing.remove();
       var finish = function () {
+        setOrb('thinking', false);
         busy = false;
         sendBtn.disabled = false;
         inputEl.focus();
@@ -457,12 +496,12 @@
       var y = h - 5 - ((loss - min) / range) * (h - 12);
       if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
     });
-    ctx.strokeStyle = '#7c9bff';
+    ctx.strokeStyle = '#e4572e';
     ctx.lineWidth = 3.5;
     ctx.lineJoin = 'round';
     ctx.stroke();
     // Label
-    ctx.fillStyle = '#a7b0d4';
+    ctx.fillStyle = '#75634d';
     ctx.font = '19px sans-serif';
     ctx.fillText('training loss (lower is better)', 8, 22);
   }
@@ -490,10 +529,12 @@
     updateStats(loss);
     statusEl.textContent = 'Training… epoch ' + epoch + '/' + total;
   }).then(function () {
+    setOrb('training', false);
     statusEl.textContent = 'Brain trained';
     dotEl.classList.add('ready');
     barEl.style.width = '100%';
   }).catch(function () {
+    setOrb('training', false);
     statusEl.textContent = 'Training hiccup — knowledge still works';
   });
 
@@ -524,6 +565,8 @@
     });
 
     cancelBtn.addEventListener('click', function () {
+      setOrb('downloading', false);
+      setOrbProgress(0);
       window.NovaV2.cancelLoad();
       statusEl2.textContent = 'Download cancelled — Nova Classic is answering.';
       btn.hidden = false;
@@ -534,16 +577,21 @@
     btn.addEventListener('click', function () {
       btn.hidden = true;
       cancelBtn.hidden = false;
+      setOrbProgress(0);
+      setOrb('downloading', true);
       dotEl2.className = 'dot training';
       statusEl2.textContent = 'Downloading the model… keep this tab open.';
       window.NovaV2.loadModel(function (p) {
         if (p.totalMB > 0) {
+          setOrbProgress(p.percent / 100);
           barEl2.style.width = p.percent.toFixed(1) + '%';
           statusEl2.textContent = 'Downloading… ' +
             p.loadedMB.toFixed(0) + ' / ' + p.totalMB.toFixed(0) +
             ' MB (' + p.percent.toFixed(0) + '%)';
         }
       }).then(function (plan) {
+        setOrbProgress(1);
+        setOrb('downloading', false);
         cancelBtn.hidden = true;
         barEl2.style.width = '100%';
         dotEl2.className = 'dot ready';
@@ -559,6 +607,8 @@
           'Ask me anything, or open the Trace-jobs benchmark in the ' +
           'menu to test me against Gemini\'s jobs.', 'v2', []);
       }).catch(function (err) {
+        setOrb('downloading', false);
+        setOrbProgress(0);
         cancelBtn.hidden = true;
         if (!/cancelled/.test(String(err && err.message))) {
           btn.hidden = false;

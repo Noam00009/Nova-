@@ -13,6 +13,16 @@
   document.getElementById('benchTranscript').textContent =
     V2.SAMPLE_TRANSCRIPT;
 
+  /* Living orb state (CSS animates from body[data-orb]) */
+  function setOrb(state, fraction) {
+    document.body.setAttribute('data-orb', state);
+    var orb = document.getElementById('benchOrb');
+    if (orb && fraction != null) {
+      orb.style.setProperty('--orb-progress',
+        String(Math.max(0, Math.min(1, fraction))));
+    }
+  }
+
   V2.detectCaps().then(function (caps) {
     var plan = V2.planDevice(caps);
     deviceEl.textContent = plan.note + (plan.supported
@@ -26,6 +36,7 @@
   });
 
   cancelBtn.addEventListener('click', function () {
+    setOrb('idle', 0);
     V2.cancelLoad();
     statusEl.textContent = 'Download cancelled.';
     loadBtn.hidden = false;
@@ -37,14 +48,17 @@
     loadBtn.hidden = true;
     cancelBtn.hidden = false;
     statusEl.textContent = 'Downloading the model… keep this tab open.';
+    setOrb('downloading', 0);
     V2.loadModel(function (p) {
       if (p.totalMB > 0) {
+        setOrb('downloading', p.percent / 100);
         barEl.style.width = p.percent.toFixed(1) + '%';
         statusEl.textContent = 'Downloading… ' + p.loadedMB.toFixed(0) +
           ' / ' + p.totalMB.toFixed(0) + ' MB (' +
           p.percent.toFixed(0) + '%)';
       }
     }).then(function (plan) {
+      setOrb('idle', 1);
       cancelBtn.hidden = true;
       barEl.style.width = '100%';
       statusEl.textContent = 'Nova v2 loaded on ' +
@@ -52,6 +66,7 @@
         '. Now run the benchmark.';
       runBtn.disabled = false;
     }).catch(function (err) {
+      setOrb('idle', 0);
       cancelBtn.hidden = true;
       if (!/cancelled/.test(String(err && err.message))) {
         loadBtn.hidden = false;
@@ -71,6 +86,7 @@
 
   runBtn.addEventListener('click', function () {
     runBtn.disabled = true;
+    setOrb('thinking');
     resultsEl.innerHTML = '';
     scoreEl.textContent = 'Running… each task streams below as the ' +
       'model writes it. On a phone CPU this can take minutes.';
@@ -145,6 +161,7 @@
         ' / ' + score.total + ' automated checks (Nova Classic ' +
         'baseline: ' + classicScore.passed + ' / ' + classicScore.total +
         '). ' + verdict;
+      setOrb('idle');
       runBtn.disabled = false;
       runBtn.textContent = 'Run the benchmark again';
     });

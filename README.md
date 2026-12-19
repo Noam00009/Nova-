@@ -9,6 +9,17 @@ DuckDuckGo — and answers with a source link.
 
 > Live version: https://nova-ai-h7bb.onrender.com
 
+## The look
+
+Nova's interface is inspired by Muse's warm, friendly style: a cream
+background, soft rounded shapes, a coral-to-violet gradient, and a
+living animated orb at the top that breathes when idle, pulses faster
+while Nova is thinking, bounces while it speaks, and shows a progress
+ring while Nova v2 downloads. Nova keeps its own name and spark mark —
+this is a style homage, not a copy of Muse's logo or artwork. There
+are no emojis anywhere in the UI (an automated test enforces that),
+and animations switch off if your device prefers reduced motion.
+
 ## The honest bit first
 
 Nova is **not** Gemini or ChatGPT, and it doesn't pretend to be. Those
@@ -219,7 +230,7 @@ to transcribe it; Nova itself receives only the text.
 | File | What it is |
 |---|---|
 | `index.html` | Page structure |
-| `styles.css` | Dark chat UI, mobile-friendly, system fonts only |
+| `styles.css` | Warm cream chat UI with animated orb, mobile-friendly, system fonts only |
 | `brain.js` | Nova Classic: neural network + knowledge layer + router |
 | `v2.js` | Nova v2: open-model loading (Transformers.js), device plan, benchmark tasks/checks |
 | `voice.js` | JARVIS-style voice: British-butler voice picking, speech cleaning, settings, speech controller |

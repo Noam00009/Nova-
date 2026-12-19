@@ -124,6 +124,24 @@ for (const file of shippedFiles) {
 check('UI icons are inline SVG, not an icon CDN',
   sources.includes('<svg') && !/font-awesome|lucide|material-icons/i.test(sources));
 
+console.log('Warm Muse-inspired theme + living orb');
+check('cream background and coral accent in CSS',
+  sources.includes('--bg: #faf6f0') && sources.includes('#ff7a59'));
+check('animated orb markup in header and benchmark',
+  sources.includes('id="topOrb"') && sources.includes('id="benchOrb"') &&
+  sources.includes('orb-ring') && sources.includes('orb-spark'));
+check('orb has idle/thinking/speaking/downloading animation states',
+  ['orb-morph', 'orb-breathe', 'orb-speak', 'orb-spark-spin',
+   'data-orb="thinking"', 'data-orb="speaking"',
+   'data-orb="downloading"'].every((s) => sources.includes(s)));
+check('orb animation respects reduced motion',
+  /prefers-reduced-motion[\s\S]*\.orb[\s\S]*animation: none/.test(sources));
+check('app drives orb states (thinking/speaking/downloading/progress)',
+  sources.includes("setOrb('thinking', true)") &&
+  sources.includes("setOrb('speaking', speaking)") &&
+  sources.includes("setOrb('downloading', true)") &&
+  sources.includes('setOrbProgress'));
+
 console.log('Standalone single file');
 const standalonePath = join(here, 'nova-standalone.html');
 check('nova-standalone.html exists', existsSync(standalonePath));
