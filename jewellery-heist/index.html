@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Jewellery Heist — Character Studio</title>
-<meta name="description" content="Character-first rebuild: a studio viewer to perfect the protagonist before the store is rebuilt.">
+<title>Jewellery Heist 3D</title>
+<meta name="description" content="Original 3D browser heist: smash the glass cases, fill the duffel bag, escape before lockdown.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231b1035'/%3E%3Cpath d='M32 8 L52 26 L32 56 L12 26 Z' fill='%237fe7ff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="styles.css?v=char1">
+<link rel="stylesheet" href="styles.css?v=gta1">
 <script type="importmap">
 {"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -15,33 +15,73 @@
 </script>
 </head>
 <body>
-<canvas id="game" aria-label="Character studio canvas"></canvas>
-<header id="title">
-  <h1>JEWELLERY HEIST</h1>
-  <p>Character studio — store deleted, character first</p>
-</header>
-<div id="loading">Loading character…</div>
-<nav id="controls" aria-label="Character controls">
-  <div class="group" role="group" aria-label="Choose character">
-    <button class="charBtn selected" data-char="0">The Professional</button>
-    <button class="charBtn" data-char="1">The Varsity</button>
-    <button class="charBtn" data-char="2">The Drifter</button>
+<canvas id="game" aria-label="Jewellery Heist game canvas"></canvas>
+<div id="vignette"></div>
+<div id="crosshair"></div>
+
+<div id="hud" class="hidden">
+  <div id="topLeft">
+    <button id="btnPause" class="hudBtn" aria-label="Pause">II</button>
+    <button id="btnSound" class="hudBtn">Sound on</button>
+    <button id="btnQuality" class="hudBtn">Ultra</button>
   </div>
-  <div class="group" role="group" aria-label="Animation">
-    <button class="animBtn selected" data-anim="idle">Idle</button>
-    <button class="animBtn" data-anim="walk">Walk</button>
-    <button class="animBtn" data-anim="run">Run</button>
-    <button class="animBtn" data-anim="aim">Aim</button>
+  <div id="objective">Smash the cases. Grab $40,000.</div>
+  <div id="topRight">
+    <div id="cash">$0</div>
+    <div id="stars">☆☆☆</div>
+    <div id="timer">2:00</div>
+    <div id="timerBar"><div id="timerFill"></div></div>
   </div>
-  <div class="group" role="group" aria-label="Props and camera">
-    <button id="btnWeapon" class="toggle on">Pistol</button>
-    <button id="btnDuffel" class="toggle on">Duffel</button>
-    <button id="btnClose" class="toggle">Close-up</button>
-    <button id="btnSpin" class="toggle">Turntable</button>
+  <div id="checklist">Cases 0/9 · Duffel $0 / $40,000</div>
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <canvas id="minimap" width="132" height="132"></canvas>
+  <div id="weaponBox">
+    <div id="weaponName">PISTOL</div>
+    <div id="ammo">12 / 12</div>
+    <div id="ammoPips"></div>
+    <div id="reloadHint">R to reload</div>
   </div>
-  <p id="hint">Drag to orbit · pinch or scroll to zoom</p>
-  <p id="credit">Characters: Microsoft Rocketbox avatar library (MIT, © 2020 Microsoft), converted GLB via models.codelove.in. Original studio scene, no game assets.</p>
-</nav>
-<script type="module" src="game.js?v=char1"></script>
+  <div id="stick"><div id="stickKnob"></div></div>
+  <div id="touchBtns">
+    <button id="btnWeapon" class="roundBtn small">WEAPON</button>
+    <button id="btnReload" class="roundBtn small">RELOAD</button>
+    <button id="btnFire" class="roundBtn">FIRE</button>
+  </div>
+  <div id="bubbles"></div>
+</div>
+
+<div id="menu">
+  <div id="menuCard">
+    <div id="menuGem">◆</div>
+    <h1>JEWELLERY<br><span>HEIST 3D</span></h1>
+    <p class="tag">One store. Three characters. Customers, an assistant and a security guard inside. Smash the curved glass counters, fill your duffel bag, and get out the door before the lockdown timer ends.</p>
+    <div id="charRow">
+      <button class="charBtn selected" data-char="0"><b>The Professional</b><small>Burgundy suit, duffel bag, pistol</small></button>
+      <button class="charBtn" data-char="1"><b>The Varsity</b><small>Red track jacket, trainers</small></button>
+      <button class="charBtn" data-char="2"><b>The Drifter</b><small>Denim jacket, beard</small></button>
+    </div>
+    <button id="btnStart">Start the job</button>
+    <div id="menuRow">
+      <button id="btnQualityMenu" class="menuBtn">Resolution: Ultra</button>
+      <button id="btnSoundMenu" class="menuBtn">Sound: On</button>
+    </div>
+    <p class="controls"><b>Phone:</b> left thumb joystick to walk, drag the right side to look and aim, hold FIRE to shoot.<br>
+    <b>Keyboard and mouse:</b> WASD or arrows to walk, hold and drag the mouse to aim, click to shoot, 1 / 2 / 3 or Q to switch weapon, R to reload, P to pause.</p>
+    <p class="controls">Shoot a display case to shatter its glass, then walk over the jewellery to collect it. Collect at least $40,000, then escape through the glowing exit door. Shooting triggers the alarm. Nobody gets hurt, only glass.</p>
+    <p id="loading">Loading characters…</p>
+    <p class="credit">Characters: Microsoft Rocketbox avatar library (MIT, © 2020 Microsoft), converted GLB via models.codelove.in. Store, weapons and jewellery are original code. No game assets.</p>
+  </div>
+</div>
+
+<div id="endScreen" class="hidden">
+  <div id="endCard">
+    <h1 id="endTitle">You got away</h1>
+    <p id="endText"></p>
+    <button id="btnRestart">Play again</button>
+  </div>
+</div>
+
+<script type="module" src="game.js?v=gta1"></script>
 </body>
 </html>

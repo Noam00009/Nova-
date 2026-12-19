@@ -110,3 +110,30 @@ jacket), The Drifter = Male Adult 12 (denim jacket). Candidates were
 screenshot-viewed front close-up before choosing; Polyfork low-poly cast
 rejected as too blocky. Rocketbox mocap clips use a different bone-axis
 convention than these GLB conversions, so animation is procedural for now.
+
+## Full game rebuilt (v=gta1) — whole area like the reference
+
+The store is back, rebuilt around the Rocketbox cast. Original assets only;
+layout, palette, camera and mood match the reference composition (burgundy
+suit protagonist, U-shaped glass counters, dark cabinets, blue necklace
+busts, back-wall lit niches with blue vases, grey stone floor, burgundy
+runner, white chairs, marble columns, grey minimap, cash top-right).
+
+- Store: glass entrance doors/windows with street outside, 9 smashable
+  curved-U display cases (velvet trays, necklace busts, ring cushions,
+  watches, diamond clusters, bracelets, LED strips, price tags), back
+  cabinetry with register/card reader/gift boxes, panelled walls, ceiling
+  coffers with light panels, queue ropes, plants, wall clock, certificates,
+  safe, fire extinguisher, rotating security cameras, EXIT sign.
+- Lighting/post: soft daylight sun through the storefront, warm spotlights
+  over counters, niche lights, ACES tone mapping, UnrealBloom (Ultra/High),
+  filmic colour grade, procedural PBR-style textures (stone, carpet, wall
+  panels, dark wood, marble, ceiling, street), contact shadows.
+- People: Rocketbox player (3 selectable) + 6 Rocketbox NPCs (4 customers,
+  assistant behind the back counter, navy-suited guard). Procedural
+  heading-aware bone animation: idle/walk/run/aim, panic flee, hands-up,
+  crouch, assistant duck, guard confront/back-off. Speech bubbles.
+- Gameplay: third-person joystick/WASD, drag camera, aim/fire, 3 weapons
+  (pistol/rifle/shotgun), glass shatter + shards, collect $40,000, alarm +
+  wanted stars + strobes/siren, 2-minute lockdown timer, escape door,
+  minimap, synth sounds, pause/restart, quality tiers with FPS auto-degrade.
