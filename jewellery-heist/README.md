@@ -76,3 +76,19 @@ Poker Pro, Front Desk Clerk (assistant) and Casino Security Officer (guard).
 Models by Polyfork (https://polyfork.dev), CC BY 4.0, loaded from their CDN;
 each ships Idle/Walk/Run clips on a Mixamo-named skeleton. If the model CDN
 is unreachable, the game falls back to the built-in primitive characters.
+
+## Realism pass (v3d9)
+
+- Post-processing: MSAA composer, selective UnrealBloom for jewellery/neon
+  glints (Ultra/High, off on Balanced), filmic colour grade (contrast,
+  saturation, warm highlights, vignette) with ACES tone mapping.
+- Player Professional now wears a burgundy patterned suit matching the
+  reference composition, with tan duffel; character materials get max
+  anisotropy and richer environment reflections.
+- Darker charcoal stone floor with denser speckle, burgundy runner, clearer
+  glass, richer cabinet clearcoat, stronger spot/sun contrast with softer
+  shadows.
+- Camera: lower over-shoulder framing, portrait FOV widened, recoil kick,
+  duffel sway; HUD toast/prompt smaller, landscape layout tuned.
+- Screenshot-verified headlessly (portrait + landscape) before shipping;
+  FPS auto-degrade Ultra -> High -> Balanced unchanged.

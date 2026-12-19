@@ -112,3 +112,29 @@ button:disabled{opacity:.55;cursor:wait}
   #buttons button{width:62px;height:62px;font-size:.68rem}
   #btnFire{width:84px;height:84px;font-size:.92rem}
 }
+
+/* v3d9 realism pass HUD: smaller, reference-like */
+#toast{top:17%;font-size:.92rem;padding:9px 16px;border-radius:8px;background:rgba(18,19,22,.78)}
+#prompt{font-size:.78rem;padding:7px 13px;background:rgba(18,19,22,.66)}
+#objectiveText{font-size:.86rem}
+#minimap{opacity:.92}
+.panel{background:rgba(26,27,31,.82)}
+@media (max-width:560px) and (orientation:portrait){
+  #toast{top:19%;font-size:.86rem}
+  #prompt{bottom:calc(env(safe-area-inset-bottom) + 300px)}
+}
+@media (orientation:landscape) and (max-height:500px){
+  #objective{top:8px} #minimap{bottom:118px;width:104px;height:72px}
+  #bagBox{bottom:196px} #weaponBox{bottom:104px}
+  #joystick{width:96px;height:96px} #buttons button{width:56px;height:56px} #btnFire{width:72px;height:72px}
+  #toast{top:15%}
+}
+.panel{max-height:calc(100dvh - 28px);overflow:auto}
+@media(max-width:560px){h1{font-size:2.15rem}.gem{width:44px;height:44px}.panel{padding:18px 18px 16px}.tag{font-size:.92rem}}
+@media (orientation:landscape) and (max-height:500px){
+  #sysBtns{top:8px;left:12px;right:auto}
+  #sysBtns button{padding:6px 10px;font-size:.7rem}
+  #objective{width:min(430px,52vw)}
+  #bagBox{left:12px;width:104px}
+  #toast{font-size:.88rem;padding:8px 14px}
+}

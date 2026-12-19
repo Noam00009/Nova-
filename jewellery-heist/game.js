@@ -5,6 +5,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
@@ -21,26 +26,50 @@ try {
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = .92;
+renderer.toneMappingExposure = .9;
 const IS_TOUCH=window.matchMedia&&window.matchMedia('(pointer:coarse)').matches;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9aa0a4);
-scene.fog = new THREE.Fog(0xa8adb0, 34, 78);
-const camera = new THREE.PerspectiveCamera(52, 1, 0.1, 120);
+scene.background = new THREE.Color(0x6d7278);
+scene.fog = new THREE.Fog(0x7c8187, 30, 72);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 120);
 const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 
-let quality = new URLSearchParams(location.search).get('q')==='balanced'?'balanced':'ultra'; // ultra | high | balanced
+const _q=new URLSearchParams(location.search).get('q'); let quality = (_q==='balanced'||_q==='high')?_q:'ultra'; // ultra | high | balanced
 const QUALITY_DPR = { ultra:3, high:2, balanced:1.25 };
 const QUALITY_SHADOW = { ultra:4096, high:2048, balanced:1024 };
 const QUALITY_LABEL = { ultra:'Ultra', high:'High', balanced:'Balanced' };
+// Post: MSAA composer + selective bloom (jewellery/neon glints) + filmic grade.
+// Balanced skips bloom; auto-degrade steps quality down if fps drops.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples:4, type:THREE.HalfFloatType }));
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .22, .45, .9);
+composer.addPass(bloomPass);
+const gradePass = new ShaderPass({
+  uniforms:{ tDiffuse:{value:null} },
+  vertexShader:'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+  fragmentShader:`uniform sampler2D tDiffuse; varying vec2 vUv;
+    void main(){ vec4 c=texture2D(tDiffuse,vUv);
+      float l=dot(c.rgb,vec3(.299,.587,.114));
+      c.rgb=mix(vec3(l),c.rgb,1.06);              // saturation lift
+      c.rgb=(c.rgb-.5)*1.05+.5;                    // contrast
+      c.rgb*=vec3(1.03,1.0,.96);                   // warm highlights, cool shadows feel
+      c.rgb+=vec3(.012,.008,.004)*(1.0-l);         // lifted warm blacks
+      float d=distance(vUv,vec2(.5,.46));
+      c.rgb*=1.0-.28*smoothstep(.55,.95,d);        // vignette
+      gl_FragColor=c; }`
+});
+composer.addPass(gradePass);
+composer.addPass(new OutputPass());
 function applyQuality(){
   const dpr = Math.min(devicePixelRatio||1, QUALITY_DPR[quality]);
   renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth/innerHeight;
+  composer.setPixelRatio(dpr); composer.setSize(innerWidth, innerHeight);
+  bloomPass.enabled = quality!=='balanced'; bloomPass.strength = quality==='ultra'?.24:.16;
+  camera.aspect = innerWidth/innerHeight; camera.fov = innerWidth<innerHeight?62:55;
   camera.updateProjectionMatrix();
   if (window.__mirror) window.__mirror.visible = quality!=='balanced';
   if (window.__sparkles) window.__sparkles.material.size = quality==='ultra' ? .06 : .045;
@@ -132,7 +161,7 @@ const woodTex = canvasTex(1024,512,(g,w,h)=>{
     g.beginPath(); const y=rand(0,h); g.moveTo(0,y); g.lineTo(w,y+rand(-14,14)); g.stroke(); }
 },[2,1]);
 const carpetTex = canvasTex(512,1024,(g,w,h)=>{
-  g.fillStyle='#4e2430'; g.fillRect(0,0,w,h);
+  g.fillStyle='#3a1a24'; g.fillRect(0,0,w,h);
   for(let i=0;i<9000;i++){ g.fillStyle=`rgba(${86+Math.random()*44|0},${34+Math.random()*20|0},${42+Math.random()*22|0},.5)`;
     g.fillRect(rand(0,w),rand(0,h),2,2); }
   g.strokeStyle='rgba(201,168,106,.55)'; g.lineWidth=7; g.strokeRect(26,26,w-52,h-52);
@@ -158,15 +187,15 @@ const stripeTex = (c1,c2)=>canvasTex(256,256,(g,w,h)=>{
 },[2,2]);
 // grey stone/carpet floor like the reference: matte, speckled, large slabs
 const greyFloorTex = canvasTex(1024,1024,(g,w,h)=>{
-  g.fillStyle='#6f7276'; g.fillRect(0,0,w,h);
-  for(let i=0;i<26000;i++){ const v=88+Math.random()*52|0;
+  g.fillStyle='#43464c'; g.fillRect(0,0,w,h);
+  for(let i=0;i<42000;i++){ const v=52+Math.random()*46|0;
     g.fillStyle=`rgba(${v},${v+2},${v+5},.55)`; g.fillRect(rand(0,w),rand(0,h),2,2); }
   for(let i=0;i<40;i++){ g.strokeStyle=`rgba(52,54,58,${rand(.08,.22)})`; g.lineWidth=rand(1,3);
     g.beginPath(); let x=rand(0,w),y=0; g.moveTo(x,y);
     while(y<h){ x+=rand(-30,30); y+=rand(24,60); g.lineTo(x,y); } g.stroke(); }
   g.strokeStyle='rgba(40,42,46,.65)'; g.lineWidth=4; g.strokeRect(0,0,w,h);
   g.beginPath(); g.moveTo(w/2,0); g.lineTo(w/2,h); g.moveTo(0,h/2); g.lineTo(w,h/2); g.stroke();
-},[5,4]);
+},[7,5]);
 // light grey panelled walls
 const paleWallTex = canvasTex(1024,512,(g,w,h)=>{
   const grad=g.createLinearGradient(0,0,0,h); grad.addColorStop(0,'#c9cbc9'); grad.addColorStop(1,'#a9aba8');
@@ -198,16 +227,16 @@ const cabinetTex = canvasTex(1024,512,(g,w,h)=>{
 
 // ---------- materials ----------
 const M = {
-  gold:  new THREE.MeshStandardMaterial({color:0xd9a441, metalness:1, roughness:.24, envMapIntensity:1.5}),
+  gold:  new THREE.MeshStandardMaterial({color:0xd9a441, metalness:1, roughness:.24, envMapIntensity:1.9}),
   goldBright: new THREE.MeshStandardMaterial({color:0xffcf6e, metalness:1, roughness:.12, envMapIntensity:1.9}),
   chrome:new THREE.MeshStandardMaterial({color:0xdfe6ee, metalness:1, roughness:.16, envMapIntensity:1.4}),
   darkWood:new THREE.MeshPhysicalMaterial({map:woodTex, bumpMap:woodTex, bumpScale:.6, metalness:.1, roughness:.34, clearcoat:.85, clearcoatRoughness:.22, envMapIntensity:1}),
   velvet:new THREE.MeshStandardMaterial({color:0x4a2028, bumpMap:velvetTex, bumpScale:1.4, roughness:1}),
   velvetBlue:new THREE.MeshStandardMaterial({color:0x2c4a7c, bumpMap:velvetTex, bumpScale:1.4, roughness:1}),
-  glass: new THREE.MeshPhysicalMaterial({color:0xcfeef5, metalness:0, roughness:.03, transparent:true, opacity:.17, clearcoat:1, clearcoatRoughness:.05, envMapIntensity:2.4, side:THREE.DoubleSide, depthWrite:false}),
+  glass: new THREE.MeshPhysicalMaterial({color:0xd8f2f8, metalness:0, roughness:.02, transparent:true, opacity:.13, clearcoat:1, clearcoatRoughness:.03, envMapIntensity:3.2, specularIntensity:1.4, side:THREE.DoubleSide, depthWrite:false}),
   glassCracked: new THREE.MeshPhysicalMaterial({color:0xe8fbff, metalness:0, roughness:.35, transparent:true, opacity:.45, envMapIntensity:1.4, side:THREE.DoubleSide, depthWrite:false}),
   wall:  new THREE.MeshStandardMaterial({map:paleWallTex, bumpMap:paleWallTex, bumpScale:.35, roughness:.88, envMapIntensity:.35}),
-  charcoal:new THREE.MeshPhysicalMaterial({map:cabinetTex, bumpMap:cabinetTex, bumpScale:.4, metalness:.25, roughness:.42, clearcoat:.5, clearcoatRoughness:.3, envMapIntensity:.8}),
+  charcoal:new THREE.MeshPhysicalMaterial({map:cabinetTex, bumpMap:cabinetTex, bumpScale:.7, metalness:.3, roughness:.36, clearcoat:.7, clearcoatRoughness:.22, envMapIntensity:1.05}),
   trayWhite:new THREE.MeshStandardMaterial({color:0xe8e6e1, roughness:.55, envMapIntensity:.5}),
   trayDark:new THREE.MeshStandardMaterial({color:0x23252b, roughness:.7, envMapIntensity:.4}),
   bustBlue:new THREE.MeshStandardMaterial({color:0x2c4a7c, roughness:.6, envMapIntensity:.6}),
@@ -228,19 +257,19 @@ function cyl(rt,rb,h,mat,x=0,y=0,z=0,seg=20){
 }
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0xf2f0ea, 0x55565a, .5));
-const sun = new THREE.DirectionalLight(0xfff2df, 1.65);
+scene.add(new THREE.HemisphereLight(0xeef0f2, 0x3c3e44, .34));
+const sun = new THREE.DirectionalLight(0xffe9c4, 1.9); sun.shadow.radius=6;
 sun.position.set(3,7,18); sun.castShadow=true;
 sun.shadow.mapSize.set(4096,4096);
 sun.shadow.camera.left=-14; sun.shadow.camera.right=14; sun.shadow.camera.top=12; sun.shadow.camera.bottom=-8; sun.shadow.normalBias=.02;
 sun.shadow.camera.far=45; sun.shadow.bias=-0.0004;
 scene.add(sun); scene.add(sun.target); window.__sun=sun;
 for(const x of [-7,0,7]){
-  const spot=new THREE.SpotLight(0xfff6e8, 24, 18, .72, .6, 1.6);
+  const spot=new THREE.SpotLight(0xfff1d8, 26, 18, .68, .55, 1.6);
   spot.position.set(x,4.05,-1); spot.target.position.set(x,0,-1);
   scene.add(spot, spot.target);
 }
-const chandLight = new THREE.PointLight(0xfff0d8, 8, 17, 1.7); chandLight.position.set(0,3.4,-1); scene.add(chandLight);
+const chandLight = new THREE.PointLight(0xffe9c8, 13, 17, 1.7); chandLight.position.set(0,3.4,-1); scene.add(chandLight);
 const neonLight = new THREE.PointLight(0xffe8c8, 5, 11, 1.8); neonLight.position.set(0,3.1,-6.9); scene.add(neonLight);
 const alarmLights=[0,1].map(i=>{
   const l=new THREE.PointLight(0xff2233, 0, 15, 1.6); l.position.set(i?9:-9,3.7,5.5); scene.add(l); return l;
@@ -254,15 +283,15 @@ const shootables=[];
 
 // reflective marble floor (real mirror under a translucent marble overlay)
 const mirror = new Reflector(new THREE.PlaneGeometry(STORE.x*2, STORE.z*2), {
-  clipBias:.003, textureWidth:1024, textureHeight:1024, color:0x6a6e72 });
+  clipBias:.003, textureWidth:1024, textureHeight:1024, color:0x50555c });
 mirror.rotation.x=-Math.PI/2; mirror.position.y=0; scene.add(mirror); window.__mirror=mirror;
 const floorOverlay=new THREE.Mesh(new THREE.PlaneGeometry(STORE.x*2,STORE.z*2),
-  new THREE.MeshPhysicalMaterial({map:greyFloorTex, bumpMap:greyFloorTex, bumpScale:.5, transparent:true, opacity:.9, roughness:.62, metalness:.04, clearcoat:.18, clearcoatRoughness:.5, envMapIntensity:.45, depthWrite:false}));
+  new THREE.MeshPhysicalMaterial({map:greyFloorTex, bumpMap:greyFloorTex, bumpScale:.5, transparent:true, opacity:.97, roughness:.48, metalness:.06, clearcoat:.35, clearcoatRoughness:.35, envMapIntensity:.6, depthWrite:false}));
 floorOverlay.rotation.x=-Math.PI/2; floorOverlay.position.y=.012; floorOverlay.receiveShadow=true; scene.add(floorOverlay);
 const plainFloor=new THREE.Mesh(new THREE.PlaneGeometry(STORE.x*2,STORE.z*2),
   new THREE.MeshStandardMaterial({map:greyFloorTex, bumpMap:greyFloorTex, bumpScale:.5, roughness:.7, metalness:.05, envMapIntensity:.4}));
 plainFloor.rotation.x=-Math.PI/2; plainFloor.position.y=-.01; plainFloor.receiveShadow=true; scene.add(plainFloor);
-const carpet=box(2.6,.025,5.6,new THREE.MeshStandardMaterial({color:0x5a5c60,bumpMap:velvetTex,bumpScale:1.2,roughness:1}),0,.026,5.1,false);
+const carpet=box(2.0,.025,5.6,new THREE.MeshStandardMaterial({map:carpetTex,bumpMap:velvetTex,bumpScale:1.6,roughness:1}),0,.026,5.1,false);
 carpet.receiveShadow=true; scene.add(carpet);
 shootables.push(floorOverlay);
 
@@ -1775,9 +1804,22 @@ function makeRealChar(gltf,clips,o){
       m.geometry=g;
     }
     if(m.material&&!o.paint){ m.material=m.material.clone();
-      if('envMapIntensity' in m.material) m.material.envMapIntensity=.22;
-      if('roughness' in m.material) m.material.roughness=Math.max(m.material.roughness||0,.82);
-      if(m.material.color) m.material.color.setRGB(.78,.78,.84); }
+      if('envMapIntensity' in m.material) m.material.envMapIntensity=.5;
+      if('roughness' in m.material) m.material.roughness=clamp(m.material.roughness||.7,.45,.9);
+      if(m.material.map) m.material.map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+      if(o.burgundySuit&&m.geometry.attributes.color){
+        // reference look: burgundy patterned suit. Vertex colours: dark suit
+        // cloth -> deep burgundy with subtle motif variation; keep shirt/tie/skin.
+        const g=m.geometry.clone(), c=g.attributes.color, pp=g.attributes.position;
+        for(let i=0;i<c.count;i++){
+          const r=c.getX(i),gg=c.getY(i),b=c.getZ(i), y=pp.getY(i);
+          const lum=(r+gg+b)/3;
+          if(lum<.34&&y<1.62){ const motif=((i*2654435761)%97)/97;
+            c.setXYZ(i,.062+motif*.022,.009+motif*.006,.02+motif*.009); }
+        }
+        m.geometry=g;
+      }
+      if(m.material.color&&!o.burgundySuit) m.material.color.setRGB(.8,.8,.85); }
     if(o.paint){ m.geometry=paintOutfit(m.geometry,o.paint);
       m.material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.72,envMapIntensity:.55}); }
     else if(o.tint){ m.material=m.material.clone(); m.material.color=new THREE.Color(o.tint);
@@ -1826,7 +1868,7 @@ function aimBone(bone,child,dirWorld,weight){
   bone.quaternion.copy(_q1.multiply(_q3));
 }
 const PLAYER_MODELS=[
-  {model:'pitboss',scale:1.0},                                   // charcoal suit, gold tie
+  {model:'pitboss',scale:1.0,burgundySuit:true},                 // burgundy suit like reference, gold tie
   {model:'student',scale:1.0,greenTop:true,hide:['attach-lefthand','attach-righthand']}, // green hoodie
   {model:'director',scale:.97,hide:['mesh_8']},                  // denim jacket, beard, no megaphone
 ];
@@ -1951,7 +1993,7 @@ function updateRealCharacters(dt,t,aimingPose,moving){
       spine.getWorldPosition(_v1);
       duffel.position.copy(player.worldToLocal(_v1.clone()));
       duffel.position.x+=.2; duffel.position.y-=.42; duffel.position.z-=.24;
-      duffel.rotation.set(0,0,.14);
+      duffel.rotation.set(Math.sin(t*2.2)*.05*(1+moving*.2),0,.14+Math.sin(t*1.8)*.04);
       shoulderStrap.position.copy(duffel.position).add(V3(0,.42,0));
       shoulderStrap.rotation.set(0,duffel.rotation.y,.55);
     }
@@ -2380,7 +2422,7 @@ const state={
 const playerState={
   pos:V3(0,0,6.1), vel:V3(), facing:Math.PI, walkPhase:0, speedNow:0, recoil:0,
 };
-let camYaw=0, camPitch=.5, camDist=6.4;
+let camYaw=0, camPitch=.33, camDist=5.5;
 const keys={};
 const joy={active:false,id:null,x:0,y:0};
 let firing=false, firePressed=false;
@@ -2420,8 +2462,8 @@ function resetGame(){
   state.loot=0; state.timeLeft=TIME_LIMIT; state.alarm=false; state.alarmTime=0;
   state.stars=0; state.ammo=WEAPONS.map(w=>w.mag); state.reloading=0;
   state.fireCooldown=0; state.shots=0; state.casesSmashed=0;
-  playerState.pos.set(0,0,5.2); playerState.vel.set(0,0,0); playerState.facing=Math.PI;
-  camYaw=0; camPitch=.5;
+  playerState.pos.set(0,0,4.1); playerState.vel.set(0,0,0); playerState.facing=Math.PI;
+  camYaw=0; camPitch=.33;
   for(const c of cases){
     c.hp=2; c.shattered=false; c.collected=false;
     c.glass.visible=true; c.glass.material=M.glass;
@@ -2440,7 +2482,7 @@ function startGame(){
   state.mode='playing';
   $('menu').classList.add('hidden'); $('overlay').classList.add('hidden');
   $('hud').classList.remove('hidden'); $('crosshair').classList.remove('hidden');
-  toast('Smash the cases. Grab '+money(GOAL)+'.',2.4);
+  toast('Smash the cases. Grab '+money(GOAL)+'.',1.6);
 }
 function endGame(won,reason){
   state.mode='ended'; firing=false; stopAlarm();
@@ -2887,9 +2929,9 @@ function animate(){
     player.rotation.y=playerState.facing;
   } else {
     const aimingNow=firing||state.fireCooldown>0;
-    const dist=state.mode==='ended'?7.6:(aimingNow?5.3:camDist);
+    const dist=state.mode==='ended'?7.2:(aimingNow?4.1:camDist);
     const rX=Math.cos(camYaw), rZ=-Math.sin(camYaw); // camera right
-    const off=.6; // shift view right so the character sits left-of-centre
+    const off=innerWidth<innerHeight?.42:.8; // shift view right so the character sits left-of-centre
     camPos.set(
       playerState.pos.x+Math.sin(camYaw)*Math.cos(camPitch)*dist+rX*off,
       1.5+Math.sin(camPitch)*dist,
@@ -2899,13 +2941,14 @@ function animate(){
     camPos.y=clamp(camPos.y,.7,STORE.h-.25);
     camera.position.lerp(camPos,1-Math.pow(.000001,dt));
     if(camera.position.lengthSq()===0) camera.position.copy(camPos);
-    camTarget.set(playerState.pos.x+rX*off,1.35,playerState.pos.z+rZ*off);
+    camTarget.set(playerState.pos.x+rX*off,1.28,playerState.pos.z+rZ*off);
     camera.lookAt(camTarget);
   }
   faceLight.position.set(playerState.pos.x+1.6,2.3,playerState.pos.z+2.2);
-  camera.position.y+=Math.sin(t*1.7)*.014; // subtle breathing sway
+  camera.position.y+=Math.sin(t*1.7)*.014+playerState.recoil*.05; // breathing + recoil kick
+  camera.rotation.x+=playerState.recoil*.035;
   camera.rotation.z+=Math.sin(t*.9)*.0035;
-  renderer.render(scene,camera);
+  composer.render();
 }
 
 // boot
