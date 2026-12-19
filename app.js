@@ -8,6 +8,20 @@
 (function () {
   'use strict';
 
+  // Crash-loop guard FIRST, before anything heavy allocates: if a
+  // previous tab died mid model-load (iOS OOM), a marker survives in
+  // localStorage. Finding it records the failure, so this open stays
+  // safely in Classic mode instead of auto-loading and crashing again.
+  function bootStorage() {
+    try { return window.localStorage; } catch (e) { return null; }
+  }
+  var crashedLastLoad = !!(window.NovaV2 &&
+    window.NovaV2.checkCrashMarker(bootStorage()));
+  var isMobileDevice = /iPhone|iPad|iPod|Android/i.test(
+    navigator.userAgent || '') ||
+    (/Macintosh/i.test(navigator.userAgent || '') &&
+      navigator.maxTouchPoints > 1);
+
   var brain = new window.NovaBrainLib.NovaBrain({ v2: window.NovaV2 || null });
   var chatEl = document.getElementById('chat');
   var inputEl = document.getElementById('input');
@@ -195,7 +209,7 @@
       '<h2>' + ICONS.cpu + 'Nova’s real AI brain</h2>' +
       '<p id="brainCardText">My real AI brain is <strong>loading by ' +
       'itself</strong> right now — no button to hunt for. First time ' +
-      'it downloads once (about 275 MB on phones, 500 MB on desktop, ' +
+      'it downloads once (about 135 MB on phones, 500 MB on desktop, ' +
       'best on Wi-Fi), then it is cached and wakes up fast every ' +
       'visit. It runs entirely on your device, free, no API key. ' +
       'Chat away meanwhile: maths, facts and research already work, ' +
@@ -537,24 +551,42 @@
 
   showWelcome();
   updateStats(null);
-  statusEl.textContent = 'Training my brain…';
 
-  // Train in the background; chat (knowledge layer) works immediately.
-  brain.trainAsync(30, function (epoch, total, loss) {
-    barEl.style.width = Math.round((epoch / total) * 100) + '%';
-    lossHistory.push(loss);
-    drawLoss();
-    updateStats(loss);
-    statusEl.textContent = 'Training… epoch ' + epoch + '/' + total;
-  }).then(function () {
+  // Classic training allocates its own memory. On phones, never run
+  // it at the same time as the v2 model load — that combination is
+  // what OOM-killed iPhone Safari. Mobile training waits until v2
+  // has settled (loaded / failed / off / unsupported); desktop
+  // trains immediately as before.
+  var classicTrainingStarted = false;
+  function startClassicTraining() {
+    if (classicTrainingStarted) return;
+    classicTrainingStarted = true;
+    setOrb('training', true);
+    statusEl.textContent = 'Training my brain…';
+    brain.trainAsync(30, function (epoch, total, loss) {
+      barEl.style.width = Math.round((epoch / total) * 100) + '%';
+      lossHistory.push(loss);
+      drawLoss();
+      updateStats(loss);
+      statusEl.textContent = 'Training… epoch ' + epoch + '/' + total;
+    }).then(function () {
+      setOrb('training', false);
+      statusEl.textContent = 'Brain trained';
+      dotEl.classList.add('ready');
+      barEl.style.width = '100%';
+    }).catch(function () {
+      setOrb('training', false);
+      statusEl.textContent = 'Training hiccup — knowledge still works';
+    });
+  }
+  if (isMobileDevice) {
     setOrb('training', false);
-    statusEl.textContent = 'Brain trained';
-    dotEl.classList.add('ready');
-    barEl.style.width = '100%';
-  }).catch(function () {
-    setOrb('training', false);
-    statusEl.textContent = 'Training hiccup — knowledge still works';
-  });
+    statusEl.textContent = 'Classic brain ready';
+    // Safety net: if v2 wiring never settles, train after a minute.
+    setTimeout(startClassicTraining, 60000);
+  } else {
+    startClassicTraining();
+  }
 
   inputEl.focus();
 
@@ -604,7 +636,7 @@
             : state === 'unsupported'
               ? 'Classic mode · this device cannot run the real brain'
               : state === 'failed'
-                ? 'Classic mode · real brain failed to load — tap retry'
+                ? 'Classic mode · real brain was too heavy for this browser'
                 : state === 'off'
                   ? 'Classic mode · real brain auto-load is off'
                   : 'Classic mode';
@@ -626,7 +658,7 @@
             : state === 'unsupported'
               ? 'This device/browser cannot run the real brain, so Classic mode is answering. Try a computer with Chrome, or iOS 26+ Safari.'
               : state === 'failed'
-                ? 'My real brain failed to load on this device (often memory). Classic mode is answering; I will not keep retrying by myself.'
+                ? 'The real AI brain was too heavy for this browser, so Nova is in Classic mode. It will not auto-load again — tap retry to try the smaller phone brain.'
                 : state === 'off'
                   ? 'Auto-load is off. Classic mode is answering.'
                   : 'Classic mode.';
@@ -654,6 +686,7 @@
       if (!planInfo.supported) {
         btn.disabled = true;
         setMode('unsupported');
+        startClassicTraining();
         return;
       }
       if (caps.mobile && planInfo.device === 'wasm') {
@@ -668,18 +701,56 @@
         setMode('off');
         statusEl2.textContent =
           'Auto-load is off — Nova Classic is answering.';
+        startClassicTraining();
       } else if (pref === 'failed') {
-        // No retry loop: a previous load failed (often iOS memory).
+        // No retry loop: a previous load failed or the tab crashed
+        // mid-load (crash marker found at boot). Page opens safely.
         setMode('failed');
         btn.hidden = false;
         btn.textContent = 'Retry loading Nova v2';
-        statusEl2.textContent = 'Nova v2 failed to load last time, ' +
-          'so it will not auto-load. Tap retry to try again.';
+        statusEl2.textContent = crashedLastLoad
+          ? 'The real AI brain was too heavy for this browser and ' +
+            'the tab crashed last time, so Nova is in Classic mode ' +
+            'and will not auto-load again. Tap retry to try the ' +
+            'smaller phone brain.'
+          : 'Nova v2 failed to load last time, so it will not ' +
+            'auto-load. Tap retry to try again.';
+        startClassicTraining();
       } else {
-        // Fresh user or explicit on: the real brain wakes by itself.
-        loadV2(true);
+        // Fresh user or explicit on: the real brain wakes by itself,
+        // but gently — a few seconds after the page is idle and
+        // visible, never during first paint / Classic training.
+        scheduleAutoLoad();
       }
     });
+
+    function scheduleAutoLoad() {
+      setMode('classic');
+      statusEl2.textContent = 'Real AI brain will load in a few ' +
+        'seconds — chat works meanwhile.';
+      var fired = false;
+      function fire() {
+        if (fired) return;
+        if (document.visibilityState === 'hidden') {
+          // Wait until the tab is actually being looked at.
+          document.addEventListener('visibilitychange', function once() {
+            if (document.visibilityState === 'visible') {
+              document.removeEventListener('visibilitychange', once);
+              setTimeout(fire, 1500);
+            }
+          });
+          return;
+        }
+        fired = true;
+        loadV2(true);
+      }
+      if (window.requestIdleCallback) {
+        window.requestIdleCallback(function () { setTimeout(fire, 2500); },
+          { timeout: 6000 });
+      } else {
+        setTimeout(fire, 3000);
+      }
+    }
 
     function loadV2(auto) {
       if (loading || window.NovaV2.isLoaded()) return;
@@ -721,6 +792,7 @@
           'explanations and creative work use v2; maths and known ' +
           'facts stay instant; research shows sources.';
         setMode('loaded');
+        startClassicTraining();
         if (!auto) {
           addMessage('nova',
             'That’s better — my real AI brain is loaded (' +
@@ -741,6 +813,7 @@
             'Auto-load cancelled — Nova Classic is answering. ' +
             'It will not auto-load again unless you load it manually.';
           setMode('off');
+          startClassicTraining();
         } else {
           // Record failure so we do not retry-loop on every visit
           // (iOS memory limits make this a real failure mode).
@@ -753,6 +826,7 @@
             ' Nova Classic still works, and Nova will not keep ' +
             'retrying by itself.';
           setMode('failed');
+          startClassicTraining();
         }
       });
     }

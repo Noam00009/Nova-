@@ -10,24 +10,34 @@
  * keys, no inference server: chat text never leaves the device.
  *
  * Model choice (sizes verified via HF hub API, 2026-12-19):
- *   Mobile: SmolLM2-360M-Instruct (HuggingFaceTB, Apache-2.0) —
- *     q4f16 273 MB / q8 365 MB. Chosen for phones: ~44% smaller
- *     download and far less memory than Qwen, so it actually loads
- *     and chats on iPhone. English-first; Hebrew is weak.
+ *   Phones: SmolLM2-135M-Instruct (HuggingFaceTB, Apache-2.0) —
+ *     q4f16 112 MB / q8 131 MB. The earlier 360M phone model
+ *     (275 MB) OOM-crashed iPhone Safari ("A problem repeatedly
+ *     occurred"), so phones get the tiny model: weaker, but it
+ *     loads and chats instead of killing the tab. English-first;
+ *     Hebrew is weak. iOS uses single-thread WASM (safest backend;
+ *     iOS WebGPU is new/fragile), capped generation + context.
  *   Desktop: Qwen2.5-0.5B-Instruct (Qwen team, Apache-2.0) —
  *     q4f16 483 MB / q8 512 MB. Qwen has no smaller usable quant
  *     (its q4 build is 786 MB, larger than q4f16), and it follows
  *     instructions / multilingual prompts better where memory allows.
  * plus a few MB of tokenizer/config files.
+ *
+ * Crash-loop guard: before a load starts we write a timestamped
+ * marker to localStorage and clear it on success or handled
+ * failure. If a later page boot finds the marker still there, the
+ * previous tab died mid-load (OOM): we record the failure and do
+ * NOT auto-load again, so the page always opens in Classic mode
+ * with a manual Retry button instead of crash-looping.
  */
 (function (global) {
   'use strict';
 
   var MODELS = {
     mobile: {
-      id: 'HuggingFaceTB/SmolLM2-360M-Instruct',
-      name: 'SmolLM2-360M-Instruct', licence: 'Apache-2.0',
-      downloadMB: { q4f16: 275, q8: 367 }
+      id: 'HuggingFaceTB/SmolLM2-135M-Instruct',
+      name: 'SmolLM2-135M-Instruct', licence: 'Apache-2.0',
+      downloadMB: { q4f16: 115, q8: 134 }
     },
     desktop: {
       id: 'onnx-community/Qwen2.5-0.5B-Instruct',
@@ -63,14 +73,42 @@
    * ---------------------------------------------------------------- */
   function planDevice(caps) {
     caps = caps || {};
-    var model = caps.mobile ? MODELS.mobile : MODELS.desktop;
+    var ios = !!caps.ios;
+    var mobile = !!caps.mobile || ios;
+    var model = mobile ? MODELS.mobile : MODELS.desktop;
+    // Memory caps: phones (especially iOS) get short generations and
+    // short context so the KV cache cannot balloon and OOM the tab.
     var base = {
       modelId: model.id, modelName: model.name,
-      modelLicence: model.licence, mobile: !!caps.mobile
+      modelLicence: model.licence, mobile: mobile, ios: ios,
+      maxNewTokens: ios ? 160 : mobile ? 224 : 320,
+      historyMessages: ios ? 8 : mobile ? 12 : 16,
+      wasmThreads: ios ? 1 : null
     };
     function plan(extra) {
       Object.keys(base).forEach(function (k) { extra[k] = base[k]; });
       return extra;
+    }
+    // iOS: WebGPU in Safari is new and fragile, and a 275 MB model
+    // already OOM-crashed an iPhone tab. Safest path wins over speed:
+    // tiny model, single-thread WASM, q8. Never WebGPU on iOS.
+    if (ios) {
+      if (!caps.wasm) {
+        return plan({
+          supported: false, device: null, dtype: null, downloadMB: 0,
+          speed: 'none',
+          note: 'This browser cannot run the v2 model (no WASM). ' +
+            'Nova Classic and web research still work.'
+        });
+      }
+      return plan({
+        supported: true, device: 'wasm', dtype: 'q8',
+        downloadMB: model.downloadMB.q8, speed: 'slow',
+        note: 'iPhone/iPad detected — using the tiny ' + model.name +
+          ' on the safest backend (single-thread CPU/WASM) so the ' +
+          'tab does not run out of memory. Slower and simpler than ' +
+          'desktop, but it loads. Nova Classic still works either way.'
+      });
     }
     if (caps.webgpu && caps.shaderF16) {
       return plan({
@@ -93,9 +131,8 @@
         supported: true, device: 'wasm', dtype: 'q8',
         downloadMB: model.downloadMB.q8, speed: 'slow',
         note: 'No WebGPU in this browser — ' + model.name +
-          ' will run on the CPU (WASM). Expect it to be slow, and ' +
-          'on a phone it may run out of memory. Nova Classic still ' +
-          'works either way.'
+          ' will run on the CPU (WASM). Expect it to be slow. ' +
+          'Nova Classic still works either way.'
       });
     }
     return plan({
@@ -108,13 +145,21 @@
 
   // Probe the real browser. Returns caps for planDevice().
   function detectCaps() {
+    var ua = (typeof navigator !== 'undefined' &&
+      navigator.userAgent) || '';
+    // iPadOS 13+ reports a Mac UA; touch points give it away.
+    var ios = /iPhone|iPad|iPod/i.test(ua) ||
+      (/Macintosh/i.test(ua) && typeof navigator !== 'undefined' &&
+        navigator.maxTouchPoints > 1);
     var caps = {
       webgpu: false, shaderF16: false,
       wasm: typeof WebAssembly !== 'undefined',
-      mobile: typeof navigator !== 'undefined' &&
-        /iPhone|iPad|Android/i.test(navigator.userAgent || '')
+      ios: ios,
+      mobile: ios || /Android/i.test(ua)
     };
-    if (typeof navigator === 'undefined' || !navigator.gpu) {
+    // Do not even probe WebGPU on iOS: planDevice never uses it
+    // there, and touching it only adds crash surface.
+    if (ios || typeof navigator === 'undefined' || !navigator.gpu) {
       return Promise.resolve(caps);
     }
     return navigator.gpu.requestAdapter().then(function (adapter) {
@@ -165,6 +210,50 @@
     return 'failed';
   }
 
+  /* Crash-loop guard. A tab killed by OOM mid-load never runs its
+   * catch handler, so 'failed' is never recorded and the next open
+   * auto-loads and crashes again. The marker breaks that loop:
+   * written synchronously before loading, cleared on success or
+   * handled failure/cancel. Found at boot => previous tab died. */
+  var LOAD_MARKER_KEY = 'nova-v2-loading';
+  function beginLoadAttempt(storage, now) {
+    try {
+      if (storage) {
+        storage.setItem(LOAD_MARKER_KEY, JSON.stringify({
+          startedAt: typeof now === 'number' ? now : Date.now()
+        }));
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function clearLoadAttempt(storage) {
+    try {
+      if (storage) storage.removeItem(LOAD_MARKER_KEY);
+    } catch (e) { /* ignore */ }
+  }
+  function readLoadMarker(storage) {
+    try {
+      if (!storage) return null;
+      var raw = storage.getItem(LOAD_MARKER_KEY);
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (e) { return { startedAt: 0 }; }
+    } catch (e) { return null; }
+  }
+  // Call once at page boot, BEFORE any auto-load decision.
+  // Returns true if a previous load died with the tab (crash/OOM):
+  // the marker is cleared and failure recorded, so shouldAutoLoad()
+  // is false and the page opens safely in Classic mode.
+  function checkCrashMarker(storage) {
+    if (!readLoadMarker(storage)) return false;
+    clearLoadAttempt(storage);
+    recordLoadFailure(storage);
+    return true;
+  }
+  function defaultStorage() {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (e) { return null; }
+  }
+
   /* ---------------------------------------------------------------- *
    * Model loading + generation (browser only; mocked in tests)
    * ---------------------------------------------------------------- */
@@ -180,10 +269,15 @@
   function getPlan() { return state.plan; }
 
   // onProgress({file, loadedMB, totalMB, percent, status})
-  function loadModel(onProgress) {
+  function loadModel(onProgress, storage) {
     if (isLoaded()) return Promise.resolve(state.plan);
+    var store = storage === undefined ? defaultStorage() : storage;
     var token = ++state.loadToken;
     state.status = 'loading';
+    state.storage = store;
+    // Synchronous, before any allocation: if the tab is OOM-killed
+    // during load, this marker survives and stops the crash loop.
+    beginLoadAttempt(store);
     return detectCaps().then(function (caps) {
       var plan = planDevice(caps);
       state.plan = plan;
@@ -196,6 +290,13 @@
           lib.env.allowLocalModels = false;
           // Model weights come from the Hugging Face CDN (no key needed).
           lib.env.remoteHost = 'https://huggingface.co/';
+          // iOS: single WASM thread. Multi-threaded WASM multiplies
+          // memory arenas and is a known iOS Safari crash trigger.
+          if (plan.wasmThreads && lib.env.backends &&
+              lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
+            lib.env.backends.onnx.wasm.numThreads = plan.wasmThreads;
+            lib.env.backends.onnx.wasm.proxy = false;
+          }
         }
         var fileProgress = {};
         return lib.pipeline('text-generation', plan.modelId || MODEL_ID, {
@@ -228,10 +329,15 @@
           state.generator = generator;
           state.lib = lib;
           state.status = 'ready';
+          clearLoadAttempt(store);
           return plan;
         });
       });
     }).catch(function (err) {
+      // Handled failure/cancel: the tab survived, so clear the
+      // crash marker. (An OOM kill never reaches here — that is
+      // exactly what the marker is for.)
+      if (token === state.loadToken) clearLoadAttempt(store);
       if (token === state.loadToken && state.status === 'loading') {
         state.status = /cancelled/.test(String(err && err.message))
           ? 'cancelled' : 'error';
@@ -247,6 +353,8 @@
     // attempt resumes faster.
     state.loadToken++;
     if (state.status === 'loading') state.status = 'cancelled';
+    // User cancelled while the tab is alive: not a crash.
+    clearLoadAttempt(state.storage || defaultStorage());
   }
 
   // generate(messages, {temperature, maxNewTokens, onToken})
@@ -271,8 +379,12 @@
       });
     }
     var temperature = options.temperature == null ? 0.7 : options.temperature;
+    // Phone memory cap wins over whatever the caller asked for.
+    var cap = state.plan && state.plan.maxNewTokens;
+    var maxNew = options.maxNewTokens || cap || 320;
+    if (cap) maxNew = Math.min(maxNew, cap);
     return state.generator(messages, {
-      max_new_tokens: options.maxNewTokens || 320,
+      max_new_tokens: maxNew,
       temperature: Math.max(0.05, temperature),
       top_p: 0.9,
       do_sample: temperature > 0.05,
@@ -301,7 +413,8 @@
 
   function chatMessages(history, userText) {
     var messages = [{ role: 'system', content: systemPromptFor(state.plan && state.plan.modelName) }];
-    (history || []).slice(-16).forEach(function (m) {
+    var keep = (state.plan && state.plan.historyMessages) || 16;
+    (history || []).slice(-keep).forEach(function (m) {
       messages.push({ role: m.role, content: m.content });
     });
     messages.push({ role: 'user', content: userText });
@@ -610,6 +723,11 @@
     autoLoadState: autoLoadState,
     setAutoLoadPreference: setAutoLoadPreference,
     recordLoadFailure: recordLoadFailure,
+    LOAD_MARKER_KEY: LOAD_MARKER_KEY,
+    beginLoadAttempt: beginLoadAttempt,
+    clearLoadAttempt: clearLoadAttempt,
+    readLoadMarker: readLoadMarker,
+    checkCrashMarker: checkCrashMarker,
     isLoaded: isLoaded,
     getStatus: getStatus,
     getPlan: getPlan,

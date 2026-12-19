@@ -26,12 +26,21 @@
   function storage() {
     try { return window.localStorage; } catch (e) { return null; }
   }
+  // Crash-loop guard first: a marker left by a tab that died
+  // mid-load records failure, so this page opens safely and does
+  // not auto-load into another crash.
+  var crashedLastLoad = V2.checkCrashMarker(storage());
   V2.detectCaps().then(function (caps) {
     var plan = V2.planDevice(caps);
     deviceEl.textContent = plan.note + (plan.supported
       ? ' Download: ~' + plan.downloadMB + ' MB once, then cached.'
       : '');
-    if (!plan.supported) { loadBtn.disabled = true; return; }
+    if (!plan.supported) {
+      loadBtn.disabled = true;
+      statusEl.textContent = 'This device cannot run the v2 model. ' +
+        'Nova Classic baseline results are still shown per task.';
+      return;
+    }
     if (caps.mobile && plan.device === 'wasm') {
       deviceEl.textContent += ' On this phone v2 will be slow on ' +
         'the CPU; the smaller phone model helps.';
@@ -41,11 +50,33 @@
       statusEl.textContent = 'Auto-load is off (you cancelled or ' +
         'turned it off in chat). Load manually to run the benchmark.';
     } else if (pref === 'failed') {
-      statusEl.textContent = 'Nova v2 failed to load last time, so ' +
-        'it will not auto-load. Tap load to retry.';
+      statusEl.textContent = crashedLastLoad
+        ? 'The real AI brain was too heavy for this browser and ' +
+          'the tab crashed last time, so it will not auto-load. ' +
+          'Tap retry to try the smaller phone brain.'
+        : 'Nova v2 failed to load last time, so it will not ' +
+          'auto-load. Tap load to retry.';
       loadBtn.textContent = 'Retry loading Nova v2';
     } else if (!V2.isLoaded()) {
-      loadModel();
+      // Gentle auto-load: idle + visible only, never first paint.
+      var fire = function () {
+        if (document.visibilityState === 'hidden') {
+          document.addEventListener('visibilitychange', function once() {
+            if (document.visibilityState === 'visible') {
+              document.removeEventListener('visibilitychange', once);
+              setTimeout(fire, 1500);
+            }
+          });
+          return;
+        }
+        loadModel();
+      };
+      if (window.requestIdleCallback) {
+        window.requestIdleCallback(function () { setTimeout(fire, 2500); },
+          { timeout: 6000 });
+      } else {
+        setTimeout(fire, 3000);
+      }
     }
   });
 
@@ -138,7 +169,7 @@
         var started = Date.now();
         return V2.generate(V2.buildBenchmarkMessages(task), {
           temperature: 0.3, // benchmark = careful, not creative
-          maxNewTokens: 420,
+          maxNewTokens: 420, // plan cap applies on phones (memory)
           onToken: function (piece, full) { out.textContent = full; }
         }).then(function (result) {
           out.textContent = result.text;

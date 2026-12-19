@@ -129,29 +129,35 @@ v2 with conversation history the moment it is ready.
 **Model choice by device** (sizes verified via the HF hub API,
 2026-12-19):
 
-- **Phones: SmolLM2-360M-Instruct** (HuggingFaceTB, Apache-2.0) —
-  q4f16 **~275 MB**, q8 ~367 MB. About 44% smaller than Qwen, far
-  less memory, so it actually loads and chats on iPhone.
+- **Phones: SmolLM2-135M-Instruct** (HuggingFaceTB, Apache-2.0) —
+  q4f16 **~115 MB**, q8 ~134 MB. The previous 360M phone model
+  (~275 MB) OOM-crashed iPhone Safari, so phones get the tiny
+  model: weaker, but it loads. iOS always uses single-thread
+  WASM (never WebGPU — new/fragile there), with generation capped
+  at 160 tokens and 8 history messages to bound memory.
 - **Desktop: Qwen2.5-0.5B-Instruct** (Qwen team, Apache-2.0) —
   q4f16 **~495 MB**, q8 ~524 MB. Qwen has no smaller usable quant
   (its q4 build is 786 MB, larger than q4f16), and it follows
   instructions and multilingual prompts better where memory allows.
 
-- **Opt-out and failure handling:** cancelling the download or
-  turning v2 off in the sidebar stores an explicit opt-out and it
-  never auto-loads again. If a load fails (iOS memory limits are a
-  real failure mode), the failure is recorded and Nova does **not**
-  retry-loop on every visit — Classic answers, with a manual retry
-  button. A manual successful load re-enables auto-load.
-- **Requirements:** WebGPU for good speed (Chrome/Edge desktop &
-  Android, Safari 26 / iOS 26+). Without WebGPU it falls back to
-  CPU/WASM — slow. Nova Classic keeps working regardless.
+- **Opt-out, failure and crash-loop handling:** cancelling the
+  download or turning v2 off stores an explicit opt-out. Before a
+  load starts, Nova writes a timestamped marker to localStorage
+  and clears it on success or handled failure. If the tab is
+  OOM-killed mid-load, the marker survives; the next open finds
+  it, records the failure, and opens safely in Classic mode with
+  a manual Retry button — never a crash loop. Auto-load also
+  waits for page idle + a visible tab, and Classic training does
+  not run at the same time as the model load on phones.
+- **Requirements:** WebGPU for good speed on desktop/Android.
+  iOS deliberately uses single-thread CPU/WASM — slow but safe.
+  Nova Classic keeps working regardless.
 - **Routing:** smalltalk, facts and maths stay instant Classic;
   explicit search and factual lookups research with sources;
   everything else — chat, explanations, advice, coding, creative
   writing — goes to v2 once loaded, with the last ~8 turns as
   context. If v2 fails, Nova falls back to Classic.
-- **Honest limits vs Gemini:** 0.36–0.5B parameters vs Gemini's far
+- **Honest limits vs Gemini:** 0.135–0.5B parameters vs Gemini's far
   larger scale. Text only, English-first — **Hebrew is much
   weaker**, especially on the phone model — slower, shallower
   reasoning, frozen knowledge, can hallucinate. A real model, not a

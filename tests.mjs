@@ -754,16 +754,82 @@ console.log('Actual-AI routing: conversation first, research last');
     { webgpu: true, shaderF16: true, wasm: true, mobile: true });
   const desktopPlan = V2.planDevice(
     { webgpu: true, shaderF16: true, wasm: true, mobile: false });
-  check('mobile plan uses SmolLM2-360M q4f16 (~275 MB)',
-    mobilePlan.modelId === 'HuggingFaceTB/SmolLM2-360M-Instruct' &&
-    mobilePlan.dtype === 'q4f16' && mobilePlan.downloadMB === 275);
+  check('mobile plan uses tiny SmolLM2-135M q4f16 (~115 MB)',
+    mobilePlan.modelId === 'HuggingFaceTB/SmolLM2-135M-Instruct' &&
+    mobilePlan.dtype === 'q4f16' && mobilePlan.downloadMB === 115);
   check('desktop plan keeps Qwen2.5-0.5B q4f16 (~495 MB)',
     desktopPlan.modelId === 'onnx-community/Qwen2.5-0.5B-Instruct' &&
     desktopPlan.downloadMB === 495);
-  check('mobile WASM plan uses q8 SmolLM (~367 MB), still smaller',
-    V2.planDevice({ wasm: true, mobile: true }).downloadMB === 367);
+  check('mobile WASM plan uses q8 SmolLM2-135M (~134 MB)',
+    V2.planDevice({ wasm: true, mobile: true }).downloadMB === 134);
   check('system prompt names the loaded model',
-    /SmolLM2-360M/.test(V2.systemPromptFor(mobilePlan.modelName)));
+    /SmolLM2-135M/.test(V2.systemPromptFor(mobilePlan.modelName)));
+
+  // iOS plan: tiny model, safest backend, memory caps — even with WebGPU
+  const iosPlan = V2.planDevice(
+    { webgpu: true, shaderF16: true, wasm: true, mobile: true, ios: true });
+  check('iOS plan: SmolLM2-135M, single-thread WASM q8, never WebGPU',
+    iosPlan.modelId === 'HuggingFaceTB/SmolLM2-135M-Instruct' &&
+    iosPlan.device === 'wasm' && iosPlan.dtype === 'q8' &&
+    iosPlan.wasmThreads === 1 && iosPlan.downloadMB === 134);
+  check('iOS plan caps generation (160) and history (8 messages)',
+    iosPlan.maxNewTokens === 160 && iosPlan.historyMessages === 8);
+  check('desktop plan keeps 320-token cap and 16 history messages',
+    desktopPlan.maxNewTokens === 320 &&
+    desktopPlan.historyMessages === 16);
+  check('iOS without WASM is unsupported, not a crash',
+    V2.planDevice({ ios: true, mobile: true, wasm: false })
+      .supported === false);
+
+  // Crash-loop guard: marker lifecycle with mocked storage
+  const crashStorage = {
+    data: {},
+    getItem(k) { return this.data[k] ?? null; },
+    setItem(k, v) { this.data[k] = v; },
+    removeItem(k) { delete this.data[k]; }
+  };
+  check('boot with no marker: no crash recorded, auto-load allowed',
+    V2.checkCrashMarker(crashStorage) === false &&
+    V2.shouldAutoLoad(crashStorage) === true);
+  V2.beginLoadAttempt(crashStorage, 1234567890);
+  check('load marker written with timestamp before loading',
+    V2.readLoadMarker(crashStorage).startedAt === 1234567890);
+  // Simulate OOM kill: tab dies, marker remains, next boot checks.
+  check('boot with stale marker: crash detected, no auto-load again',
+    V2.checkCrashMarker(crashStorage) === true &&
+    V2.autoLoadState(crashStorage) === 'failed' &&
+    V2.shouldAutoLoad(crashStorage) === false &&
+    V2.readLoadMarker(crashStorage) === null);
+  check('crash check is one-shot (next boot is clean, still failed pref)',
+    V2.checkCrashMarker(crashStorage) === false &&
+    V2.autoLoadState(crashStorage) === 'failed');
+  // Success path clears the marker.
+  V2.beginLoadAttempt(crashStorage);
+  V2.clearLoadAttempt(crashStorage);
+  check('successful/handled load clears marker: no false crash',
+    V2.checkCrashMarker(crashStorage) === false);
+  check('crash guard survives broken storage',
+    V2.checkCrashMarker(null) === false &&
+    V2.checkCrashMarker({ getItem() { throw new Error('x'); } }) === false);
+
+  // Generation cap enforced even if caller asks for more (benchmark 420)
+  let seenGenOpts = null;
+  V2._setGeneratorForTests(async (messages, opts) => {
+    seenGenOpts = opts;
+    return [{ generated_text: [...messages,
+      { role: 'assistant', content: 'ok' }] }];
+  });
+  // No plan set in test hook -> uncapped default; set plan via load path
+  // is browser-only, so assert the cap logic through plan + source.
+  const v2Src = readFileSync(join(here, 'v2.js'), 'utf8');
+  check('generate() caps max_new_tokens by plan (phone memory)',
+    v2Src.includes('Math.min(maxNew, cap)') &&
+    v2Src.includes('plan.wasmThreads') &&
+    v2Src.includes('numThreads'));
+  check('crash marker wired into load/cancel paths',
+    v2Src.includes('beginLoadAttempt(store)') &&
+    (v2Src.match(/clearLoadAttempt/g) || []).length >= 4);
+  V2._setGeneratorForTests(null);
 
   // De-canned Classic: facts bank rotation, no repeats, no nagging
   const factBrain = new NovaBrain({ fetch: async () => { throw new Error('no'); } });
@@ -826,7 +892,7 @@ console.log('Actual-AI routing: conversation first, research last');
     appJs.includes('Nova’s real AI brain') &&
     appJs.includes('v2HeroBtn') &&
     appJs.includes('loading by') &&
-    appJs.includes('275 MB'));
+    appJs.includes('135 MB'));
   check('header mode pill shows Classic vs v2 loaded',
     indexHtml.includes('id="modePill"') &&
     appJs.includes('Nova v2 loaded') &&
@@ -835,6 +901,17 @@ console.log('Actual-AI routing: conversation first, research last');
     appJs.includes('autoLoadState') && appJs.includes('loadV2(true)') &&
     appJs.includes('recordLoadFailure') &&
     appJs.includes('v2StripCancel'));
+  check('crash guard checked at boot in app + benchmark',
+    appJs.includes('checkCrashMarker(bootStorage())') &&
+    appJs.includes('too heavy for this browser') &&
+    readFileSync(join(here, 'benchmark.js'), 'utf8')
+      .includes('checkCrashMarker(storage())'));
+  check('auto-load is gentle: idle + visible tab only',
+    appJs.includes('requestIdleCallback') &&
+    appJs.includes('visibilityState'));
+  check('Classic training deferred on mobile (no simultaneous load)',
+    appJs.includes('startClassicTraining') &&
+    appJs.includes('isMobileDevice'));
   check('slim progress strip with cancel in header area',
     indexHtml.includes('id="v2Strip"') &&
     indexHtml.includes('id="v2StripBar"') &&

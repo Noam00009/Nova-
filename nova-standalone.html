@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus Nova v2, a real open-weight model (SmolLM2-360M on phones, Qwen2.5-0.5B on desktop; Apache-2.0) that auto-loads and runs on your device, with web research via Wikipedia and DuckDuckGo.">
+<meta name="description" content="Nova — an AI that lives in your browser. No keys, no servers. Nova Classic (hand-written tiny brain) plus Nova v2, a real open-weight model (SmolLM2-135M on phones, Qwen2.5-0.5B on desktop; Apache-2.0) that auto-loads and runs on your device, with web research via Wikipedia and DuckDuckGo.">
 <meta name="theme-color" content="#faf6f0">
 <title>Nova — a tiny AI in your browser</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ffb37c'/%3E%3Cstop offset='.5' stop-color='%23ff6b81'/%3E%3Cstop offset='1' stop-color='%239b6dd6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23faf6f0'/%3E%3Cpath d='M32 7c11 0 25 9 25 25S43 57 32 57 7 48 7 32 21 7 32 7Z' fill='url(%23g)'/%3E%3Cpath d='M32 17l3.4 9.6L45 30l-9.6 3.4L32 43l-3.4-9.6L19 30l9.6-3.4Z' fill='%23fff'/%3E%3C/svg%3E">
@@ -747,15 +747,16 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       <div class="card">
         <p class="side-note lead">
           Nova's real AI brain <strong>loads by itself</strong> when you
-          open this page: <strong>SmolLM2-360M</strong> on phones
-          (~275&nbsp;MB once) or <strong>Qwen2.5-0.5B</strong> on
+          open this page: <strong>SmolLM2-135M</strong> on phones
+          (~135&nbsp;MB once) or <strong>Qwen2.5-0.5B</strong> on
           desktop (~500&nbsp;MB once), both real open-weight models
           (Apache-2.0 — Nova is the app around them). It is cached by
           your browser, then runs <strong>entirely on your device</strong>
           — no API key, chat never leaves this page. Cancel any time
-          and it will not auto-load again. Needs WebGPU for good speed
-          (iPhone: iOS 26+ Safari); otherwise it runs slowly on the
-          CPU. Text only, English-first (Hebrew is much weaker),
+          and it will not auto-load again. If a load ever crashes
+          the tab, Nova notices on the next open and stays in
+          Classic mode instead of crash-looping. On iPhone it uses
+          the safest single-thread CPU path — slow, but it loads. Text only, English-first (Hebrew is much weaker),
           slower and less smart than Gemini — but free and private.
         </p>
         <div class="status-row spaced">
@@ -2958,24 +2959,34 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
  * keys, no inference server: chat text never leaves the device.
  *
  * Model choice (sizes verified via HF hub API, 2026-12-19):
- *   Mobile: SmolLM2-360M-Instruct (HuggingFaceTB, Apache-2.0) —
- *     q4f16 273 MB / q8 365 MB. Chosen for phones: ~44% smaller
- *     download and far less memory than Qwen, so it actually loads
- *     and chats on iPhone. English-first; Hebrew is weak.
+ *   Phones: SmolLM2-135M-Instruct (HuggingFaceTB, Apache-2.0) —
+ *     q4f16 112 MB / q8 131 MB. The earlier 360M phone model
+ *     (275 MB) OOM-crashed iPhone Safari ("A problem repeatedly
+ *     occurred"), so phones get the tiny model: weaker, but it
+ *     loads and chats instead of killing the tab. English-first;
+ *     Hebrew is weak. iOS uses single-thread WASM (safest backend;
+ *     iOS WebGPU is new/fragile), capped generation + context.
  *   Desktop: Qwen2.5-0.5B-Instruct (Qwen team, Apache-2.0) —
  *     q4f16 483 MB / q8 512 MB. Qwen has no smaller usable quant
  *     (its q4 build is 786 MB, larger than q4f16), and it follows
  *     instructions / multilingual prompts better where memory allows.
  * plus a few MB of tokenizer/config files.
+ *
+ * Crash-loop guard: before a load starts we write a timestamped
+ * marker to localStorage and clear it on success or handled
+ * failure. If a later page boot finds the marker still there, the
+ * previous tab died mid-load (OOM): we record the failure and do
+ * NOT auto-load again, so the page always opens in Classic mode
+ * with a manual Retry button instead of crash-looping.
  */
 (function (global) {
   'use strict';
 
   var MODELS = {
     mobile: {
-      id: 'HuggingFaceTB/SmolLM2-360M-Instruct',
-      name: 'SmolLM2-360M-Instruct', licence: 'Apache-2.0',
-      downloadMB: { q4f16: 275, q8: 367 }
+      id: 'HuggingFaceTB/SmolLM2-135M-Instruct',
+      name: 'SmolLM2-135M-Instruct', licence: 'Apache-2.0',
+      downloadMB: { q4f16: 115, q8: 134 }
     },
     desktop: {
       id: 'onnx-community/Qwen2.5-0.5B-Instruct',
@@ -3011,14 +3022,42 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
    * ---------------------------------------------------------------- */
   function planDevice(caps) {
     caps = caps || {};
-    var model = caps.mobile ? MODELS.mobile : MODELS.desktop;
+    var ios = !!caps.ios;
+    var mobile = !!caps.mobile || ios;
+    var model = mobile ? MODELS.mobile : MODELS.desktop;
+    // Memory caps: phones (especially iOS) get short generations and
+    // short context so the KV cache cannot balloon and OOM the tab.
     var base = {
       modelId: model.id, modelName: model.name,
-      modelLicence: model.licence, mobile: !!caps.mobile
+      modelLicence: model.licence, mobile: mobile, ios: ios,
+      maxNewTokens: ios ? 160 : mobile ? 224 : 320,
+      historyMessages: ios ? 8 : mobile ? 12 : 16,
+      wasmThreads: ios ? 1 : null
     };
     function plan(extra) {
       Object.keys(base).forEach(function (k) { extra[k] = base[k]; });
       return extra;
+    }
+    // iOS: WebGPU in Safari is new and fragile, and a 275 MB model
+    // already OOM-crashed an iPhone tab. Safest path wins over speed:
+    // tiny model, single-thread WASM, q8. Never WebGPU on iOS.
+    if (ios) {
+      if (!caps.wasm) {
+        return plan({
+          supported: false, device: null, dtype: null, downloadMB: 0,
+          speed: 'none',
+          note: 'This browser cannot run the v2 model (no WASM). ' +
+            'Nova Classic and web research still work.'
+        });
+      }
+      return plan({
+        supported: true, device: 'wasm', dtype: 'q8',
+        downloadMB: model.downloadMB.q8, speed: 'slow',
+        note: 'iPhone/iPad detected — using the tiny ' + model.name +
+          ' on the safest backend (single-thread CPU/WASM) so the ' +
+          'tab does not run out of memory. Slower and simpler than ' +
+          'desktop, but it loads. Nova Classic still works either way.'
+      });
     }
     if (caps.webgpu && caps.shaderF16) {
       return plan({
@@ -3041,9 +3080,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         supported: true, device: 'wasm', dtype: 'q8',
         downloadMB: model.downloadMB.q8, speed: 'slow',
         note: 'No WebGPU in this browser — ' + model.name +
-          ' will run on the CPU (WASM). Expect it to be slow, and ' +
-          'on a phone it may run out of memory. Nova Classic still ' +
-          'works either way.'
+          ' will run on the CPU (WASM). Expect it to be slow. ' +
+          'Nova Classic still works either way.'
       });
     }
     return plan({
@@ -3056,13 +3094,21 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 
   // Probe the real browser. Returns caps for planDevice().
   function detectCaps() {
+    var ua = (typeof navigator !== 'undefined' &&
+      navigator.userAgent) || '';
+    // iPadOS 13+ reports a Mac UA; touch points give it away.
+    var ios = /iPhone|iPad|iPod/i.test(ua) ||
+      (/Macintosh/i.test(ua) && typeof navigator !== 'undefined' &&
+        navigator.maxTouchPoints > 1);
     var caps = {
       webgpu: false, shaderF16: false,
       wasm: typeof WebAssembly !== 'undefined',
-      mobile: typeof navigator !== 'undefined' &&
-        /iPhone|iPad|Android/i.test(navigator.userAgent || '')
+      ios: ios,
+      mobile: ios || /Android/i.test(ua)
     };
-    if (typeof navigator === 'undefined' || !navigator.gpu) {
+    // Do not even probe WebGPU on iOS: planDevice never uses it
+    // there, and touching it only adds crash surface.
+    if (ios || typeof navigator === 'undefined' || !navigator.gpu) {
       return Promise.resolve(caps);
     }
     return navigator.gpu.requestAdapter().then(function (adapter) {
@@ -3113,6 +3159,50 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     return 'failed';
   }
 
+  /* Crash-loop guard. A tab killed by OOM mid-load never runs its
+   * catch handler, so 'failed' is never recorded and the next open
+   * auto-loads and crashes again. The marker breaks that loop:
+   * written synchronously before loading, cleared on success or
+   * handled failure/cancel. Found at boot => previous tab died. */
+  var LOAD_MARKER_KEY = 'nova-v2-loading';
+  function beginLoadAttempt(storage, now) {
+    try {
+      if (storage) {
+        storage.setItem(LOAD_MARKER_KEY, JSON.stringify({
+          startedAt: typeof now === 'number' ? now : Date.now()
+        }));
+      }
+    } catch (e) { /* ignore */ }
+  }
+  function clearLoadAttempt(storage) {
+    try {
+      if (storage) storage.removeItem(LOAD_MARKER_KEY);
+    } catch (e) { /* ignore */ }
+  }
+  function readLoadMarker(storage) {
+    try {
+      if (!storage) return null;
+      var raw = storage.getItem(LOAD_MARKER_KEY);
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (e) { return { startedAt: 0 }; }
+    } catch (e) { return null; }
+  }
+  // Call once at page boot, BEFORE any auto-load decision.
+  // Returns true if a previous load died with the tab (crash/OOM):
+  // the marker is cleared and failure recorded, so shouldAutoLoad()
+  // is false and the page opens safely in Classic mode.
+  function checkCrashMarker(storage) {
+    if (!readLoadMarker(storage)) return false;
+    clearLoadAttempt(storage);
+    recordLoadFailure(storage);
+    return true;
+  }
+  function defaultStorage() {
+    try {
+      return typeof localStorage !== 'undefined' ? localStorage : null;
+    } catch (e) { return null; }
+  }
+
   /* ---------------------------------------------------------------- *
    * Model loading + generation (browser only; mocked in tests)
    * ---------------------------------------------------------------- */
@@ -3128,10 +3218,15 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
   function getPlan() { return state.plan; }
 
   // onProgress({file, loadedMB, totalMB, percent, status})
-  function loadModel(onProgress) {
+  function loadModel(onProgress, storage) {
     if (isLoaded()) return Promise.resolve(state.plan);
+    var store = storage === undefined ? defaultStorage() : storage;
     var token = ++state.loadToken;
     state.status = 'loading';
+    state.storage = store;
+    // Synchronous, before any allocation: if the tab is OOM-killed
+    // during load, this marker survives and stops the crash loop.
+    beginLoadAttempt(store);
     return detectCaps().then(function (caps) {
       var plan = planDevice(caps);
       state.plan = plan;
@@ -3144,6 +3239,13 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           lib.env.allowLocalModels = false;
           // Model weights come from the Hugging Face CDN (no key needed).
           lib.env.remoteHost = 'https://huggingface.co/';
+          // iOS: single WASM thread. Multi-threaded WASM multiplies
+          // memory arenas and is a known iOS Safari crash trigger.
+          if (plan.wasmThreads && lib.env.backends &&
+              lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
+            lib.env.backends.onnx.wasm.numThreads = plan.wasmThreads;
+            lib.env.backends.onnx.wasm.proxy = false;
+          }
         }
         var fileProgress = {};
         return lib.pipeline('text-generation', plan.modelId || MODEL_ID, {
@@ -3176,10 +3278,15 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           state.generator = generator;
           state.lib = lib;
           state.status = 'ready';
+          clearLoadAttempt(store);
           return plan;
         });
       });
     }).catch(function (err) {
+      // Handled failure/cancel: the tab survived, so clear the
+      // crash marker. (An OOM kill never reaches here — that is
+      // exactly what the marker is for.)
+      if (token === state.loadToken) clearLoadAttempt(store);
       if (token === state.loadToken && state.status === 'loading') {
         state.status = /cancelled/.test(String(err && err.message))
           ? 'cancelled' : 'error';
@@ -3195,6 +3302,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     // attempt resumes faster.
     state.loadToken++;
     if (state.status === 'loading') state.status = 'cancelled';
+    // User cancelled while the tab is alive: not a crash.
+    clearLoadAttempt(state.storage || defaultStorage());
   }
 
   // generate(messages, {temperature, maxNewTokens, onToken})
@@ -3219,8 +3328,12 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       });
     }
     var temperature = options.temperature == null ? 0.7 : options.temperature;
+    // Phone memory cap wins over whatever the caller asked for.
+    var cap = state.plan && state.plan.maxNewTokens;
+    var maxNew = options.maxNewTokens || cap || 320;
+    if (cap) maxNew = Math.min(maxNew, cap);
     return state.generator(messages, {
-      max_new_tokens: options.maxNewTokens || 320,
+      max_new_tokens: maxNew,
       temperature: Math.max(0.05, temperature),
       top_p: 0.9,
       do_sample: temperature > 0.05,
@@ -3249,7 +3362,8 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 
   function chatMessages(history, userText) {
     var messages = [{ role: 'system', content: systemPromptFor(state.plan && state.plan.modelName) }];
-    (history || []).slice(-16).forEach(function (m) {
+    var keep = (state.plan && state.plan.historyMessages) || 16;
+    (history || []).slice(-keep).forEach(function (m) {
       messages.push({ role: m.role, content: m.content });
     });
     messages.push({ role: 'user', content: userText });
@@ -3558,6 +3672,11 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
     autoLoadState: autoLoadState,
     setAutoLoadPreference: setAutoLoadPreference,
     recordLoadFailure: recordLoadFailure,
+    LOAD_MARKER_KEY: LOAD_MARKER_KEY,
+    beginLoadAttempt: beginLoadAttempt,
+    clearLoadAttempt: clearLoadAttempt,
+    readLoadMarker: readLoadMarker,
+    checkCrashMarker: checkCrashMarker,
     isLoaded: isLoaded,
     getStatus: getStatus,
     getPlan: getPlan,
@@ -3955,6 +4074,20 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 (function () {
   'use strict';
 
+  // Crash-loop guard FIRST, before anything heavy allocates: if a
+  // previous tab died mid model-load (iOS OOM), a marker survives in
+  // localStorage. Finding it records the failure, so this open stays
+  // safely in Classic mode instead of auto-loading and crashing again.
+  function bootStorage() {
+    try { return window.localStorage; } catch (e) { return null; }
+  }
+  var crashedLastLoad = !!(window.NovaV2 &&
+    window.NovaV2.checkCrashMarker(bootStorage()));
+  var isMobileDevice = /iPhone|iPad|iPod|Android/i.test(
+    navigator.userAgent || '') ||
+    (/Macintosh/i.test(navigator.userAgent || '') &&
+      navigator.maxTouchPoints > 1);
+
   var brain = new window.NovaBrainLib.NovaBrain({ v2: window.NovaV2 || null });
   var chatEl = document.getElementById('chat');
   var inputEl = document.getElementById('input');
@@ -4142,7 +4275,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       '<h2>' + ICONS.cpu + 'Nova’s real AI brain</h2>' +
       '<p id="brainCardText">My real AI brain is <strong>loading by ' +
       'itself</strong> right now — no button to hunt for. First time ' +
-      'it downloads once (about 275 MB on phones, 500 MB on desktop, ' +
+      'it downloads once (about 135 MB on phones, 500 MB on desktop, ' +
       'best on Wi-Fi), then it is cached and wakes up fast every ' +
       'visit. It runs entirely on your device, free, no API key. ' +
       'Chat away meanwhile: maths, facts and research already work, ' +
@@ -4484,24 +4617,42 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 
   showWelcome();
   updateStats(null);
-  statusEl.textContent = 'Training my brain…';
 
-  // Train in the background; chat (knowledge layer) works immediately.
-  brain.trainAsync(30, function (epoch, total, loss) {
-    barEl.style.width = Math.round((epoch / total) * 100) + '%';
-    lossHistory.push(loss);
-    drawLoss();
-    updateStats(loss);
-    statusEl.textContent = 'Training… epoch ' + epoch + '/' + total;
-  }).then(function () {
+  // Classic training allocates its own memory. On phones, never run
+  // it at the same time as the v2 model load — that combination is
+  // what OOM-killed iPhone Safari. Mobile training waits until v2
+  // has settled (loaded / failed / off / unsupported); desktop
+  // trains immediately as before.
+  var classicTrainingStarted = false;
+  function startClassicTraining() {
+    if (classicTrainingStarted) return;
+    classicTrainingStarted = true;
+    setOrb('training', true);
+    statusEl.textContent = 'Training my brain…';
+    brain.trainAsync(30, function (epoch, total, loss) {
+      barEl.style.width = Math.round((epoch / total) * 100) + '%';
+      lossHistory.push(loss);
+      drawLoss();
+      updateStats(loss);
+      statusEl.textContent = 'Training… epoch ' + epoch + '/' + total;
+    }).then(function () {
+      setOrb('training', false);
+      statusEl.textContent = 'Brain trained';
+      dotEl.classList.add('ready');
+      barEl.style.width = '100%';
+    }).catch(function () {
+      setOrb('training', false);
+      statusEl.textContent = 'Training hiccup — knowledge still works';
+    });
+  }
+  if (isMobileDevice) {
     setOrb('training', false);
-    statusEl.textContent = 'Brain trained';
-    dotEl.classList.add('ready');
-    barEl.style.width = '100%';
-  }).catch(function () {
-    setOrb('training', false);
-    statusEl.textContent = 'Training hiccup — knowledge still works';
-  });
+    statusEl.textContent = 'Classic brain ready';
+    // Safety net: if v2 wiring never settles, train after a minute.
+    setTimeout(startClassicTraining, 60000);
+  } else {
+    startClassicTraining();
+  }
 
   inputEl.focus();
 
@@ -4551,7 +4702,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
             : state === 'unsupported'
               ? 'Classic mode · this device cannot run the real brain'
               : state === 'failed'
-                ? 'Classic mode · real brain failed to load — tap retry'
+                ? 'Classic mode · real brain was too heavy for this browser'
                 : state === 'off'
                   ? 'Classic mode · real brain auto-load is off'
                   : 'Classic mode';
@@ -4573,7 +4724,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
             : state === 'unsupported'
               ? 'This device/browser cannot run the real brain, so Classic mode is answering. Try a computer with Chrome, or iOS 26+ Safari.'
               : state === 'failed'
-                ? 'My real brain failed to load on this device (often memory). Classic mode is answering; I will not keep retrying by myself.'
+                ? 'The real AI brain was too heavy for this browser, so Nova is in Classic mode. It will not auto-load again — tap retry to try the smaller phone brain.'
                 : state === 'off'
                   ? 'Auto-load is off. Classic mode is answering.'
                   : 'Classic mode.';
@@ -4601,6 +4752,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
       if (!planInfo.supported) {
         btn.disabled = true;
         setMode('unsupported');
+        startClassicTraining();
         return;
       }
       if (caps.mobile && planInfo.device === 'wasm') {
@@ -4615,18 +4767,56 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
         setMode('off');
         statusEl2.textContent =
           'Auto-load is off — Nova Classic is answering.';
+        startClassicTraining();
       } else if (pref === 'failed') {
-        // No retry loop: a previous load failed (often iOS memory).
+        // No retry loop: a previous load failed or the tab crashed
+        // mid-load (crash marker found at boot). Page opens safely.
         setMode('failed');
         btn.hidden = false;
         btn.textContent = 'Retry loading Nova v2';
-        statusEl2.textContent = 'Nova v2 failed to load last time, ' +
-          'so it will not auto-load. Tap retry to try again.';
+        statusEl2.textContent = crashedLastLoad
+          ? 'The real AI brain was too heavy for this browser and ' +
+            'the tab crashed last time, so Nova is in Classic mode ' +
+            'and will not auto-load again. Tap retry to try the ' +
+            'smaller phone brain.'
+          : 'Nova v2 failed to load last time, so it will not ' +
+            'auto-load. Tap retry to try again.';
+        startClassicTraining();
       } else {
-        // Fresh user or explicit on: the real brain wakes by itself.
-        loadV2(true);
+        // Fresh user or explicit on: the real brain wakes by itself,
+        // but gently — a few seconds after the page is idle and
+        // visible, never during first paint / Classic training.
+        scheduleAutoLoad();
       }
     });
+
+    function scheduleAutoLoad() {
+      setMode('classic');
+      statusEl2.textContent = 'Real AI brain will load in a few ' +
+        'seconds — chat works meanwhile.';
+      var fired = false;
+      function fire() {
+        if (fired) return;
+        if (document.visibilityState === 'hidden') {
+          // Wait until the tab is actually being looked at.
+          document.addEventListener('visibilitychange', function once() {
+            if (document.visibilityState === 'visible') {
+              document.removeEventListener('visibilitychange', once);
+              setTimeout(fire, 1500);
+            }
+          });
+          return;
+        }
+        fired = true;
+        loadV2(true);
+      }
+      if (window.requestIdleCallback) {
+        window.requestIdleCallback(function () { setTimeout(fire, 2500); },
+          { timeout: 6000 });
+      } else {
+        setTimeout(fire, 3000);
+      }
+    }
 
     function loadV2(auto) {
       if (loading || window.NovaV2.isLoaded()) return;
@@ -4668,6 +4858,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
           'explanations and creative work use v2; maths and known ' +
           'facts stay instant; research shows sources.';
         setMode('loaded');
+        startClassicTraining();
         if (!auto) {
           addMessage('nova',
             'That’s better — my real AI brain is loaded (' +
@@ -4688,6 +4879,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
             'Auto-load cancelled — Nova Classic is answering. ' +
             'It will not auto-load again unless you load it manually.';
           setMode('off');
+          startClassicTraining();
         } else {
           // Record failure so we do not retry-loop on every visit
           // (iOS memory limits make this a real failure mode).
@@ -4700,6 +4892,7 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
             ' Nova Classic still works, and Nova will not keep ' +
             'retrying by itself.';
           setMode('failed');
+          startClassicTraining();
         }
       });
     }

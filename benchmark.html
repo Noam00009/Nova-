@@ -25,7 +25,7 @@
     <p>Trace uses Gemini to turn a recorded lesson into a summary, key
     concepts, flashcards and a quiz — and to answer questions about it.
     This benchmark gives <strong>Nova v2</strong> (the open-weight
-    open-weight model chosen for your device — SmolLM2-360M on phones,
+    open-weight model chosen for your device — SmolLM2-135M on phones,
     Qwen2.5-0.5B on desktop — running entirely in your browser, no API key) the exact same jobs on a sample physics lesson, checks the
     outputs automatically, and shows the tiny Nova Classic baseline for
     comparison.</p>
@@ -41,7 +41,7 @@
     <div class="progress" aria-hidden="true"><div class="progress-bar" id="benchBar"></div></div>
     <p id="benchStatus">The model auto-loads when this page opens
     (unless you cancelled or turned it off in chat). One-time
-    download of ~275&nbsp;MB on phones / ~500&nbsp;MB on desktop,
+    download of ~135&nbsp;MB on phones / ~500&nbsp;MB on desktop,
     cached afterwards. Needs WebGPU for good speed (iPhone:
     iOS 26+ Safari); CPU/WASM fallback is slow.</p>
     <div class="actions">
@@ -89,7 +89,7 @@
   </section>
 
   <footer class="bench-foot">
-    <p>Models: SmolLM2-360M-Instruct (HuggingFaceTB) on phones and
+    <p>Models: SmolLM2-135M-Instruct (HuggingFaceTB) on phones and
     Qwen2.5-0.5B-Instruct (Qwen team) on desktop, both Apache-2.0,
     ONNX builds run locally via Transformers.js.
     Nova did not train this model. Text only — no images, no audio.
