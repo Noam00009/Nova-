@@ -75,3 +75,11 @@ button:disabled{opacity:.55;cursor:wait}
 .lootPopup{position:absolute;top:44%;transform:translateX(-50%);font-size:1.7rem;font-weight:900;color:#ffd76e;text-shadow:0 2px 0 rgba(94,31,46,.9),0 6px 22px rgba(0,0,0,.7);animation:lootFloat 1.9s ease-out forwards;white-space:nowrap}
 @keyframes lootFloat{0%{opacity:0;translate:0 16px;scale:.8}14%{opacity:1;scale:1.08}30%{scale:1}100%{opacity:0;translate:0 -92px}}
 @media(max-width:560px){#bagBox{bottom:calc(env(safe-area-inset-bottom) + 242px);width:112px}#checklist{font-size:.64rem;gap:8px}}
+
+/* character selector */
+.charSelect{display:flex;gap:8px;margin:0 0 14px}
+.charBtn{flex:1;display:flex;flex-direction:column;gap:4px;align-items:center;padding:12px 6px;border-radius:12px;background:rgba(255,255,255,.07)}
+.charBtn strong{font-size:.92rem;letter-spacing:.02em}
+.charBtn span{font-size:.72rem;color:#c9c7c2;line-height:1.3}
+.charBtn.selected{background:linear-gradient(160deg,rgba(122,42,60,.85),rgba(52,56,64,.85));border-color:#c9a86a;box-shadow:0 6px 22px rgba(0,0,0,.45)}
+@media(max-width:560px){.charBtn strong{font-size:.8rem}.charBtn span{font-size:.64rem}}

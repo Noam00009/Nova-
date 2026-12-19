@@ -48,3 +48,18 @@ The store is empty: nobody gets hurt, only glass.
   icons, ammo pips, duffel fill bar, timer bar and objective checklist.
 - Outside: kerb, pavement seams, street lamp, manhole, rooftop beacons and a
   passing car. Small extras are quality-gated (Ultra/High) for phone performance.
+
+## Update: key-art characters (v3d5)
+
+- All characters rebuilt in a painted key-art style with original designs:
+  realistic proportions, tapered torsos, jaw-shaped heads, procedural painted
+  face textures (eyes, brows, nose shading, lips, stubble/beard, makeup),
+  shaped hair (slicked, buzz, bun, bob, long, bald, cap) and fabric-textured
+  clothing with seams, collars, cuffs and fingered hands.
+- Start-screen character selector with three original protagonists: The
+  Professional (charcoal pinstripe suit, open-collar shirt), The Varsity
+  (green varsity jacket with original letter patch, buzz cut) and The Drifter
+  (denim jacket with shearling collar, beard). Duffel bag and weapons carry over.
+- NPCs restyled to match: varsity and denim customers, dresses, assistant
+  blouse, guard uniform. Rim light and a warm face light so faces read;
+  menu frames the hero waist-up with a two-handed pistol pose.
