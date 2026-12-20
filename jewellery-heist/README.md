@@ -160,3 +160,14 @@ runner, white chairs, marble columns, grey minimap, cash top-right).
   count and wave; minimap shows flashing red/blue cop dots.
 - Sounds: approaching sirens, radio chirps, cop gunshots, hit ticks, hurt
   thuds. Quality tiers and FPS auto-degrade unchanged.
+
+## Update: v=gta3 crisp rendering + Vice-style sunset
+
+- Fixed iPhone pixelation: phones default to High, DPR caps 2/1.85/1.6 with a
+  hard 1.5x floor, MSAA post-processing, gentle auto-degrade steps (bloom,
+  then DPR, then shadows) with recovery when frame rate improves.
+- Alarm strobes softened so faces keep natural skin colour; falling bodies
+  choose a landing direction clear of counters.
+- Vice-style sunset pass (original assets): pink/cyan split-tone grade, sunset
+  skyline with palm silhouettes and neon signs outside the storefront, neon
+  case trim, chrome/gloss reflections, neon HUD accents.
