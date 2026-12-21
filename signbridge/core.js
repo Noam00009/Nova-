@@ -2,9 +2,12 @@
 (function (root) {
   "use strict";
 
+  var VERSION = "signbridge-v1.1.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
+  var MAX_CLIP_SECONDS = 10;
+  var MOTION_THRESHOLD = 0.03;
 
   function cleanText(value, max) {
     if (typeof value !== "string") return "";
@@ -115,8 +118,118 @@
     return "he-IL";
   }
 
+  /* ---------- camera (v1.1) ----------
+     Honest scope: framing, photo capture, short sign clips and simple
+     movement detection. This is NOT sign-language recognition. */
+
+  function clampClipSeconds(seconds) {
+    var n = typeof seconds === "number" && isFinite(seconds) ? seconds : MAX_CLIP_SECONDS;
+    return Math.max(1, Math.min(MAX_CLIP_SECONDS, Math.round(n)));
+  }
+
+  /* Map a getUserMedia failure to a friendly error kind. */
+  function cameraErrorKind(errorName, isSecureContext, hasMediaDevices) {
+    if (isSecureContext === false) return "insecure";
+    if (!hasMediaDevices) return "unsupported";
+    if (errorName === "NotAllowedError" || errorName === "SecurityError" ||
+        errorName === "PermissionDeniedError") return "denied";
+    if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError" ||
+        errorName === "OverconstrainedError") return "no-camera";
+    if (errorName === "NotReadableError" || errorName === "TrackStartError" ||
+        errorName === "AbortError") return "busy";
+    return "unknown";
+  }
+
+  function nextFacingMode(current) {
+    return current === "environment" ? "user" : "environment";
+  }
+
+  /* Pick a MediaRecorder mime type the browser actually supports.
+     isTypeSupported is injected so this stays pure and testable. */
+  function pickRecorderMimeType(isTypeSupported) {
+    var candidates = [
+      "video/mp4;codecs=avc1",
+      "video/mp4",
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm"
+    ];
+    if (typeof isTypeSupported !== "function") return "";
+    for (var i = 0; i < candidates.length; i++) {
+      try { if (isTypeSupported(candidates[i])) return candidates[i]; } catch (e) {}
+    }
+    return "";
+  }
+
+  function fileExtensionForMime(mime) {
+    if (typeof mime === "string" && mime.indexOf("mp4") >= 0) return "mp4";
+    if (typeof mime === "string" && mime.indexOf("quicktime") >= 0) return "mov";
+    return "webm";
+  }
+
+  /* Scale a video frame down to at most maxDim on the long side. */
+  function snapshotDimensions(videoWidth, videoHeight, maxDim) {
+    var w = typeof videoWidth === "number" && videoWidth > 0 ? videoWidth : 640;
+    var h = typeof videoHeight === "number" && videoHeight > 0 ? videoHeight : 480;
+    var cap = typeof maxDim === "number" && maxDim > 0 ? maxDim : 1280;
+    var scale = Math.min(1, cap / Math.max(w, h));
+    return {
+      width: Math.max(1, Math.round(w * scale)),
+      height: Math.max(1, Math.round(h * scale))
+    };
+  }
+
+  function formatClipTime(seconds) {
+    var n = typeof seconds === "number" && isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 0;
+    var m = Math.floor(n / 60);
+    var s = n % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+
+  /* Movement level between two RGBA frames of equal length: mean absolute
+     per-channel difference, normalised to 0..1. Detects movement in the
+     frame only — it does not recognise hands, signs or letters. */
+  function motionLevel(prevData, currData) {
+    if (!prevData || !currData || prevData.length !== currData.length || prevData.length === 0) return 0;
+    var total = 0;
+    var samples = 0;
+    for (var i = 0; i < currData.length; i += 4) {
+      total += Math.abs(currData[i] - prevData[i]);
+      total += Math.abs(currData[i + 1] - prevData[i + 1]);
+      total += Math.abs(currData[i + 2] - prevData[i + 2]);
+      samples += 3;
+    }
+    if (!samples) return 0;
+    return total / samples / 255;
+  }
+
+  /* Fraction of pixels that changed strongly (any channel by more than
+     delta). A waving hand changes several percent of the frame; camera
+     noise in a still scene changes almost none. Measured on a moving
+     test pattern: 4.7-7.3% per 350ms step. */
+  function changedPixelRatio(prevData, currData, delta) {
+    if (!prevData || !currData || prevData.length !== currData.length || prevData.length === 0) return 0;
+    var limit = typeof delta === "number" && delta > 0 ? delta : 40;
+    var changed = 0;
+    var pixels = currData.length / 4;
+    for (var i = 0; i < currData.length; i += 4) {
+      if (Math.abs(currData[i] - prevData[i]) > limit ||
+          Math.abs(currData[i + 1] - prevData[i + 1]) > limit ||
+          Math.abs(currData[i + 2] - prevData[i + 2]) > limit) changed++;
+    }
+    return pixels ? changed / pixels : 0;
+  }
+
+  function motionTriggered(ratio, threshold) {
+    var th = typeof threshold === "number" && threshold > 0 ? threshold : MOTION_THRESHOLD;
+    return typeof ratio === "number" && isFinite(ratio) && ratio >= th;
+  }
+
   var core = {
+    VERSION: VERSION,
     MAX_TEXT: MAX_TEXT,
+    MAX_CLIP_SECONDS: MAX_CLIP_SECONDS,
+    MOTION_THRESHOLD: MOTION_THRESHOLD,
     cleanText: cleanText,
     validateData: validateData,
     phrasesForCategory: phrasesForCategory,
@@ -127,7 +240,17 @@
     sanitizeEmergency: sanitizeEmergency,
     emergencyLines: emergencyLines,
     clampCaptionSize: clampCaptionSize,
-    speechLangFor: speechLangFor
+    speechLangFor: speechLangFor,
+    clampClipSeconds: clampClipSeconds,
+    cameraErrorKind: cameraErrorKind,
+    nextFacingMode: nextFacingMode,
+    pickRecorderMimeType: pickRecorderMimeType,
+    fileExtensionForMime: fileExtensionForMime,
+    snapshotDimensions: snapshotDimensions,
+    formatClipTime: formatClipTime,
+    motionLevel: motionLevel,
+    changedPixelRatio: changedPixelRatio,
+    motionTriggered: motionTriggered
   };
   root.SignBridgeCore = core;
   if (typeof module !== "undefined" && module.exports) module.exports = core;
