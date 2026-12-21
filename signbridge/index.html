@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- signbridge-v1.6.0 -->
+<!-- signbridge-v1.6.1 -->
 <header class="topbar">
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -21,7 +21,6 @@
     </div>
   </div>
   <div class="topbar-actions">
-    <button id="emergencyBtn" class="emergency-btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3z"/><path d="M12 10v5M12 17.8v.2"/></svg><span data-i18n="navEmergency">חירום</span></button>
     <button id="langToggle" class="lang-toggle" type="button" aria-label="Switch language">EN</button>
   </div>
 </header>
@@ -54,6 +53,8 @@
       <button id="attentionBtn" class="btn warn big" type="button" data-i18n="flashAndVibrate">הבהב ורטט</button>
       <p id="attentionStatus" class="status" role="status"></p>
     </div>
+
+    <p class="quiet-link-row"><button id="emergencyLink" class="quiet-link" type="button" data-i18n="emergencyCardLink">כרטיס חירום</button></p>
   </section>
 
   <!-- LISTEN / CAPTIONS -->

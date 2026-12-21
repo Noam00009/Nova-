@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.6.0";
+  var VERSION = "signbridge-v1.6.1";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;

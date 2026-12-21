@@ -1,5 +1,5 @@
 "use strict";
-/* SignBridge v1.6.0 — text/speech/captions bridge, camera with real
+/* SignBridge v1.6.1 — text/speech/captions bridge, camera with real
    on-device recognition of 11 hand gestures (7 MediaPipe canned
    gestures + 4 experimental landmark handshapes), sign photos/clips,
    and 962 real ISL signs from ISL-LEX with source videos. Full ISL
@@ -78,7 +78,7 @@ var STR = {
     commonPhrases: "משפטים נפוצים", searchPhrases: "חפשו משפט...",
     arabicPhrases: "משפטים בערבית", arabicHelp: "סט קטן של משפטים נפוצים. לחצו כדי להציג בגדול ולומר בקול.",
     speakAgain: "אמור שוב", close: "סגור",
-    navSpeak: "אני מדבר", navListen: "כתוביות", navChat: "שיחה", navEmergency: "חירום", navLearn: "ללמוד",
+    navSpeak: "אני מדבר", navListen: "כתוביות", navChat: "שיחה", navEmergency: "חירום", emergencyCardLink: "כרטיס חירום", navLearn: "ללמוד",
     startMic: "התחל להקשיב", stopMic: "עצור",
     micUnsupported: "הדפדפן הזה לא תומך בהקשבה למיקרופון. אפשר להקליד במקום, למטה. ב-iPhone, הכתוביות החיות של Apple בהגדרות הנגישות עובדות טוב יותר.",
     micListening: "מקשיב... דברו עכשיו", micStopped: "ההקשבה עצרה.",
@@ -198,7 +198,7 @@ var STR = {
     commonPhrases: "Common phrases", searchPhrases: "Search phrases...",
     arabicPhrases: "Arabic phrases", arabicHelp: "A small set of common phrases. Tap to show huge and speak aloud.",
     speakAgain: "Speak again", close: "Close",
-    navSpeak: "I speak", navListen: "Captions", navChat: "Chat", navEmergency: "Emergency", navLearn: "Learn",
+    navSpeak: "I speak", navListen: "Captions", navChat: "Chat", navEmergency: "Emergency", emergencyCardLink: "Emergency card", navLearn: "Learn",
     startMic: "Start listening", stopMic: "Stop",
     micUnsupported: "This browser cannot listen to the microphone. Type below instead. On iPhone, Apple's Live Captions in Accessibility settings work better.",
     micListening: "Listening... speak now", micStopped: "Listening stopped.",
@@ -1665,7 +1665,6 @@ function showView(view) {
     b.classList.toggle("active", b.getAttribute("data-view") === view);
   });
   document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
-  $("emergencyBtn").classList.toggle("active", view === "emergency");
   if (view !== "camera" && state.camera.stream) stopCamera("cameraStopped");
   if (view !== "avatar") pauseAvatar();
   if (view === "avatar") startAvatarIdle();
@@ -1674,7 +1673,7 @@ function showView(view) {
 document.querySelectorAll(".nav-btn").forEach(function (btn) {
   btn.addEventListener("click", function () { showView(btn.getAttribute("data-view")); });
 });
-$("emergencyBtn").addEventListener("click", function () { showView("emergency"); });
+$("emergencyLink").addEventListener("click", function () { showView("emergency"); });
 
 $("langToggle").addEventListener("click", function () {
   state.lang = state.lang === "he" ? "en" : "he";

@@ -77,7 +77,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.6.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.6.1");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -332,7 +332,7 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v1.6", CORE.VERSION, "signbridge-v1.6.0");
+eq("version is v1.6.1", CORE.VERSION, "signbridge-v1.6.1");
 
 // v1.6: library tab, robot avatar, modern black design (static checks)
 const indexHtml = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -340,7 +340,9 @@ const appJs = readFileSync(new URL("./app.js", import.meta.url), "utf8");
 const stylesCss = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
 check("library view exists", indexHtml.includes('id="view-library"'));
 check("library nav tab exists", indexHtml.includes('data-view="library"'));
-check("emergency header button exists", indexHtml.includes('id="emergencyBtn"'));
+check("no emergency header button", !indexHtml.includes('id="emergencyBtn"') && !appJs.includes("emergencyBtn"));
+check("quiet emergency link exists", indexHtml.includes('id="emergencyLink"') && appJs.includes('$("emergencyLink")'));
+check("emergency view still exists", indexHtml.includes('id="view-emergency"'));
 check("nav has exactly 6 tabs", (indexHtml.match(/class="nav-btn/g) || []).length === 6);
 check("signs list lives in library", indexHtml.indexOf('id="signList"') > indexHtml.indexOf('id="view-library"'));
 check("practice lives in library", indexHtml.indexOf('id="practiceBox"') > indexHtml.indexOf('id="view-library"'));
@@ -351,6 +353,7 @@ check("library card avatar button wired", appJs.includes("data-avatar-sign") && 
 check("robot avatar drawn", appJs.includes("robotShell") && appJs.includes("avatarIdleTick"));
 check("modern black background", stylesCss.includes("--bg:#05070d") && stylesCss.includes("color-scheme:dark"));
 check("962 signs in library data", SIGNS.SIGNS.length === 962);
+check("all sign videos are clean vimeo urls", SIGNS.SIGNS.every(x => /^https:\/\/vimeo\.com\/\d+$/.test(x.video)));
 check("20 sign categories", SIGNS.SIGN_CATEGORIES.length === 20);
 
 console.log(`\n${passed} passed, ${failed} failed`);
