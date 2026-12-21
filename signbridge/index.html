@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e3a5d">
+<meta name="description" content="SignBridge — a free communication bridge between deaf and hearing people. Phrase board with speech, live captions, conversation view and an emergency card. Hebrew and English.">
+<title>SignBridge · גשר תקשורת</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- signbridge-v1.0.0 -->
+<header class="topbar">
+  <div class="brand">
+    <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+    <div>
+      <div class="brand-name">SignBridge</div>
+      <div class="brand-tag" data-i18n="tagline">גשר תקשורת בין חירשים לשומעים</div>
+    </div>
+  </div>
+  <button id="langToggle" class="lang-toggle" type="button" aria-label="Switch language">EN</button>
+</header>
+
+<main id="app">
+  <!-- SPEAK -->
+  <section id="view-speak" class="view active" aria-label="Speak">
+    <p class="intro" data-i18n="speakIntro">לחצו על משפט — הוא יופיע בגדול וייאמר בקול.</p>
+    <div id="categoryRow" class="category-row" role="tablist"></div>
+    <div id="phraseGrid" class="phrase-grid"></div>
+
+    <div class="card">
+      <h2 data-i18n="typeAnything">כתבו כל דבר</h2>
+      <textarea id="freeText" rows="2" maxlength="300" data-i18n-ph="typePlaceholder" placeholder="כתבו כאן..."></textarea>
+      <div class="row">
+        <button id="freeShow" class="btn primary big" type="button" data-i18n="showAndSpeak">הצג ואמור בקול</button>
+        <button id="freeSave" class="btn" type="button" data-i18n="savePhrase">שמור משפט</button>
+      </div>
+    </div>
+
+    <div class="card" id="customCard" hidden>
+      <h2 data-i18n="myPhrases">המשפטים שלי</h2>
+      <div id="customGrid" class="phrase-grid"></div>
+    </div>
+
+    <div class="card attention-card">
+      <h2 data-i18n="getAttention">למשוך תשומת לב</h2>
+      <p class="muted" data-i18n="attentionHelp">הבהוב מסך ורטט, כדי שמישהו ישים לב אליכם.</p>
+      <button id="attentionBtn" class="btn warn big" type="button" data-i18n="flashAndVibrate">הבהב ורטט</button>
+      <p id="attentionStatus" class="status" role="status"></p>
+    </div>
+  </section>
+
+  <!-- LISTEN / CAPTIONS -->
+  <section id="view-listen" class="view" aria-label="Captions">
+    <p class="intro" data-i18n="listenIntro">האדם השומע מדבר — המילים מופיעות בגדול.</p>
+    <div class="caption-box">
+      <div id="captionLive" class="caption-live" aria-live="polite"></div>
+      <div id="captionEmpty" class="caption-empty" data-i18n="captionEmpty">הכתוביות יופיעו כאן</div>
+    </div>
+    <div class="row">
+      <button id="micBtn" class="btn primary big" type="button"></button>
+      <div class="size-controls">
+        <button id="sizeDown" class="btn square" type="button" aria-label="Smaller captions">A−</button>
+        <button id="sizeUp" class="btn square" type="button" aria-label="Bigger captions">A+</button>
+      </div>
+    </div>
+    <p id="micStatus" class="status" role="status"></p>
+
+    <div class="card">
+      <h2 data-i18n="typeInstead">או הקלידו כאן</h2>
+      <div class="row">
+        <input id="captionType" type="text" maxlength="300" data-i18n-ph="typeHere" placeholder="הקלידו כאן...">
+        <button id="captionAdd" class="btn primary" type="button" data-i18n="add">הוסף</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row spread">
+        <h2 data-i18n="captionHistory">מה נאמר</h2>
+        <button id="captionClear" class="btn small danger" type="button" data-i18n="clear">נקה</button>
+      </div>
+      <ul id="captionHistory" class="history"></ul>
+    </div>
+  </section>
+
+  <!-- CONVERSATION -->
+  <section id="view-chat" class="view" aria-label="Conversation">
+    <p class="intro" data-i18n="chatIntro">כל השיחה במקום אחד, משני הצדדים.</p>
+    <div id="chatList" class="chat-list"></div>
+    <p id="chatEmpty" class="muted center" data-i18n="chatEmpty">עדיין אין שיחה. התחילו בלשונית ״אני מדבר״ או ״כתוביות״.</p>
+    <button id="chatClear" class="btn danger big" type="button" data-i18n="clearConversation">נקה שיחה</button>
+  </section>
+
+  <!-- EMERGENCY -->
+  <section id="view-emergency" class="view" aria-label="Emergency">
+    <div id="emergencyCard" class="emergency-card">
+      <div id="emergencyLines"></div>
+      <div class="row center-row">
+        <button id="emergencySpeak" class="btn primary big" type="button" data-i18n="speakAloud">אמור בקול</button>
+        <a id="emergencyCall" class="btn warn big" href="#" hidden data-i18n="callContact">התקשר לאיש הקשר</a>
+      </div>
+      <label class="flash-toggle"><input type="checkbox" id="flashToggle"> <span data-i18n="flashingBorder">מסגרת מהבהבת</span></label>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="myDetails">הפרטים שלי</h2>
+      <label class="field"><span data-i18n="myName">השם שלי</span><input id="emName" type="text" maxlength="60" autocomplete="name"></label>
+      <label class="field"><span data-i18n="contactName">איש קשר לחירום</span><input id="emContact" type="text" maxlength="60"></label>
+      <label class="field"><span data-i18n="contactPhone">טלפון של איש הקשר</span><input id="emPhone" type="tel" maxlength="20" autocomplete="tel" inputmode="tel"></label>
+      <label class="field"><span data-i18n="note">הערה חשובה (למשל אלרגיה)</span><input id="emNote" type="text" maxlength="160"></label>
+      <button id="emSave" class="btn primary big" type="button" data-i18n="save">שמור</button>
+      <p id="emStatus" class="status" role="status"></p>
+      <p class="muted" data-i18n="storedLocally">הפרטים נשמרים רק במכשיר הזה.</p>
+    </div>
+  </section>
+
+  <!-- LEARN -->
+  <section id="view-learn" class="view" aria-label="Learn">
+    <div class="card honest">
+      <h2 data-i18n="honestTitle">בכנות, מה האפליקציה עושה</h2>
+      <p data-i18n="honestBody">גרסה 1 היא גשר של טקסט, קול וכתוביות. היא עדיין לא מזהה שפת סימנים מהמצלמה — זה קשה מאוד, וחברות גדולות עובדות על זה. סרטוני סימנים אמיתיים צריכים להגיע מקהילת החירשים, ולכן לא המצאנו איורים.</p>
+    </div>
+    <div class="card">
+      <h2 data-i18n="commonPhrases">משפטים נפוצים</h2>
+      <input id="learnSearch" type="search" data-i18n-ph="searchPhrases" placeholder="חפשו משפט...">
+      <div id="learnList"></div>
+    </div>
+    <div class="card">
+      <h2 data-i18n="arabicPhrases">משפטים בערבית</h2>
+      <p class="muted" data-i18n="arabicHelp">סט קטן של משפטים נפוצים. לחצו כדי להציג בגדול ולומר בקול.</p>
+      <div id="arabicList" class="phrase-grid"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom-nav" aria-label="Main">
+  <button type="button" data-view="speak" class="nav-btn active"></button>
+  <button type="button" data-view="listen" class="nav-btn"></button>
+  <button type="button" data-view="chat" class="nav-btn"></button>
+  <button type="button" data-view="emergency" class="nav-btn"></button>
+  <button type="button" data-view="learn" class="nav-btn"></button>
+</nav>
+
+<div id="bigOverlay" class="big-overlay" hidden role="dialog" aria-modal="true">
+  <div id="bigText" class="big-text"></div>
+  <div class="row center-row">
+    <button id="bigSpeak" class="btn primary big" type="button" data-i18n="speakAgain">אמור שוב</button>
+    <button id="bigClose" class="btn big" type="button" data-i18n="close">סגור</button>
+  </div>
+</div>
+
+<div id="flashOverlay" class="flash-overlay" hidden></div>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
