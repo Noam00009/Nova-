@@ -76,7 +76,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.2.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.3.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -171,6 +171,59 @@ eq("practice two correct", practice, { score: 20, streak: 2, best: 2, answered: 
 practice = CORE.applyPracticeAnswer(practice, false);
 eq("practice wrong resets streak", practice, { score: 20, streak: 0, best: 2, answered: 3 });
 eq("practice junk sanitised", CORE.sanitizePractice({ score: -5, streak: "x" }), { score: 0, streak: 0, best: 0, answered: 0 });
+
+
+// gesture recognition logic (v1.3)
+eq("7 gestures", CORE.GESTURES.length, 7);
+check("gesture ids are the MediaPipe canned set",
+  ["Closed_Fist","Open_Palm","Pointing_Up","Thumb_Down","Thumb_Up","Victory","ILoveYou"]
+    .every(id => CORE.gestureInfo(id)));
+check("every gesture has he+en meaning and how-to",
+  CORE.GESTURES.every(g => g.he && g.en && g.meaningHe && g.meaningEn && g.howHe && g.howEn));
+eq("unknown gesture info is null", CORE.gestureInfo("None"), null);
+eq("pickGesture picks best above threshold",
+  CORE.pickGesture([[{ categoryName: "Thumb_Up", score: 0.9 }, { categoryName: "Victory", score: 0.7 }]]),
+  { id: "Thumb_Up", score: 0.9 });
+eq("pickGesture ignores None and low scores",
+  CORE.pickGesture([[{ categoryName: "None", score: 0.99 }, { categoryName: "Thumb_Up", score: 0.4 }]]), null);
+eq("pickGesture junk is null", CORE.pickGesture("nope"), null);
+eq("pickGesture empty is null", CORE.pickGesture([[]]), null);
+check("pickGesture across two hands",
+  CORE.pickGesture([[{ categoryName: "Victory", score: 0.6 }], [{ categoryName: "Open_Palm", score: 0.8 }]]).id === "Open_Palm");
+// stable hold: no confirm before 600ms, confirm at 600ms, no repeat while held
+let gs = { candidate: null, since: 0, confirmedId: null };
+let step = CORE.nextGestureState(gs, "Thumb_Up", 1000); gs = step.state;
+check("hold: not confirmed instantly", !step.confirmed);
+step = CORE.nextGestureState(gs, "Thumb_Up", 1500); gs = step.state;
+check("hold: not confirmed at 500ms", !step.confirmed);
+step = CORE.nextGestureState(gs, "Thumb_Up", 1600); gs = step.state;
+check("hold: confirmed at 600ms", step.confirmed);
+step = CORE.nextGestureState(gs, "Thumb_Up", 5000); gs = step.state;
+check("hold: no repeat while held", !step.confirmed);
+// switching gesture needs a fresh hold, then confirms
+step = CORE.nextGestureState(gs, "Open_Palm", 5100); gs = step.state;
+check("switch: not confirmed instantly", !step.confirmed);
+step = CORE.nextGestureState(gs, "Open_Palm", 5700); gs = step.state;
+check("switch: confirmed after hold", step.confirmed);
+// losing the hand resets, same gesture can confirm again
+step = CORE.nextGestureState(gs, null, 5800); gs = step.state;
+check("hand lost resets candidate", gs.candidate === null && gs.confirmedId === null);
+step = CORE.nextGestureState(gs, "Open_Palm", 5900); gs = step.state;
+step = CORE.nextGestureState(gs, "Open_Palm", 6500); gs = step.state;
+check("same gesture confirms again after reset", step.confirmed);
+check("unknown gesture never confirms", !CORE.nextGestureState(gs, "None", 99999).confirmed);
+// conversation dedupe
+let gconv = CORE.addGestureMessage([], "כן / טוב", 10000);
+eq("gesture message added", gconv.length, 1);
+gconv = CORE.addGestureMessage(gconv, "כן / טוב", 11000);
+eq("gesture message deduped inside window", gconv.length, 1);
+gconv = CORE.addGestureMessage(gconv, "כן / טוב", 20000);
+eq("gesture message allowed after window", gconv.length, 2);
+gconv = CORE.addGestureMessage(gconv, "עצור / שלום", 20500);
+eq("different gesture added at once", gconv.length, 3);
+eq("confidence percent", CORE.gestureConfidencePercent(0.876), 88);
+eq("confidence percent clamps", CORE.gestureConfidencePercent(2), 100);
+eq("confidence percent junk", CORE.gestureConfidencePercent("x"), 0);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

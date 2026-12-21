@@ -255,3 +255,37 @@ textarea:focus,input:focus{outline:3px solid #ffd166; border-color:var(--navy)}
 .practice-q{font-size:19px;font-weight:750;margin:14px 0 4px}
 .phrase-btn.correct{outline:3px solid var(--teal)}
 .flash-word{font-size:34px;font-weight:800;color:var(--navy);text-align:center;padding:18px 0}
+
+/* gesture recognition (v1.3) */
+.gesture-canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gesture-canvas[hidden]{display:none}
+.gesture-banner{
+  position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+  display:inline-flex;align-items:center;gap:10px;white-space:nowrap;
+  background:rgba(11,28,41,.88);color:#fff;border:3px solid var(--amber);
+  font-size:34px;font-weight:900;padding:8px 22px;border-radius:999px;
+}
+.gesture-banner[hidden]{display:none}
+.gesture-banner.confirmed{border-color:var(--teal);background:rgba(11,122,110,.92)}
+.gesture-banner-score{font-size:16px;font-weight:800;color:#ffd166}
+.gesture-card{border-inline-start:6px solid var(--teal)}
+.gesture-result{
+  background:#0b1c29;color:#fff;border-radius:var(--radius);
+  min-height:118px;padding:18px 14px;margin:14px 0 4px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;gap:4px;
+}
+.gesture-word{font-size:52px;font-weight:900;line-height:1.15;word-break:break-word}
+.gesture-meaning{font-size:20px;font-weight:750;color:#ffd166}
+.gesture-score{font-size:15px;font-weight:700;color:#9fc3d8}
+.gesture-guide-title{font-size:18px;margin:18px 0 10px;color:var(--navy)}
+.gesture-guide{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gesture-guide-item{
+  border:2px solid var(--line);border-radius:14px;padding:12px;
+  display:flex;flex-direction:column;gap:4px;background:#fff;
+}
+.gesture-guide-item.active{border-color:var(--teal);background:#eefaf7;box-shadow:0 0 0 3px rgba(11,122,110,.25)}
+.gesture-guide-word{font-size:19px;font-weight:850;color:var(--navy)}
+.gesture-guide-how{font-size:15px;line-height:1.45;color:var(--muted)}
+.gesture-honest{margin-top:14px;line-height:1.55}
+@media (max-width:430px){.gesture-word{font-size:44px}.gesture-banner{font-size:28px}}

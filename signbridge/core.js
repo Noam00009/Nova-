@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.2.0";
+  var VERSION = "signbridge-v1.3.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -203,9 +203,11 @@
     return "he-IL";
   }
 
-  /* ---------- camera (v1.1) ----------
-     Honest scope: framing, photo capture, short sign clips and simple
-     movement detection. This is NOT sign-language recognition. */
+  /* ---------- camera (v1.1) + gesture recognition (v1.3) ----------
+     Framing, photo capture, short sign clips, movement detection, and
+     real on-device recognition of 7 basic hand gestures (MediaPipe
+     GestureRecognizer). That is NOT full sign-language recognition:
+     Israeli Sign Language sentences still need a trained ISL model. */
 
   function clampClipSeconds(seconds) {
     var n = typeof seconds === "number" && isFinite(seconds) ? seconds : MAX_CLIP_SECONDS;
@@ -310,6 +312,99 @@
     return typeof ratio === "number" && isFinite(ratio) && ratio >= th;
   }
 
+
+  /* ---------- gesture recognition (v1.3) ----------
+     The 7 canned gestures of Google's MediaPipe GestureRecognizer,
+     mapped to useful everyday meanings. These are basic hand gestures,
+     not Israeli Sign Language signs. */
+  var GESTURES = [
+    { id: "Thumb_Up", he: "כן", en: "Yes", meaningHe: "כן / טוב", meaningEn: "Yes / good",
+      howHe: "אגודל למעלה, שאר האצבעות סגורות", howEn: "Thumb up, other fingers closed" },
+    { id: "Thumb_Down", he: "לא", en: "No", meaningHe: "לא / רע", meaningEn: "No / bad",
+      howHe: "אגודל למטה, שאר האצבעות סגורות", howEn: "Thumb down, other fingers closed" },
+    { id: "Open_Palm", he: "שלום", en: "Hello", meaningHe: "עצור / שלום", meaningEn: "Stop / hello",
+      howHe: "כף יד פתוחה, כל האצבעות פרושות", howEn: "Open palm, all fingers spread" },
+    { id: "Victory", he: "ניצחון", en: "Victory", meaningHe: "ניצחון / שתיים", meaningEn: "Victory / two",
+      howHe: "אצבע ואמה למעלה בצורת V", howEn: "Index and middle finger up in a V" },
+    { id: "Pointing_Up", he: "אחד", en: "One", meaningHe: "למעלה / אחד", meaningEn: "Up / one",
+      howHe: "רק האצבע המורה למעלה", howEn: "Only the index finger pointing up" },
+    { id: "Closed_Fist", he: "חזק", en: "Strong", meaningHe: "אגרוף / חזק", meaningEn: "Fist / strong",
+      howHe: "אגרוף סגור לגמרי", howEn: "A fully closed fist" },
+    { id: "ILoveYou", he: "אני אוהב אותך", en: "I love you", meaningHe: "אני אוהב אותך", meaningEn: "I love you",
+      howHe: "אגודל, אצבע וזרת פרושות; אמה וקמיצה סגורות", howEn: "Thumb, index and pinky out; middle and ring closed" }
+  ];
+  var GESTURE_SCORE_THRESHOLD = 0.55;
+  var GESTURE_HOLD_MS = 600;
+
+  function gestureInfo(id) {
+    for (var i = 0; i < GESTURES.length; i++) if (GESTURES[i].id === id) return GESTURES[i];
+    return null;
+  }
+
+  /* Pick the best recognised gesture from a MediaPipe result shape:
+     gestures is an array (per hand) of category arrays with
+     categoryName + score. Returns {id, score} or null. */
+  function pickGesture(gestures, threshold) {
+    var limit = typeof threshold === "number" && threshold > 0 ? threshold : GESTURE_SCORE_THRESHOLD;
+    if (!Array.isArray(gestures)) return null;
+    var best = null;
+    gestures.forEach(function (hand) {
+      if (!Array.isArray(hand)) return;
+      hand.forEach(function (cat) {
+        if (!cat || typeof cat.categoryName !== "string") return;
+        if (!gestureInfo(cat.categoryName)) return;
+        var score = typeof cat.score === "number" && isFinite(cat.score) ? cat.score : 0;
+        if (score < limit) return;
+        if (!best || score > best.score) best = { id: cat.categoryName, score: score };
+      });
+    });
+    return best;
+  }
+
+  /* Stable-hold guard: a gesture must be held continuously for holdMs
+     before it confirms (speaks / enters the conversation), and holding
+     it longer never re-confirms. Losing the hand resets, so the same
+     gesture can confirm again next time. Pure state transition. */
+  function nextGestureState(state, gestureId, now, holdMs) {
+    var prev = state && typeof state === "object" ? state : {};
+    var hold = typeof holdMs === "number" && holdMs >= 0 ? holdMs : GESTURE_HOLD_MS;
+    var at = typeof now === "number" && isFinite(now) ? now : 0;
+    if (!gestureId || !gestureInfo(gestureId)) {
+      return { state: { candidate: null, since: 0, confirmedId: null }, confirmed: false };
+    }
+    var candidate = prev.candidate === gestureId ? gestureId : gestureId;
+    var since = prev.candidate === gestureId && typeof prev.since === "number" ? prev.since : at;
+    var confirmedId = typeof prev.confirmedId === "string" ? prev.confirmedId : null;
+    var confirmed = false;
+    if (confirmedId !== gestureId && at - since >= hold) {
+      confirmed = true;
+      confirmedId = gestureId;
+    }
+    return {
+      state: { candidate: candidate, since: since, confirmedId: confirmedId },
+      confirmed: confirmed
+    };
+  }
+
+  /* Add a recognised gesture to the conversation, deduped: the same
+     text from the signer inside windowMs is not added twice. */
+  function addGestureMessage(conversation, text, at, windowMs) {
+    var list = Array.isArray(conversation) ? conversation.slice() : [];
+    var clean = cleanText(text);
+    if (!clean) return list;
+    var when = typeof at === "number" && isFinite(at) ? at : Date.now();
+    var win = typeof windowMs === "number" && windowMs >= 0 ? windowMs : 4000;
+    var last = list[list.length - 1];
+    if (last && last.side === "deaf" && last.text === clean &&
+        typeof last.at === "number" && when - last.at < win) return list;
+    return addMessage(list, "deaf", clean, when);
+  }
+
+  function gestureConfidencePercent(score) {
+    var n = typeof score === "number" && isFinite(score) ? score : 0;
+    return Math.max(0, Math.min(100, Math.round(n * 100)));
+  }
+
   var core = {
     VERSION: VERSION,
     MAX_TEXT: MAX_TEXT,
@@ -341,7 +436,15 @@
     formatClipTime: formatClipTime,
     motionLevel: motionLevel,
     changedPixelRatio: changedPixelRatio,
-    motionTriggered: motionTriggered
+    motionTriggered: motionTriggered,
+    GESTURES: GESTURES,
+    GESTURE_SCORE_THRESHOLD: GESTURE_SCORE_THRESHOLD,
+    GESTURE_HOLD_MS: GESTURE_HOLD_MS,
+    gestureInfo: gestureInfo,
+    pickGesture: pickGesture,
+    nextGestureState: nextGestureState,
+    addGestureMessage: addGestureMessage,
+    gestureConfidencePercent: gestureConfidencePercent
   };
   root.SignBridgeCore = core;
   if (typeof module !== "undefined" && module.exports) module.exports = core;

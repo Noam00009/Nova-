@@ -1,7 +1,8 @@
 "use strict";
-/* SignBridge v1.2.0 — text/speech/captions bridge, camera for sign photos
-   and short clips, and real ISL signs from ISL-LEX with source videos.
-   Still no camera sign-language recognition. */
+/* SignBridge v1.3.0 — text/speech/captions bridge, camera with real
+   on-device recognition of 7 basic hand gestures (MediaPipe
+   GestureRecognizer), sign photos/clips, and real ISL signs from
+   ISL-LEX with source videos. Full ISL sentences are not recognised. */
 var DATA = window.SignBridgeData;
 var SIGNS = window.SignBridgeSigns;
 var CORE = window.SignBridgeCore;
@@ -26,8 +27,8 @@ var STR = {
     contactPhone: "טלפון של איש הקשר", note: "הערה חשובה (למשל אלרגיה)",
     save: "שמור", storedLocally: "הפרטים נשמרים רק במכשיר הזה.",
     honestTitle: "בכנות, מה האפליקציה עושה",
-    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. היא עדיין לא מזהה שפת סימנים מהמצלמה — זה קשה מאוד, וחברות גדולות עובדות על זה. לא המצאנו סימנים או איורים.",
-    cameraIntro: "צלמו סימן בתמונה או בסרטון קצר, והראו או שלחו אותו.",
+    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 7 מחוות יד בסיסיות במכשיר עצמו; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.",
+    cameraIntro: "הפעילו זיהוי סימנים, הראו יד למצלמה, והמילה תופיע ותיאמר בקול.",
     guideLabel: "פנים וידיים בתוך המסגרת",
     cameraOff: "המצלמה כבויה",
     cameraPrivacy: "הווידאו נשאר במכשיר הזה. שום דבר לא נשלח ולא נשמר בשרת.",
@@ -42,8 +43,19 @@ var STR = {
     tipFrame: "הפנים והידיים בתוך המסגרת, מהמותניים ומעלה.",
     tipStill: "החזיקו את הטלפון יציב, או הניחו אותו על שולחן.",
     tipSlow: "סמנו לאט וברור. סרטון של עד 10 שניות מספיק למשפט.",
-    recognitionTitle: "בכנות: זיהוי סימנים עדיין לא כאן",
-    recognitionBody: "המצלמה עוזרת למסגר, לצלם ולהקליט סימנים, ולהבהב כשיש תנועה. היא עדיין לא מבינה שפת סימנים — לזה צריך מודל מאומן והרבה סרטוני סימנים מקהילת החירשים, וחברות גדולות עובדות על זה. הקלטת סרטוני תרגול היום היא הצעד הראשון.",
+    gestureTitle: "זיהוי סימנים",
+    gestureIntro: "המצלמה מזהה 7 מחוות יד במכשיר עצמו. החזיקו מחווה חצי שנייה — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
+    gestureOn: "הפעל זיהוי סימנים", gestureOff: "עצור זיהוי",
+    gestureMute: "בלי קול (רק להציג)",
+    gestureLoading: "טוען את מודל הזיהוי... בפעם הראשונה זה יכול לקחת כמה שניות.",
+    gestureReady: "הזיהוי פועל. הראו יד למצלמה והחזיקו את המחווה.",
+    gestureShowHand: "הראו יד למצלמה",
+    gestureHold: "מחזיקים...",
+    gestureConfirmed: "זוהה ונוסף לשיחה:",
+    gestureLoadFailed: "מודל הזיהוי לא נטען. בדקו חיבור לאינטרנט ונסו שוב. שאר האפליקציה עובדת כרגיל.",
+    gestureGuideTitle: "נסו את 7 המחוות",
+    gestureHonest: "אלה 7 מחוות יד בסיסיות. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.",
+    gestureConfidence: "ביטחון",
     navCamera: "מצלמה",
     startCamera: "הפעל מצלמה", stopCamera: "עצור מצלמה",
     flipCamera: "הפוך מצלמה", takePhoto: "צלם תמונה",
@@ -111,8 +123,8 @@ var STR = {
     contactPhone: "Contact phone", note: "Important note (e.g. allergy)",
     save: "Save", storedLocally: "Details are stored only on this device.",
     honestTitle: "Honestly, what this app does",
-    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. It does not recognise sign language from the camera yet — that is very hard AI, and big companies work on it. We did not invent signs or illustrations.",
-    cameraIntro: "Take a photo or a short clip of a sign, then show or send it.",
+    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera recognises 7 basic hand gestures on the device itself; full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs or illustrations.",
+    cameraIntro: "Turn on sign recognition, show a hand to the camera, and the word appears and speaks aloud.",
     guideLabel: "Face and hands inside the frame",
     cameraOff: "Camera is off",
     cameraPrivacy: "Video stays on this device. Nothing is uploaded or stored on a server.",
@@ -127,8 +139,19 @@ var STR = {
     tipFrame: "Face and hands inside the frame, from the waist up.",
     tipStill: "Hold the phone steady, or rest it on a table.",
     tipSlow: "Sign slowly and clearly. A clip of up to 10 seconds fits a sentence.",
-    recognitionTitle: "Honestly: sign recognition is not here yet",
-    recognitionBody: "The camera helps you frame, photograph and record signs, and flash when there is movement. It does not understand sign language yet — that needs a trained model and lots of sign videos from the deaf community, and big companies work on it. Recording practice clips today is the first step.",
+    gestureTitle: "Sign recognition",
+    gestureIntro: "The camera recognises 7 hand gestures on the device itself. Hold a gesture for half a second — the word shows huge, speaks aloud and joins the conversation.",
+    gestureOn: "Turn on sign recognition", gestureOff: "Stop recognition",
+    gestureMute: "No voice (show only)",
+    gestureLoading: "Loading the recognition model... first time can take a few seconds.",
+    gestureReady: "Recognition is on. Show a hand to the camera and hold the gesture.",
+    gestureShowHand: "Show a hand to the camera",
+    gestureHold: "Hold it...",
+    gestureConfirmed: "Recognised and added to the conversation:",
+    gestureLoadFailed: "The recognition model did not load. Check your internet connection and try again. The rest of the app works as usual.",
+    gestureGuideTitle: "Try the 7 gestures",
+    gestureHonest: "These are 7 basic hand gestures. Full Israeli Sign Language sentences still need a trained ISL model. The model loads from the internet the first time; the video itself never leaves the device.",
+    gestureConfidence: "confidence",
     navCamera: "Camera",
     startCamera: "Start camera", stopCamera: "Stop camera",
     flipCamera: "Flip camera", takePhoto: "Take photo",
@@ -196,6 +219,7 @@ var ICONS = {
   flip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9a7 7 0 0 1 12-3l2 2M19 15a7 7 0 0 1-12 3l-2-2"/><path d="M19 3v5h-5M5 21v-5h5"/></svg>',
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>',
   record: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>',
+  hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11V4a1.5 1.5 0 0 1 3 0v7V5.5a1.5 1.5 0 0 1 3 0V13c0 4.5-2.5 8-6.5 8S5 18.5 4 14.5L2.8 10c-.3-1.2 1.2-2 2.2-1.2L7 10.5V7a1.5 1.5 0 0 1 1-1.4z" transform="translate(1.5 .5) scale(.92)"/></svg>',
   stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/></svg>'
 };
 
@@ -227,7 +251,13 @@ var state = {
     stream: null, facing: "user", starting: false,
     recorder: null, chunks: [], recording: false, recordTimer: null, recordStartedAt: 0,
     photoBlob: null, photoUrl: "", clipBlob: null, clipUrl: "", clipMime: "",
-    motionTimer: null, prevFrame: null, lastMotionFlashAt: 0, statusKey: ""
+    motionTimer: null, prevFrame: null, lastMotionFlashAt: 0, statusKey: "",
+    gesture: {
+      enabled: false, loading: false, recognizer: null, loadPromise: null,
+      raf: null, lastInferAt: 0, lastVideoTime: -1, generation: 0,
+      stabilizer: { candidate: null, since: 0, confirmedId: null },
+      currentId: null, currentScore: 0, statusKey: "", failed: false
+    }
   }
 };
 if (!Array.isArray(state.conversation)) state.conversation = [];
@@ -291,6 +321,7 @@ function renderStatic() {
   });
   renderMicButton();
   renderCameraButtons();
+  renderGesture();
 }
 
 function renderCategories() {
@@ -628,8 +659,9 @@ function toggleMic() {
 }
 
 /* ---------- camera ----------
-   Framing, sign photos, short sign clips, movement flash.
-   Video never leaves the device. This does not recognise signs. */
+   Framing, sign photos, short sign clips, movement flash, and real
+   on-device recognition of 7 basic hand gestures (below).
+   Video never leaves the device. */
 function setCamStatus(key) {
   state.camera.statusKey = key || "";
   $("camStatus").textContent = key ? t(key) : "";
@@ -706,6 +738,247 @@ function startMotionWatch() {
   }, 350);
 }
 
+/* ---------- gesture recognition (v1.3) ----------
+   Real on-device recognition of 7 basic hand gestures with Google's
+   MediaPipe GestureRecognizer (WASM + model loaded from CDN on first
+   use; inference runs on this device, video never leaves it).
+   This is NOT full Israeli Sign Language recognition. */
+var GESTURE_CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+var GESTURE_MODEL = "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task";
+var HAND_CONNECTIONS = [
+  [0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],
+  [9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]
+];
+
+function gestureWord(info) { return state.lang === "he" ? info.he : info.en; }
+function gestureMeaning(info) { return state.lang === "he" ? info.meaningHe : info.meaningEn; }
+function gestureHow(info) { return state.lang === "he" ? info.howHe : info.howEn; }
+
+function renderGesture() {
+  var g = state.camera.gesture;
+  var btn = $("gestureToggle");
+  if (!btn) return;
+  btn.innerHTML = ICONS.hand + "<span>" + esc(t(g.enabled || g.loading ? "gestureOff" : "gestureOn")) + "</span>";
+  btn.classList.toggle("primary", !g.enabled && !g.loading);
+  btn.classList.toggle("warn", g.enabled || g.loading);
+  $("gestureRetry").hidden = !g.failed;
+  if (g.statusKey) $("gestureStatus").textContent = t(g.statusKey);
+  $("gestureGuide").innerHTML = CORE.GESTURES.map(function (info) {
+    var active = g.currentId === info.id ? " active" : "";
+    return '<div class="gesture-guide-item' + active + '">' +
+      '<span class="gesture-guide-word">' + esc(gestureMeaning(info)) + "</span>" +
+      '<span class="gesture-guide-how">' + esc(gestureHow(info)) + "</span></div>";
+  }).join("");
+  renderGestureResult();
+}
+
+function renderGestureResult() {
+  var g = state.camera.gesture;
+  var info = g.currentId ? CORE.gestureInfo(g.currentId) : null;
+  var banner = $("gestureBanner");
+  if (info && g.enabled) {
+    $("gestureWord").textContent = gestureWord(info);
+    $("gestureMeaning").textContent = gestureMeaning(info) +
+      (g.stabilizer.confirmedId === info.id ? "" : " · " + t("gestureHold"));
+    $("gestureScore").textContent = t("gestureConfidence") + " " +
+      CORE.gestureConfidencePercent(g.currentScore) + "%";
+    $("gestureBannerWord").textContent = gestureWord(info);
+    $("gestureBannerScore").textContent = CORE.gestureConfidencePercent(g.currentScore) + "%";
+    banner.hidden = false;
+    banner.classList.toggle("confirmed", g.stabilizer.confirmedId === info.id);
+  } else {
+    $("gestureWord").textContent = g.enabled ? t("gestureShowHand") : "";
+    $("gestureMeaning").textContent = "";
+    $("gestureScore").textContent = "";
+    banner.hidden = true;
+  }
+  document.querySelectorAll(".gesture-guide-item").forEach(function (el, i) {
+    el.classList.toggle("active", !!info && CORE.GESTURES[i].id === info.id);
+  });
+}
+
+function setGestureStatus(key) {
+  state.camera.gesture.statusKey = key || "";
+  $("gestureStatus").textContent = key ? t(key) : "";
+}
+
+function clearGestureOverlay() {
+  var canvas = $("gestureCanvas");
+  canvas.hidden = true;
+  var ctx = canvas.getContext("2d");
+  if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function drawLandmarks(landmarks) {
+  var canvas = $("gestureCanvas");
+  var stage = $("camStage");
+  var video = $("camVideo");
+  if (!landmarks || !landmarks.length || !video.videoWidth) { clearGestureOverlay(); return; }
+  var w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  var ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  /* object-fit: cover mapping from video pixels to the stage box. */
+  var scale = Math.max(w / video.videoWidth, h / video.videoHeight);
+  var dispW = video.videoWidth * scale, dispH = video.videoHeight * scale;
+  var offX = (w - dispW) / 2, offY = (h - dispH) / 2;
+  var mirrored = state.camera.facing === "user";
+  function point(lm) {
+    var x = offX + lm.x * dispW;
+    if (mirrored) x = w - x;
+    return [x, offY + lm.y * dispH];
+  }
+  ctx.clearRect(0, 0, w, h);
+  ctx.strokeStyle = "rgba(255,209,102,.95)";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  HAND_CONNECTIONS.forEach(function (pair) {
+    var a = landmarks[pair[0]], b = landmarks[pair[1]];
+    if (!a || !b) return;
+    var pa = point(a), pb = point(b);
+    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+  });
+  ctx.fillStyle = "#0b7a6e";
+  landmarks.forEach(function (lm) {
+    var p = point(lm);
+    ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, Math.PI * 2); ctx.fill();
+  });
+  canvas.hidden = false;
+}
+
+function loadGestureRecognizer() {
+  var g = state.camera.gesture;
+  if (g.recognizer) return Promise.resolve(g.recognizer);
+  if (g.loadPromise) return g.loadPromise;
+  var load = import(GESTURE_CDN + "/vision_bundle.mjs").then(function (vision) {
+    return vision.FilesetResolver.forVisionTasks(GESTURE_CDN + "/wasm").then(function (fileset) {
+      function create(delegate) {
+        return vision.GestureRecognizer.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: GESTURE_MODEL, delegate: delegate },
+          runningMode: "VIDEO",
+          numHands: 1,
+          cannedGesturesClassifierOptions: { scoreThreshold: CORE.GESTURE_SCORE_THRESHOLD }
+        });
+      }
+      /* GPU first (fast), CPU fallback where WebGL/GPU delegate fails,
+         which happens on some iPhone Safari versions. */
+      return create("GPU").catch(function () { return create("CPU"); });
+    });
+  });
+  var timeout = new Promise(function (resolve, reject) {
+    setTimeout(function () { reject(new Error("gesture model load timeout")); }, 45000);
+  });
+  g.loadPromise = Promise.race([load, timeout]).then(function (recognizer) {
+    g.recognizer = recognizer;
+    g.loadPromise = null;
+    return recognizer;
+  }).catch(function (err) {
+    g.loadPromise = null;
+    throw err;
+  });
+  return g.loadPromise;
+}
+
+function onGestureConfirmed(info) {
+  var meaning = gestureMeaning(info);
+  state.conversation = CORE.addGestureMessage(state.conversation, meaning, Date.now());
+  store.set("conversation", state.conversation);
+  renderChat();
+  setGestureStatus("");
+  $("gestureStatus").textContent = t("gestureConfirmed") + " " + meaning;
+  if (!$("gestureMute").checked) speak(gestureWord(info), state.lang);
+  if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
+}
+
+function gestureLoop() {
+  var cam = state.camera;
+  var g = cam.gesture;
+  if (!g.enabled || !g.recognizer || !cam.stream) return;
+  g.raf = requestAnimationFrame(gestureLoop);
+  var now = performance.now();
+  /* Throttle inference to about 10 fps: plenty for held gestures,
+     far kinder to an iPhone battery and heat than every frame. */
+  if (now - g.lastInferAt < 100) return;
+  var video = $("camVideo");
+  if (video.readyState < 2 || video.currentTime === g.lastVideoTime) return;
+  g.lastInferAt = now;
+  g.lastVideoTime = video.currentTime;
+  if (cam.recording) return; /* do not fight the recorder for CPU */
+  var result;
+  try {
+    result = g.recognizer.recognizeForVideo(video, now);
+  } catch (e) {
+    stopGestureRecognition();
+    g.failed = true;
+    setGestureStatus("gestureLoadFailed");
+    renderGesture();
+    return;
+  }
+  var picked = CORE.pickGesture(result && result.gestures);
+  drawLandmarks(result && result.landmarks && result.landmarks[0]);
+  var step = CORE.nextGestureState(g.stabilizer, picked ? picked.id : null, Date.now());
+  g.stabilizer = step.state;
+  g.currentId = picked ? picked.id : null;
+  g.currentScore = picked ? picked.score : 0;
+  if (step.confirmed && picked) {
+    var info = CORE.gestureInfo(picked.id);
+    if (info) onGestureConfirmed(info);
+  }
+  renderGestureResult();
+}
+
+function startGestureLoop() {
+  var g = state.camera.gesture;
+  if (g.raf) cancelAnimationFrame(g.raf);
+  g.lastInferAt = 0;
+  g.lastVideoTime = -1;
+  gestureLoop();
+}
+
+function stopGestureRecognition() {
+  var g = state.camera.gesture;
+  g.enabled = false;
+  g.loading = false;
+  g.generation++;
+  if (g.raf) { cancelAnimationFrame(g.raf); g.raf = null; }
+  g.stabilizer = { candidate: null, since: 0, confirmedId: null };
+  g.currentId = null;
+  g.currentScore = 0;
+  clearGestureOverlay();
+  renderGesture();
+}
+
+function enableGestureRecognition() {
+  var cam = state.camera;
+  var g = cam.gesture;
+  if (g.enabled || g.loading) { stopGestureRecognition(); setGestureStatus(""); return; }
+  g.failed = false;
+  g.loading = true;
+  var generation = ++g.generation;
+  setGestureStatus("gestureLoading");
+  renderGesture();
+  /* Recognition replaces the movement flash; both would burn CPU. */
+  if ($("camMotionToggle").checked) { $("camMotionToggle").checked = false; stopMotionWatch(); }
+  if (!cam.stream) startCamera();
+  loadGestureRecognizer().then(function () {
+    if (generation !== g.generation) return; /* user turned it off meanwhile */
+    g.loading = false;
+    g.enabled = true;
+    setGestureStatus("gestureReady");
+    renderGesture();
+    if (cam.stream) startGestureLoop();
+    /* If the camera is still starting, startCamera starts the loop. */
+  }).catch(function () {
+    if (generation !== g.generation) return;
+    g.loading = false;
+    g.enabled = false;
+    g.failed = true;
+    setGestureStatus("gestureLoadFailed");
+    renderGesture();
+  });
+}
+
 function stopRecording() {
   var cam = state.camera;
   if (cam.recordTimer) { clearInterval(cam.recordTimer); cam.recordTimer = null; }
@@ -716,9 +989,11 @@ function stopRecording() {
   renderCameraButtons();
 }
 
-function stopCamera(messageKey) {
+function stopCamera(messageKey, keepGesture) {
   var cam = state.camera;
   stopMotionWatch();
+  if (!keepGesture) stopGestureRecognition();
+  else if (cam.gesture.raf) { cancelAnimationFrame(cam.gesture.raf); cam.gesture.raf = null; }
   if (cam.recording) stopRecording();
   if (cam.stream) {
     cam.stream.getTracks().forEach(function (track) { try { track.stop(); } catch (e) {} });
@@ -759,6 +1034,7 @@ function startCamera() {
     renderCameraButtons();
     setCamStatus("cameraOn");
     startMotionWatch();
+    if (cam.gesture.enabled && cam.gesture.recognizer) startGestureLoop();
   }).catch(function (err) {
     cam.starting = false;
     cam.stream = null;
@@ -772,7 +1048,7 @@ function flipCamera() {
   cam.facing = CORE.nextFacingMode(cam.facing);
   if (!cam.stream) { renderCameraButtons(); return; }
   var wasRecording = cam.recording;
-  stopCamera("");
+  stopCamera("", true);
   if (wasRecording) setCamStatus("clipReady");
   startCamera();
 }
@@ -973,6 +1249,8 @@ $("camRecord").addEventListener("click", function () {
   else startRecording();
 });
 $("camMotionToggle").addEventListener("change", startMotionWatch);
+$("gestureToggle").addEventListener("click", enableGestureRecognition);
+$("gestureRetry").addEventListener("click", enableGestureRecognition);
 $("photoShare").addEventListener("click", function () {
   shareFile(state.camera.photoBlob, "signbridge-sign.jpg", "shareUnsupported");
 });
