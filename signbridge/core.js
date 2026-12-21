@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.4.0";
+  var VERSION = "signbridge-v1.5.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -205,7 +205,7 @@
 
   /* ---------- camera (v1.1) + gesture recognition (v1.3) ----------
      Framing, photo capture, short sign clips, movement detection, and
-     real on-device recognition of 7 basic hand gestures (MediaPipe
+     real on-device recognition of 11 hand gestures (MediaPipe
      GestureRecognizer). That is NOT full sign-language recognition:
      Israeli Sign Language sentences still need a trained ISL model. */
 
@@ -331,7 +331,17 @@
     { id: "Closed_Fist", he: "חזק", en: "Strong", meaningHe: "אגרוף / חזק", meaningEn: "Fist / strong",
       howHe: "אגרוף סגור לגמרי", howEn: "A fully closed fist" },
     { id: "ILoveYou", he: "אני אוהב אותך", en: "I love you", meaningHe: "אני אוהב אותך", meaningEn: "I love you",
-      howHe: "אגודל, אצבע וזרת פרושות; אמה וקמיצה סגורות", howEn: "Thumb, index and pinky out; middle and ring closed" }
+      howHe: "אגודל, אצבע וזרת פרושות; אמה וקמיצה סגורות", howEn: "Thumb, index and pinky out; middle and ring closed" },
+    /* Experimental, from hand landmarks (finger positions), not the
+       canned model: patterns the 7 canned gestures do not cover. */
+    { id: "Number_3", he: "שלוש", en: "Three", meaningHe: "שלוש", meaningEn: "Three", experimental: true,
+      howHe: "אצבע, אמה וקמיצה למעלה; אגודל וזרת סגורים (ניסיוני)", howEn: "Index, middle and ring up; thumb and pinky closed (experimental)" },
+    { id: "Number_4", he: "ארבע", en: "Four", meaningHe: "ארבע", meaningEn: "Four", experimental: true,
+      howHe: "ארבע אצבעות למעלה, אגודל סגור (ניסיוני)", howEn: "Four fingers up, thumb closed (experimental)" },
+    { id: "OK_Sign", he: "בסדר", en: "OK", meaningHe: "בסדר / אוקיי", meaningEn: "OK / fine", experimental: true,
+      howHe: "אגודל ומורה נוגעים בעיגול, שאר האצבעות למעלה (ניסיוני)", howEn: "Thumb and index touching in a circle, other fingers up (experimental)" },
+    { id: "Call_Me", he: "טלפון", en: "Phone", meaningHe: "טלפון / להתקשר", meaningEn: "Phone / call me", experimental: true,
+      howHe: "אגודל וזרת פרושים, שאר האצבעות סגורות (ניסיוני)", howEn: "Thumb and pinky out, other fingers closed (experimental)" }
   ];
   var GESTURE_SCORE_THRESHOLD = 0.55;
   var GESTURE_HOLD_MS = 600;
@@ -400,6 +410,55 @@
     return addMessage(list, "deaf", clean, when);
   }
 
+  /* Experimental handshape recognition from MediaPipe hand landmarks
+     (21 points). A finger counts as extended when its tip is clearly
+     farther from the wrist than its middle joint. Only patterns that
+     are distinct from the 7 canned gestures are returned, so this
+     never fights the model: three, four, OK and call-me. Anything
+     ambiguous returns null. */
+  function landmarkDist(a, b) {
+    if (!a || !b) return 0;
+    var dx = a.x - b.x, dy = a.y - b.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function fingerStates(landmarks) {
+    if (!Array.isArray(landmarks) || landmarks.length < 21) return null;
+    var wrist = landmarks[0];
+    function extended(tip, pip) {
+      return landmarkDist(landmarks[tip], wrist) > landmarkDist(landmarks[pip], wrist) * 1.12;
+    }
+    /* Thumb: tip far from the pinky knuckle means it is out. */
+    var thumbOut = landmarkDist(landmarks[4], landmarks[17]) >
+      landmarkDist(landmarks[3], landmarks[17]) * 1.15;
+    return {
+      thumb: thumbOut,
+      index: extended(8, 6),
+      middle: extended(12, 10),
+      ring: extended(16, 14),
+      pinky: extended(20, 18)
+    };
+  }
+  function classifyHandshape(landmarks) {
+    var f = fingerStates(landmarks);
+    if (!f) return null;
+    /* OK: thumb tip touches index tip, other three fingers up. */
+    var pinch = landmarkDist(landmarks[4], landmarks[8]);
+    var handSize = landmarkDist(landmarks[0], landmarks[9]) || 1;
+    if (pinch < handSize * 0.35 && f.middle && f.ring && f.pinky) {
+      return { id: "OK_Sign", score: 0.8, experimental: true };
+    }
+    if (!f.thumb && f.index && f.middle && f.ring && !f.pinky) {
+      return { id: "Number_3", score: 0.8, experimental: true };
+    }
+    if (!f.thumb && f.index && f.middle && f.ring && f.pinky) {
+      return { id: "Number_4", score: 0.8, experimental: true };
+    }
+    if (f.thumb && !f.index && !f.middle && !f.ring && f.pinky) {
+      return { id: "Call_Me", score: 0.8, experimental: true };
+    }
+    return null;
+  }
+
   function gestureConfidencePercent(score) {
     var n = typeof score === "number" && isFinite(score) ? score : 0;
     return Math.max(0, Math.min(100, Math.round(n * 100)));
@@ -407,7 +466,7 @@
 
   /* ---------- signing avatar (v1.4): speech/text -> ISL signs ----------
      The opposite direction: a hearing person talks or types, the avatar
-     performs the sentence sign by sign. Vocabulary is the 40 verified
+     performs the sentence sign by sign. Vocabulary is the verified
      ISL signs in signs.js (ISL-LEX, University of Haifa). Words with no
      known sign are reported honestly as unknown — never invented.
      Pronouns and small grammar words are skipped, as sign languages
@@ -453,6 +512,13 @@
     "טובה": "טוב", "טובים": "טוב", "טובות": "טוב",
     "יפהפייה": "יפה", "יפים": "יפה",
     "בתים": "בית", "כיתות": "כיתה",
+    "רוצה": "לרצות", "רוצים": "לרצות", "רואה": "לראות", "אומר": "להגיד",
+    "מדבר": "לדבר", "שומע": "לשמוע", "ישן": "לישון", "יושב": "לשבת",
+    "עומד": "לעמוד", "נותן": "לתת", "לוקח": "לקחת", "קונה": "לקנות",
+    "מוכר": "למכור", "פותח": "לפתוח", "סוגר": "לסגור", "חוזר": "לחזור",
+    "מוצא": "למצוא", "זוכר": "לזכור", "מבקש": "לבקש", "שונא": "לשנוא",
+    "בוכה": "לבכות", "מחייך": "לחייך", "רוקד": "לרקוד", "שר": "לשיר",
+    "מצייר": "לצייר", "שוטף": "לשטוף",
     "hi": "hello", "hey": "hello", "thanks": "thank you",
     "mom": "mother", "mum": "mother", "dad": "father",
     "grandma": "grandmother",
@@ -476,9 +542,15 @@
     var list = Array.isArray(signs) ? signs.filter(function (s) { return s && s.id && s.he && s.en; }) : [];
     var byWord = {};
     list.forEach(function (s) {
-      byWord[normalizeToken(s.he)] = s;
+      /* Hebrew glosses carry variants: "אוטו/ מכונית", "חיה - בעל חיים".
+         Index every variant so the parser matches natural words.
+         First sign wins, so the original everyday signs keep priority. */
+      String(s.he).split(/[\/-]/).forEach(function (part) {
+        var w = normalizeToken(part.replace(/\[[^\]]*\]/g, " "));
+        if (w && !byWord[w]) byWord[w] = s;
+      });
       String(s.en).split("/").forEach(function (part) {
-        var w = normalizeToken(part);
+        var w = normalizeToken(part.replace(/\([^)]*\)/g, " "));
         if (w && !byWord[w]) byWord[w] = s;
       });
     });
@@ -512,6 +584,15 @@
       }
       var raw = words[i];
       var norm = normalizeToken(raw);
+      /* Hebrew prefixes stick to the word: המכונית, בבית, לכלב.
+         If the bare word is unknown, try dropping one prefix letter. */
+      if (norm && !AVATAR_SKIP[norm] && norm.length > 2 &&
+          "הבלמושכ".indexOf(norm.charAt(0)) >= 0 && byWord[norm.slice(1)]) {
+        var bare = byWord[norm.slice(1)];
+        tokens.push({ word: raw, status: "sign", signId: bare.id, sign: bare });
+        i += 1;
+        continue;
+      }
       if (!norm || AVATAR_SKIP[norm]) tokens.push({ word: raw, status: "skip", signId: null, sign: null });
       else tokens.push({ word: raw, status: "unknown", signId: null, sign: null });
       i += 1;
@@ -546,17 +627,18 @@
     var desc = sign && typeof sign.descEn === "string" ? sign.descEn.toLowerCase() : "";
     var twoHands = desc.indexOf("two hands") === 0 || desc.indexOf("two hands") >= 0;
     var location = "neutral";
-    if (/forehead/.test(desc)) location = "forehead";
+    if (/forehead|over the head|on top of the head/.test(desc)) location = "forehead";
     else if (/cheek/.test(desc)) location = "cheek";
-    else if (/side of the face/.test(desc)) location = "face";
+    else if (/side of the face|near the nose|near the eye|under the eye|near the ear|eyebrows/.test(desc)) location = "face";
+    else if (/under the mouth/.test(desc)) location = "chin";
     else if (/mouth/.test(desc)) location = "mouth";
-    else if (/\bchin\b|under the mouth/.test(desc)) location = "chin";
+    else if (/\bchin\b|under the face/.test(desc)) location = "chin";
     else if (/neck/.test(desc)) location = "neck";
     else if (/face/.test(desc)) location = "face";
-    else if (/chest/.test(desc)) location = "chest";
-    else if (/stomach/.test(desc)) location = "stomach";
-    else if (/wrist/.test(desc)) location = "wrist";
-    else if (/palm of the other hand|back of the other hand|grasp/.test(desc)) location = "palm";
+    else if (/chest|armpit|over the shoulder/.test(desc)) location = "chest";
+    else if (/stomach|pelvis|on the leg|buttock/.test(desc)) location = "stomach";
+    else if (/wrist|forearm|elbow|upper arm/.test(desc)) location = "wrist";
+    else if (/other hand|grasp/.test(desc)) location = "palm";
 
     var handshape = "open";
     if (/fingertips touching/.test(desc)) handshape = "pinch";
@@ -567,6 +649,10 @@
     else if (/claw|bent fingers/.test(desc)) handshape = "claw";
     else if (/fist with thumb out/.test(desc)) handshape = "thumb-fist";
     else if (/fist/.test(desc)) handshape = "fist";
+    else if (/three fingers|four fingers/.test(desc)) handshape = "spread";
+    else if (/two fingers together|two fingers crossed/.test(desc)) handshape = "v";
+    else if (/l shape|pinky finger/.test(desc)) handshape = "index";
+    else if (/fingertips opening/.test(desc)) handshape = "pinch";
     else if (/index finger pointing/.test(desc)) handshape = "index";
     else if (/fingers spread/.test(desc)) handshape = "spread";
     else if (/fingers together/.test(desc)) handshape = "flat";
@@ -714,6 +800,8 @@
     nextGestureState: nextGestureState,
     addGestureMessage: addGestureMessage,
     gestureConfidencePercent: gestureConfidencePercent,
+    fingerStates: fingerStates,
+    classifyHandshape: classifyHandshape,
     parseAvatarSentence: parseAvatarSentence,
     avatarVocabulary: avatarVocabulary,
     poseForSign: poseForSign,

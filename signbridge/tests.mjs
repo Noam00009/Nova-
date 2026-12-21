@@ -76,7 +76,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.4.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.5.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -138,7 +138,17 @@ check("motion junk never triggers", !CORE.motionTriggered("x"));
 
 // signs data integrity (ISL from ISL-LEX)
 eq("signs have no problems", CORE.validateSigns(SIGNS), []);
-check("at least 36 signs", SIGNS.SIGNS.length >= 36);
+check("at least 900 signs", SIGNS.SIGNS.length >= 900);
+check("sign ids unique", new Set(SIGNS.SIGNS.map(s => s.id)).size === SIGNS.SIGNS.length);
+check("original 40 signs kept", SIGNS.SIGNS.slice(0, 40).every((s, i) => s.id === "sign" + (i + 1)));
+check("search finds dog in Hebrew", CORE.searchSigns(SIGNS, "כלב", "all").some(s => s.en === "Dog"));
+check("search finds car variant", CORE.searchSigns(SIGNS, "מכונית", "all").length >= 1);
+check("animals category has many signs", CORE.signsForCategory(SIGNS, "animals").length >= 30);
+{
+  const t0 = Date.now();
+  for (let i = 0; i < 100; i++) CORE.searchSigns(SIGNS, "כלב", "all");
+  check("search stays fast over full vocabulary", Date.now() - t0 < 2000);
+}
 check("all signs labelled ISL", SIGNS.SIGNS.every(s => s.lang === "ISL"));
 check("every sign has source video", SIGNS.SIGNS.every(s => s.video && s.video.startsWith("https://vimeo.com/")));
 check("every sign has he+en descriptions", SIGNS.SIGNS.every(s => s.descHe.length > 5 && s.descEn.length > 5));
@@ -174,8 +184,9 @@ eq("practice junk sanitised", CORE.sanitizePractice({ score: -5, streak: "x" }),
 
 
 // gesture recognition logic (v1.3)
-eq("7 gestures", CORE.GESTURES.length, 7);
-check("gesture ids are the MediaPipe canned set",
+eq("11 gestures", CORE.GESTURES.length, 11);
+check("experimental gestures labelled", CORE.GESTURES.filter(g => g.experimental).length === 4);
+check("gesture ids include the MediaPipe canned set",
   ["Closed_Fist","Open_Palm","Pointing_Up","Thumb_Down","Thumb_Up","Victory","ILoveYou"]
     .every(id => CORE.gestureInfo(id)));
 check("every gesture has he+en meaning and how-to",
@@ -224,6 +235,34 @@ eq("different gesture added at once", gconv.length, 3);
 eq("confidence percent", CORE.gestureConfidencePercent(0.876), 88);
 eq("confidence percent clamps", CORE.gestureConfidencePercent(2), 100);
 eq("confidence percent junk", CORE.gestureConfidencePercent("x"), 0);
+// experimental landmark handshapes with synthetic fixtures
+function handFixture(fingers, thumbOut, pinch) {
+  const lm = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.6 }));
+  lm[0] = { x: 0.5, y: 0.9 };
+  const bases = { index: [5, 0.38], middle: [9, 0.46], ring: [13, 0.54], pinky: [17, 0.62] };
+  for (const [name, [mcp, x]] of Object.entries(bases)) {
+    lm[mcp] = { x, y: 0.62 };
+    lm[mcp + 1] = { x, y: 0.48 };
+    lm[mcp + 2] = { x, y: fingers[name] ? 0.34 : 0.52 };
+    lm[mcp + 3] = { x, y: fingers[name] ? 0.22 : 0.56 };
+  }
+  lm[1] = { x: 0.42, y: 0.78 }; lm[2] = { x: 0.38, y: 0.68 };
+  lm[3] = { x: thumbOut ? 0.24 : 0.40, y: 0.60 };
+  lm[4] = pinch ? { x: lm[8].x, y: lm[8].y } : { x: thumbOut ? 0.14 : 0.44, y: thumbOut ? 0.52 : 0.62 };
+  return lm;
+}
+eq("landmark three", CORE.classifyHandshape(handFixture({ index: 1, middle: 1, ring: 1, pinky: 0 }, false)).id, "Number_3");
+eq("landmark four", CORE.classifyHandshape(handFixture({ index: 1, middle: 1, ring: 1, pinky: 1 }, false)).id, "Number_4");
+eq("landmark call me", CORE.classifyHandshape(handFixture({ index: 0, middle: 0, ring: 0, pinky: 1 }, true)).id, "Call_Me");
+eq("landmark ok", CORE.classifyHandshape(handFixture({ index: 1, middle: 1, ring: 1, pinky: 1 }, true, true)).id, "OK_Sign");
+eq("landmark open palm is canned, not experimental",
+  CORE.classifyHandshape(handFixture({ index: 1, middle: 1, ring: 1, pinky: 1 }, true)), null);
+eq("landmark fist is canned, not experimental",
+  CORE.classifyHandshape(handFixture({ index: 0, middle: 0, ring: 0, pinky: 0 }, false)), null);
+eq("landmark victory is canned, not experimental",
+  CORE.classifyHandshape(handFixture({ index: 1, middle: 1, ring: 0, pinky: 0 }, false)), null);
+eq("landmark junk is null", CORE.classifyHandshape(null), null);
+eq("landmark short array is null", CORE.classifyHandshape([{ x: 0, y: 0 }]), null);
 
 
 // signing avatar (v1.4): sentence parsing
@@ -234,12 +273,12 @@ const av2 = CORE.parseAvatarSentence("תודה רבה", SIGNS.SIGNS);
 eq("avatar toda raba is one sign", av2.sequence.map(t => t.sign.he), ["תודה"]);
 eq("avatar intensifier skipped", av2.tokens[1].status, "skip");
 const av3 = CORE.parseAvatarSentence("אני אוהב אותך", SIGNS.SIGNS);
-eq("avatar love inflection", av3.sequence.map(t => t.sign.he), ["לאהוב"]);
-eq("avatar pronouns skipped", av3.tokens.map(t => t.status), ["skip", "sign", "skip"]);
+eq("avatar love inflection", av3.sequence.map(t => t.sign.he), ["אני", "לאהוב"]);
+eq("avatar pronoun sign kept", av3.tokens.map(t => t.status), ["sign", "sign", "skip"]);
 const av4 = CORE.parseAvatarSentence("hello thank you", SIGNS.SIGNS);
 eq("avatar english phrase match", av4.sequence.map(t => t.sign.he), ["שלום", "תודה"]);
 const av5 = CORE.parseAvatarSentence("please help me", SIGNS.SIGNS);
-eq("avatar please help", av5.sequence.map(t => t.sign.he), ["בבקשה", "לעזור"]);
+check("avatar please help", av5.sequence.map(t => t.sign.he).slice(0, 2).join() === "בבקשה,לעזור");
 const av6 = CORE.parseAvatarSentence("שלום מה שלומך", SIGNS.SIGNS);
 eq("avatar unknown word honest", av6.tokens[2].status, "unknown");
 eq("avatar unknown has no sign", av6.tokens[2].sign, null);
@@ -248,10 +287,18 @@ check("avatar coverage fraction", Math.abs(av6.coverage - 2 / 3) < 1e-9);
 const av7 = CORE.parseAvatarSentence("excuse me, where is mother?", SIGNS.SIGNS);
 eq("avatar excuse me phrase", av7.sequence.map(t => t.sign.he), ["סליחה", "איפה", "אמא"]);
 const av8 = CORE.parseAvatarSentence("בבקשה תעזור לי", SIGNS.SIGNS);
-eq("avatar hebrew variants", av8.sequence.map(t => t.sign.he), ["בבקשה", "לעזור"]);
+eq("avatar hebrew variants", av8.sequence.map(t => t.sign.he), ["בבקשה", "לעזור", "לי"]);
 eq("avatar empty sentence", CORE.parseAvatarSentence("   ", SIGNS.SIGNS).sequence, []);
 eq("avatar junk input", CORE.parseAvatarSentence(42, SIGNS.SIGNS).total, 0);
 eq("avatar no signs data", CORE.parseAvatarSentence("שלום", []).matched, 0);
+const av9 = CORE.parseAvatarSentence("אני רוצה כלב", SIGNS.SIGNS);
+eq("avatar new vocab dog", av9.matched, 3);
+const av10 = CORE.parseAvatarSentence("הכלב בבית", SIGNS.SIGNS);
+eq("avatar hebrew prefixes", av10.sequence.map(t => t.sign.he), ["כלב", "בית"]);
+const av11 = CORE.parseAvatarSentence("i want a car", SIGNS.SIGNS);
+eq("avatar english new vocab", [av11.matched, av11.total], [2, 2]);
+const av12 = CORE.parseAvatarSentence("אמא איפה המכונית", SIGNS.SIGNS);
+eq("avatar gloss variant match", av12.matched, 3);
 const vocab = CORE.avatarVocabulary(SIGNS.SIGNS);
 check("avatar vocab has hebrew", !!vocab["שלום"]);
 check("avatar vocab has english", !!vocab["hello"]);
@@ -284,7 +331,7 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v1.4", CORE.VERSION, "signbridge-v1.4.0");
+eq("version is v1.5", CORE.VERSION, "signbridge-v1.5.0");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

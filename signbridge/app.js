@@ -1,8 +1,9 @@
 "use strict";
-/* SignBridge v1.4.0 — text/speech/captions bridge, camera with real
-   on-device recognition of 7 basic hand gestures (MediaPipe
-   GestureRecognizer), sign photos/clips, and real ISL signs from
-   ISL-LEX with source videos. Full ISL sentences are not recognised. */
+/* SignBridge v1.5.0 — text/speech/captions bridge, camera with real
+   on-device recognition of 11 hand gestures (7 MediaPipe canned
+   gestures + 4 experimental landmark handshapes), sign photos/clips,
+   and 962 real ISL signs from ISL-LEX with source videos. Full ISL
+   sentences are not recognised. */
 var DATA = window.SignBridgeData;
 var SIGNS = window.SignBridgeSigns;
 var CORE = window.SignBridgeCore;
@@ -27,7 +28,7 @@ var STR = {
     contactPhone: "טלפון של איש הקשר", note: "הערה חשובה (למשל אלרגיה)",
     save: "שמור", storedLocally: "הפרטים נשמרים רק במכשיר הזה.",
     honestTitle: "בכנות, מה האפליקציה עושה",
-    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 7 מחוות יד בסיסיות במכשיר עצמו, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 40 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
+    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 11 מחוות יד במכשיר עצמו, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 962 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
     cameraIntro: "הפעילו זיהוי סימנים, הראו יד למצלמה, והמילה תופיע ותיאמר בקול.",
     guideLabel: "פנים וידיים בתוך המסגרת",
     cameraOff: "המצלמה כבויה",
@@ -44,7 +45,7 @@ var STR = {
     tipStill: "החזיקו את הטלפון יציב, או הניחו אותו על שולחן.",
     tipSlow: "סמנו לאט וברור. סרטון של עד 10 שניות מספיק למשפט.",
     gestureTitle: "זיהוי סימנים",
-    gestureIntro: "המצלמה מזהה 7 מחוות יד במכשיר עצמו. החזיקו מחווה חצי שנייה — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
+    gestureIntro: "המצלמה מזהה 11 מחוות יד במכשיר עצמו (7 מהמודל ועוד 4 ניסיוניות). החזיקו מחווה חצי שנייה — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
     gestureOn: "הפעל זיהוי סימנים", gestureOff: "עצור זיהוי",
     gestureMute: "בלי קול (רק להציג)",
     gestureLoading: "טוען את מודל הזיהוי... בפעם הראשונה זה יכול לקחת כמה שניות.",
@@ -53,8 +54,8 @@ var STR = {
     gestureHold: "מחזיקים...",
     gestureConfirmed: "זוהה ונוסף לשיחה:",
     gestureLoadFailed: "מודל הזיהוי לא נטען. בדקו חיבור לאינטרנט ונסו שוב. שאר האפליקציה עובדת כרגיל.",
-    gestureGuideTitle: "נסו את 7 המחוות",
-    gestureHonest: "אלה 7 מחוות יד בסיסיות. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.",
+    gestureGuideTitle: "נסו את 11 המחוות",
+    gestureHonest: "אלה 11 מחוות יד בסיסיות, 4 מהן ניסיוניות. מאגר הסימנים ללמידה ולאווטאר גדל ל-962 סימנים, אבל זיהוי מהמצלמה עדיין לא מבין את כולם. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.",
     gestureConfidence: "ביטחון",
     navCamera: "מצלמה",
     startCamera: "הפעל מצלמה", stopCamera: "עצור מצלמה",
@@ -88,12 +89,12 @@ var STR = {
     whoDeaf: "אני", whoHearing: "הצד השני",
     deletePhrase: "מחק משפט", noResults: "לא נמצאו משפטים.",
     signsTitle: "סימנים בשפת הסימנים הישראלית",
-    signsIntro: "40 סימנים של יום־יום. בכל כרטיס: איך עושים את הסימן, וקישור לסרטון אמיתי. התיאור הוא סיכום קצר — צפו בסרטון כדי ללמוד נכון.",
+    signsIntro: "962 סימנים בשפת הסימנים הישראלית. חפשו מילה או בחרו קטגוריה. בכל כרטיס: איך עושים את הסימן, וקישור לסרטון אמיתי. התיאור הוא סיכום קצר — צפו בסרטון כדי ללמוד נכון.",
     searchSigns: "חפשו סימן...",
     signsSource: "מקור הסימנים והסרטונים: ISL-LEX, אוניברסיטת חיפה (CC BY-NC 4.0). הסרטונים נפתחים באתר המקור.",
     watchSign: "צפו בסימן", practiseCamera: "תרגלו עם המצלמה",
     islBadge: "שס״י · ISL", aslBadge: "ASL",
-    noSigns: "לא נמצאו סימנים.",
+    noSigns: "לא נמצאו סימנים.", signsShown: "מוצגים", signsOf: "מתוך", showMoreSigns: "הצג עוד סימנים",
     practiceTitle: "תרגול סימנים",
     practiceIntro: "קראו את התיאור ובחרו את המילה הנכונה. או נסו לסמן בעצמכם ואז גלו.",
     practiceScore: "נקודות", practiceStreak: "רצף", practiceBest: "שיא",
@@ -116,14 +117,14 @@ var STR = {
     avatarQuick: "נסו משפט",
     avatarNoSign: "אין סימן עדיין",
     avatarCoverage: "מילים עם סימן:",
-    avatarUnknownNote: "למילים באדום אין עדיין סימן במאגר של 40 הסימנים. האווטאר מדלג עליהן.",
+    avatarUnknownNote: "למילים באדום אין עדיין סימן במאגר של 962 הסימנים. האווטאר מדלג עליהן.",
     avatarEmpty: "כתבו או אמרו משפט, והאווטאר יסמן אותו.",
     avatarListening: "מקשיב... דברו עכשיו",
     avatarMicUnsupported: "הדפדפן הזה לא תומך בהקשבה למיקרופון. הקלידו את המשפט במקום.",
     avatarMicDenied: "אין הרשאה למיקרופון. הקלידו את המשפט במקום.",
     avatarMicError: "ההקשבה נכשלה. נסו שוב או הקלידו.",
     watchRealSign: "צפו בסימן האמיתי",
-    avatarHonest: "אווטאר מסוגנן לתרגול ולמידה, לפי 40 סימנים מ-ISL-LEX. הסימון האמיתי הוא הסרטון, או אדם חירש."
+    avatarHonest: "אווטאר מסוגנן לתרגול ולמידה, לפי 962 סימנים מ-ISL-LEX. הסימון האמיתי הוא הסרטון, או אדם חירש."
   },
   en: {
     tagline: "A bridge between deaf and hearing people",
@@ -144,7 +145,7 @@ var STR = {
     contactPhone: "Contact phone", note: "Important note (e.g. allergy)",
     save: "Save", storedLocally: "Details are stored only on this device.",
     honestTitle: "Honestly, what this app does",
-    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera recognises 7 basic hand gestures on the device itself, and the avatar translates speech and text into signs from the 40-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
+    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera recognises 11 hand gestures on the device itself, and the avatar translates speech and text into signs from the 962-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
     cameraIntro: "Turn on sign recognition, show a hand to the camera, and the word appears and speaks aloud.",
     guideLabel: "Face and hands inside the frame",
     cameraOff: "Camera is off",
@@ -161,7 +162,7 @@ var STR = {
     tipStill: "Hold the phone steady, or rest it on a table.",
     tipSlow: "Sign slowly and clearly. A clip of up to 10 seconds fits a sentence.",
     gestureTitle: "Sign recognition",
-    gestureIntro: "The camera recognises 7 hand gestures on the device itself. Hold a gesture for half a second — the word shows huge, speaks aloud and joins the conversation.",
+    gestureIntro: "The camera recognises 11 hand gestures on the device itself (7 from the model, 4 experimental). Hold a gesture for half a second — the word shows huge, speaks aloud and joins the conversation.",
     gestureOn: "Turn on sign recognition", gestureOff: "Stop recognition",
     gestureMute: "No voice (show only)",
     gestureLoading: "Loading the recognition model... first time can take a few seconds.",
@@ -170,8 +171,8 @@ var STR = {
     gestureHold: "Hold it...",
     gestureConfirmed: "Recognised and added to the conversation:",
     gestureLoadFailed: "The recognition model did not load. Check your internet connection and try again. The rest of the app works as usual.",
-    gestureGuideTitle: "Try the 7 gestures",
-    gestureHonest: "These are 7 basic hand gestures. Full Israeli Sign Language sentences still need a trained ISL model. The model loads from the internet the first time; the video itself never leaves the device.",
+    gestureGuideTitle: "Try the 11 gestures",
+    gestureHonest: "These are 11 basic hand gestures, 4 of them experimental. The learn/avatar vocabulary grew to 962 signs, but camera recognition does not understand them all yet. Full Israeli Sign Language sentences still need a trained ISL model. The model loads from the internet the first time; the video itself never leaves the device.",
     gestureConfidence: "confidence",
     navCamera: "Camera",
     startCamera: "Start camera", stopCamera: "Stop camera",
@@ -205,12 +206,12 @@ var STR = {
     whoDeaf: "Me", whoHearing: "Other side",
     deletePhrase: "Delete phrase", noResults: "No phrases found.",
     signsTitle: "Signs in Israeli Sign Language",
-    signsIntro: "40 everyday signs. Each card: how to make the sign, and a link to a real video. The description is a short summary — watch the video to learn it properly.",
+    signsIntro: "962 signs in Israeli Sign Language. Search a word or pick a category. Each card: how to make the sign, and a link to a real video. The description is a short summary — watch the video to learn it properly.",
     searchSigns: "Search signs...",
     signsSource: "Signs and videos source: ISL-LEX, University of Haifa (CC BY-NC 4.0). Videos open on the source site.",
     watchSign: "Watch the sign", practiseCamera: "Practise with camera",
     islBadge: "ISL", aslBadge: "ASL",
-    noSigns: "No signs found.",
+    noSigns: "No signs found.", signsShown: "Showing", signsOf: "of", showMoreSigns: "Show more signs",
     practiceTitle: "Sign practice",
     practiceIntro: "Read the description and pick the right word. Or try signing it yourself, then reveal.",
     practiceScore: "Score", practiceStreak: "Streak", practiceBest: "Best",
@@ -233,14 +234,14 @@ var STR = {
     avatarQuick: "Try a sentence",
     avatarNoSign: "No sign yet",
     avatarCoverage: "Words with a sign:",
-    avatarUnknownNote: "Red words have no sign yet in the 40-sign vocabulary. The avatar skips them.",
+    avatarUnknownNote: "Red words have no sign yet in the 962-sign vocabulary. The avatar skips them.",
     avatarEmpty: "Type or say a sentence and the avatar will sign it.",
     avatarListening: "Listening... speak now",
     avatarMicUnsupported: "This browser cannot listen to the microphone. Type the sentence instead.",
     avatarMicDenied: "Microphone permission denied. Type the sentence instead.",
     avatarMicError: "Listening failed. Try again or type.",
     watchRealSign: "Watch the real sign",
-    avatarHonest: "A stylised avatar for practice and learning, from 40 ISL-LEX signs. Real signing is the video, or a deaf person."
+    avatarHonest: "A stylised avatar for practice and learning, from 962 ISL-LEX signs. Real signing is the video, or a deaf person."
   }
 };
 
@@ -286,7 +287,7 @@ var state = {
   captions: [],
   bigText: "", bigLang: "he",
   listening: false,
-  signCategory: "greetings",
+  signCategory: "all", signLimit: 60,
   practice: CORE.sanitizePractice(store.get("signPractice", {})),
   practiceMode: "quiz",
   quiz: null, quizAnswered: false, flashSign: null, flashRevealed: false,
@@ -524,6 +525,7 @@ function renderSignCategories() {
   document.querySelectorAll("[data-signcat]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       state.signCategory = btn.getAttribute("data-signcat");
+      state.signLimit = 60;
       renderSignCategories(); renderSigns();
     });
   });
@@ -535,7 +537,11 @@ function renderSigns() {
     $("signList").innerHTML = '<p class="muted">' + esc(t("noSigns")) + "</p>";
     return;
   }
-  $("signList").innerHTML = list.map(function (sign) {
+  /* 962 signs: render in pages so an iPhone never builds 962 cards. */
+  var shown = list.slice(0, state.signLimit || 60);
+  var countHtml = '<p class="muted sign-count">' + esc(t("signsShown")) + " " + shown.length +
+    " " + esc(t("signsOf")) + " " + list.length + "</p>";
+  $("signList").innerHTML = countHtml + shown.map(function (sign) {
     var badge = sign.lang === "ISL" ? t("islBadge") : t("aslBadge");
     return '<article class="sign-card">' +
       '<div class="sign-head"><span class="sign-word">' + esc(signWord(sign)) + "</span>" +
@@ -546,7 +552,14 @@ function renderSigns() {
       '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(sign.video) + '">' + esc(t("watchSign")) + "</a>" +
       '<button type="button" class="btn" data-practise="' + esc(sign.id) + '">' + esc(t("practiseCamera")) + "</button>" +
       "</div></article>";
-  }).join("");
+  }).join("") + (list.length > shown.length
+    ? '<button type="button" class="btn primary big" id="signMoreBtn">' + esc(t("showMoreSigns")) +
+      " (" + (list.length - shown.length) + ")</button>" : "");
+  var moreBtn = $("signMoreBtn");
+  if (moreBtn) moreBtn.addEventListener("click", function () {
+    state.signLimit = (state.signLimit || 60) + 60;
+    renderSigns();
+  });
   document.querySelectorAll("[data-practise]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       var sign = SIGNS.SIGNS.filter(function (s) { return s.id === btn.getAttribute("data-practise"); })[0];
@@ -707,7 +720,7 @@ function toggleMic() {
 
 /* ---------- camera ----------
    Framing, sign photos, short sign clips, movement flash, and real
-   on-device recognition of 7 basic hand gestures (below).
+   on-device recognition of 11 hand gestures (below).
    Video never leaves the device. */
 function setCamStatus(key) {
   state.camera.statusKey = key || "";
@@ -786,7 +799,7 @@ function startMotionWatch() {
 }
 
 /* ---------- gesture recognition (v1.3) ----------
-   Real on-device recognition of 7 basic hand gestures with Google's
+   Real on-device recognition of 11 hand gestures with Google's
    MediaPipe GestureRecognizer (WASM + model loaded from CDN on first
    use; inference runs on this device, video never leaves it).
    This is NOT full Israeli Sign Language recognition. */
@@ -963,7 +976,13 @@ function gestureLoop() {
     return;
   }
   var picked = CORE.pickGesture(result && result.gestures);
-  drawLandmarks(result && result.landmarks && result.landmarks[0]);
+  var landmarks = result && result.landmarks && result.landmarks[0];
+  /* Experimental landmark handshapes (three, four, OK, call-me):
+     distinct patterns the canned model does not cover. They win over
+     a canned guess because the finger pattern is exact. */
+  var experimental = CORE.classifyHandshape(landmarks);
+  if (experimental) picked = experimental;
+  drawLandmarks(landmarks);
   var step = CORE.nextGestureState(g.stabilizer, picked ? picked.id : null, Date.now());
   g.stabilizer = step.state;
   g.currentId = picked ? picked.id : null;
@@ -1195,12 +1214,12 @@ function shareFile(blob, filename, fallbackKey) {
 
 /* ---------- signing avatar (v1.4): speech/text -> ISL signs ----------
    The opposite direction: talk or type, the avatar performs the
-   sentence sign by sign from the 40 verified ISL signs. Poses come
+   sentence sign by sign from the 962 verified ISL signs. Poses come
    from each sign's ISL-LEX phonology summary via CORE.avatarKeyframes.
    Stylised approximation for learning; the reference video is real. */
 var AVATAR_QUICK = {
-  he: ["שלום, תודה רבה", "אני אוהב אותך", "בבקשה תעזור לי", "אני רעב", "אמא, איפה המים", "ללמוד לסמן"],
-  en: ["Hello, thank you", "I love you", "Please help me", "I am hungry", "Mother, where is water", "Learn to sign"]
+  he: ["שלום, תודה רבה", "אני אוהב אותך", "בבקשה תעזור לי", "אני רעב", "אמא, איפה המים", "ללמוד לסמן", "אני רוצה כלב", "הכלב בבית"],
+  en: ["Hello, thank you", "I love you", "Please help me", "I am hungry", "Mother, where is water", "Learn to sign", "I want a dog", "The dog is at home"]
 };
 var avatarRecognition = null;
 
@@ -1627,7 +1646,7 @@ $("flashToggle").addEventListener("change", function () {
   $("emergencyCard").classList.toggle("flashing", $("flashToggle").checked);
 });
 $("learnSearch").addEventListener("input", renderLearn);
-$("signSearch").addEventListener("input", renderSigns);
+$("signSearch").addEventListener("input", function () { state.signLimit = 60; renderSigns(); });
 
 $("camStartStop").addEventListener("click", function () {
   if (state.camera.stream) stopCamera("cameraStopped");

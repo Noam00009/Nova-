@@ -240,7 +240,10 @@ textarea:focus,input:focus{outline:3px solid #ffd166; border-color:var(--navy)}
 }
 
 /* Signs (ISL) */
-.sign-cats{grid-template-columns:1fr 1fr 1fr}
+.sign-cats{display:flex;overflow-x:auto;gap:8px;padding:2px 2px 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.sign-cats::-webkit-scrollbar{display:none}
+.sign-cats .cat-btn{flex:0 0 auto;white-space:nowrap}
+.sign-count{margin:4px 0 8px;font-weight:700}
 .sign-card{border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;background:var(--card)}
 .sign-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .sign-word{font-size:26px;font-weight:800;color:var(--navy)}

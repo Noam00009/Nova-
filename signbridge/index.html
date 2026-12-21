@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- signbridge-v1.4.0 -->
+<!-- signbridge-v1.5.0 -->
 <header class="topbar">
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -164,7 +164,7 @@
 
     <div class="card gesture-card" id="gestureCard">
       <h2 data-i18n="gestureTitle">זיהוי סימנים</h2>
-      <p class="muted" data-i18n="gestureIntro">המצלמה מזהה 7 מחוות יד במכשיר עצמו. החזיקו מחווה חצי שנייה — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.</p>
+      <p class="muted" data-i18n="gestureIntro">המצלמה מזהה 11 מחוות יד במכשיר עצמו (7 מהמודל ועוד 4 ניסיוניות). החזיקו מחווה חצי שנייה — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.</p>
       <label class="flash-toggle"><input type="checkbox" id="gestureMute"> <span data-i18n="gestureMute">בלי קול (רק להציג)</span></label>
       <div id="gestureResult" class="gesture-result" aria-live="polite">
         <div id="gestureWord" class="gesture-word"></div>
@@ -175,7 +175,7 @@
       <button id="gestureRetry" class="btn big" type="button" hidden data-i18n="tryAgain">נסו שוב</button>
       <h3 class="gesture-guide-title" data-i18n="gestureGuideTitle">נסו את 7 המחוות</h3>
       <div id="gestureGuide" class="gesture-guide"></div>
-      <p class="muted gesture-honest" data-i18n="gestureHonest">אלה 7 מחוות יד בסיסיות. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.</p>
+      <p class="muted gesture-honest" data-i18n="gestureHonest">אלה 11 מחוות יד בסיסיות, 4 מהן ניסיוניות. מאגר הסימנים ללמידה ולאווטאר גדל ל-962 סימנים, אבל זיהוי מהמצלמה עדיין לא מבין את כולם. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.</p>
     </div>
 
     <div class="card" id="photoCard" hidden>
@@ -230,7 +230,7 @@
         <button id="avatarSpeed" class="btn square" type="button"></button>
       </div>
       <p class="muted avatar-real"><a id="avatarVideo" href="#" target="_blank" rel="noopener" hidden data-i18n="watchRealSign">צפו בסימן האמיתי</a>
-      <span data-i18n="avatarHonest">אווטאר מסוגנן לתרגול ולמידה, לפי 40 סימנים מ-ISL-LEX. הסימון האמיתי הוא הסרטון, או אדם חירש.</span></p>
+      <span data-i18n="avatarHonest">אווטאר מסוגנן לתרגול ולמידה, לפי 962 סימנים מ-ISL-LEX. הסימון האמיתי הוא הסרטון, או אדם חירש.</span></p>
       <div class="row">
         <input id="avatarText" type="text" maxlength="300" data-i18n-ph="avatarPlaceholder" placeholder="כתבו משפט, למשל: שלום תודה">
       </div>
@@ -245,7 +245,7 @@
 
     <div class="card">
       <h2 data-i18n="signsTitle">סימנים בשפת הסימנים הישראלית</h2>
-      <p class="muted" data-i18n="signsIntro">40 סימנים של יום־יום. בכל כרטיס: איך עושים את הסימן, וקישור לסרטון אמיתי. התיאור הוא סיכום קצר — צפו בסרטון כדי ללמוד נכון.</p>
+      <p class="muted" data-i18n="signsIntro">962 סימנים בשפת הסימנים הישראלית. חפשו מילה או בחרו קטגוריה. בכל כרטיס: איך עושים את הסימן, וקישור לסרטון אמיתי. התיאור הוא סיכום קצר — צפו בסרטון כדי ללמוד נכון.</p>
       <input id="signSearch" type="search" data-i18n-ph="searchSigns" placeholder="חפשו סימן...">
       <div id="signCategoryRow" class="category-row sign-cats"></div>
       <div id="signList"></div>
@@ -259,7 +259,7 @@
     </div>
     <div class="card honest">
       <h2 data-i18n="honestTitle">בכנות, מה האפליקציה עושה</h2>
-      <p data-i18n="honestBody">זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 7 מחוות יד בסיסיות במכשיר עצמו; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.</p>
+      <p data-i18n="honestBody">זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 11 מחוות יד במכשיר עצמו; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.</p>
     </div>
     <div class="card">
       <h2 data-i18n="commonPhrases">משפטים נפוצים</h2>
