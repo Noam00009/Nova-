@@ -77,7 +77,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.7.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.8.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -332,7 +332,7 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v1.7.0", CORE.VERSION, "signbridge-v1.7.0");
+eq("version is v1.8.0", CORE.VERSION, "signbridge-v1.8.0");
 
 // v1.6: library tab, robot avatar, modern black design (static checks)
 const indexHtml = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -462,7 +462,164 @@ check("hand count badge exists", indexHtml.includes('id="handCountBadge"'));
 check("teach templates stored in IndexedDB", appJs.includes("indexedDB.open") && appJs.includes("signbridge-teach"));
 check("library card can teach sign", appJs.includes("data-teach-sign"));
 check("both hands drawn", appJs.includes("list.slice(0, 2).forEach"));
-check("version v1.7.0 in index", indexHtml.includes("signbridge-v1.7.0"));
+check("version v1.7.0 in index", indexHtml.includes("signbridge-v1.8.0"));
+
+
+// dynamic two-hand motion gestures (v1.8): trajectory detectors with
+// synthetic landmark-path fixtures, positives and near-miss negatives.
+eq("12 dynamic gestures", CORE.DYNAMIC_GESTURES.length, 12);
+eq("23 built-in gestures total", CORE.BUILTIN_GESTURE_COUNT, 23);
+check("dynamic gestures labelled", CORE.DYNAMIC_GESTURES.every(g =>
+  g.dynamic && g.he && g.en && g.meaningHe && g.meaningEn && g.howHe && g.howEn));
+check("most dynamic gestures need two hands",
+  CORE.DYNAMIC_GESTURES.filter(g => g.twoHands).length >= 10);
+check("dynamic ids unique and distinct from static",
+  new Set([...CORE.GESTURES, ...CORE.DYNAMIC_GESTURES].map(g => g.id)).size === 23);
+eq("gestureInfo resolves dynamic", CORE.gestureInfo("Motion_Clap").he, "מחיאת כפיים");
+eq("dynamicGestureInfo rejects static", CORE.dynamicGestureInfo("Thumb_Up"), null);
+
+const mHand = (x, y, open = true, size = 0.12) => ({ x, y, open, size });
+const mSeq = (n, fn, dt = 100) => Array.from({ length: n }, (_, i) =>
+  ({ t: i * dt, hands: fn(i / (n - 1), i) }));
+const dynId = frames => { const r = CORE.detectMotionGesture(frames); return r && r.id; };
+
+// positives: one trajectory per detector
+eq("clap detected", dynId(mSeq(21, t => {
+  const d = 0.38 - 0.26 * Math.abs(Math.sin(t * Math.PI * 2));
+  return [mHand(0.5 - d / 2, 0.5), mHand(0.5 + d / 2, 0.5)];
+})), "Motion_Clap");
+eq("wave detected", dynId(mSeq(21, t => [mHand(0.5 + 0.18 * Math.sin(t * Math.PI * 4), 0.35)])), "Motion_Wave");
+eq("come here detected", dynId(mSeq(21, t =>
+  [mHand(0.5, 0.55, true, 0.10 + 0.07 * Math.abs(Math.sin(t * Math.PI * 2)))])), "Motion_Come");
+eq("stop push detected", dynId(mSeq(21, t =>
+  [mHand(0.35, 0.5, true, 0.08 + 0.07 * t), mHand(0.65, 0.5, true, 0.08 + 0.07 * t)])), "Motion_StopPush");
+eq("hands up detected", dynId(mSeq(16, t =>
+  [mHand(0.35, 0.75 - 0.5 * t), mHand(0.65, 0.75 - 0.5 * t)])), "Motion_HandsUp");
+eq("hands down detected", dynId(mSeq(16, t =>
+  [mHand(0.35, 0.25 + 0.5 * t), mHand(0.65, 0.25 + 0.5 * t)])), "Motion_HandsDown");
+eq("yes bob detected", dynId(mSeq(21, t => {
+  const y = 0.5 + 0.09 * Math.sin(t * Math.PI * 4);
+  return [mHand(0.38, y), mHand(0.62, y)];
+})), "Motion_YesBob");
+eq("no shake detected", dynId(mSeq(21, t => {
+  const x = 0.5 + 0.12 * Math.sin(t * Math.PI * 4);
+  return [mHand(x - 0.12, 0.5), mHand(x + 0.12, 0.5)];
+})), "Motion_NoShake");
+eq("hug detected", dynId(mSeq(16, t =>
+  [mHand(0.15 + 0.32 * t, 0.45), mHand(0.85 - 0.32 * t, 0.45)])), "Motion_Hug");
+eq("big detected", dynId(mSeq(16, t =>
+  [mHand(0.42 - 0.3 * t, 0.5), mHand(0.58 + 0.3 * t, 0.5)])), "Motion_Big");
+eq("small detected", dynId(mSeq(16, t =>
+  [mHand(0.18 + 0.17 * t, 0.55), mHand(0.82 - 0.17 * t, 0.55)])), "Motion_Small");
+eq("circle detected", dynId(mSeq(25, t => {
+  const a = t * Math.PI * 2;
+  return [mHand(0.5 + 0.16 * Math.cos(a), 0.5 + 0.16 * Math.sin(a)),
+          mHand(0.5 - 0.16 * Math.cos(a), 0.5 - 0.16 * Math.sin(a))];
+})), "Motion_Circle");
+eq("circle reverse direction detected", dynId(mSeq(25, t => {
+  const a = -t * Math.PI * 2;
+  return [mHand(0.5 + 0.16 * Math.cos(a), 0.5 + 0.16 * Math.sin(a)),
+          mHand(0.5 - 0.16 * Math.cos(a), 0.5 - 0.16 * Math.sin(a))];
+})), "Motion_Circle");
+check("dynamic scores are sane", (() => {
+  const r = CORE.detectMotionGesture(mSeq(21, t => {
+    const d = 0.38 - 0.26 * Math.abs(Math.sin(t * Math.PI * 2));
+    return [mHand(0.5 - d / 2, 0.5), mHand(0.5 + d / 2, 0.5)];
+  }));
+  return r && r.score >= 0.55 && r.score <= 0.95 && r.hands === 2;
+})());
+
+// negatives: static, one hand where two are needed, wrong pattern
+eq("static two hands is not motion", dynId(mSeq(21, () => [mHand(0.35, 0.5), mHand(0.65, 0.5)])), null);
+eq("static one open palm is not motion", dynId(mSeq(21, () => [mHand(0.5, 0.4)])), null);
+eq("one hand up is not hands-up", dynId(mSeq(16, t => [mHand(0.5, 0.75 - 0.5 * t)])), null);
+eq("one hand moving in-out is not clap", dynId(mSeq(21, t =>
+  [mHand(0.5 + 0.15 * Math.sin(t * Math.PI * 4), 0.5)])), "Motion_Wave");
+eq("single sweep is not wave (no reversal)", dynId(mSeq(16, t => [mHand(0.3 + 0.4 * t, 0.35)])), null);
+eq("closed fist waving is not wave", dynId(mSeq(21, t =>
+  [mHand(0.5 + 0.18 * Math.sin(t * Math.PI * 4), 0.35, false)])), null);
+eq("hands meeting once is not clap", dynId(mSeq(16, t =>
+  [mHand(0.2 + 0.26 * t, 0.5), mHand(0.8 - 0.26 * t, 0.5)])), "Motion_Hug");
+eq("small jitter is not motion", dynId(mSeq(21, t =>
+  [mHand(0.35 + 0.01 * Math.sin(t * 40), 0.5), mHand(0.65, 0.5 + 0.01 * Math.cos(t * 40))])), null);
+eq("too short window is not motion", dynId(mSeq(5, t =>
+  [mHand(0.35, 0.75 - 0.5 * t), mHand(0.65, 0.75 - 0.5 * t)])), null);
+eq("empty frames is not motion", dynId([]), null);
+eq("junk frames is not motion", dynId([{ t: "x" }, null, 42]), null);
+// both hands waving together is a shake, not a one-hand wave
+eq("both hands side to side is no-shake not wave", dynId(mSeq(21, t => {
+  const x = 0.5 + 0.12 * Math.sin(t * Math.PI * 4);
+  return [mHand(x - 0.12, 0.5), mHand(x + 0.12, 0.5)];
+})), "Motion_NoShake");
+
+// motion frame extraction + live motion level
+const lmHand = (wx, wy) => Array.from({ length: 21 }, (_, i) =>
+  ({ x: wx + (i % 5) * 0.01, y: wy - Math.floor(i / 5) * 0.02 }));
+const mf = CORE.motionFrame([lmHand(0.3, 0.6), lmHand(0.7, 0.6)], { mirrored: true, at: 123 });
+eq("motionFrame keeps two hands", mf.hands.length, 2);
+eq("motionFrame timestamp", mf.t, 123);
+check("motionFrame mirror-corrects x", mf.hands[0].x > 0.6 && mf.hands[1].x < 0.4);
+check("motionFrame size positive", mf.hands.every(h => h.size > 0));
+eq("motionFrame junk hands dropped", CORE.motionFrame([null, [{ x: 1 }]], {}).hands.length, 0);
+check("handMotionLevel moving > static",
+  CORE.handMotionLevel(mSeq(21, t => [mHand(0.3 + 0.4 * t, 0.5)])) >
+  CORE.handMotionLevel(mSeq(21, () => [mHand(0.5, 0.5)])) + 0.02);
+eq("handMotionLevel static is zero", CORE.handMotionLevel(mSeq(21, () => [mHand(0.5, 0.5)])), 0);
+eq("countReversals counts direction changes",
+  CORE.countReversals([0, 1, 2, 1, 0, 1, 2], 0.5), 2);
+eq("countReversals ignores jitter", CORE.countReversals([0, 0.1, 0, 0.1, 0], 0.5), 0);
+
+// motion confirm guard: fires once, locked until it disappears
+let ms = { lockedId: null, lockedAt: 0 };
+let mstep = CORE.nextMotionState(ms, "Motion_Clap", 1000); ms = mstep.state;
+check("motion confirms first time", mstep.confirmed);
+mstep = CORE.nextMotionState(ms, "Motion_Clap", 1500); ms = mstep.state;
+check("motion does not re-confirm while held in window", !mstep.confirmed);
+mstep = CORE.nextMotionState(ms, null, 1600); ms = mstep.state;
+mstep = CORE.nextMotionState(ms, "Motion_Clap", 1700); ms = mstep.state;
+check("motion confirms again after disappearing", mstep.confirmed);
+mstep = CORE.nextMotionState(ms, "Motion_Clap", 1700 + 2700);
+check("motion confirms again after cooldown", mstep.confirmed);
+
+// priority: taught > dynamic > static (still) > unsure; moving suppresses static
+eq("priority trained wins", CORE.recognitionPriority(
+  { trainedAccepted: true, dynamic: true, staticGesture: true, moving: true }), "trained");
+eq("priority dynamic beats static mid-motion", CORE.recognitionPriority(
+  { dynamic: true, staticGesture: true, moving: true }), "dynamic");
+eq("priority static when still", CORE.recognitionPriority(
+  { staticGesture: true, moving: false }), "static");
+eq("priority moving suppresses static", CORE.recognitionPriority(
+  { staticGesture: true, moving: true }), "moving");
+eq("priority unsure shown not guessed", CORE.recognitionPriority(
+  { trainedUnsure: true, staticGesture: true, moving: true }), "unsure");
+eq("priority nothing", CORE.recognitionPriority({}), null);
+
+// teach capture durations + two-hand quality gate
+eq("teach capture short", CORE.teachCaptureMs(2200), 2200);
+eq("teach capture long for motion signs", CORE.teachCaptureMs(3500), 3500);
+eq("teach capture junk falls back", CORE.teachCaptureMs("banana"), 2200);
+eq("teach capture string value", CORE.teachCaptureMs("3500"), 3500);
+check("teach quality ok one-hand sign",
+  CORE.teachQualityOk({ quality: 0.9, frames: 20, needsTwoHands: false, twoHandFraction: 0 }));
+check("teach quality ok two-hand sign with two hands",
+  CORE.teachQualityOk({ quality: 0.9, frames: 20, needsTwoHands: true, twoHandFraction: 0.8 }));
+check("teach quality rejects two-hand sign seen with one hand",
+  !CORE.teachQualityOk({ quality: 0.9, frames: 20, needsTwoHands: true, twoHandFraction: 0.2 }));
+check("teach quality rejects low visibility",
+  !CORE.teachQualityOk({ quality: 0.4, frames: 20, needsTwoHands: false, twoHandFraction: 1 }));
+check("teach quality rejects too few frames",
+  !CORE.teachQualityOk({ quality: 1, frames: 4, needsTwoHands: false, twoHandFraction: 1 }));
+
+// v1.8 static checks: motion UI wired
+check("motion live badge exists", indexHtml.includes('id="motionLiveBadge"'));
+check("teach duration selector exists", indexHtml.includes('id="teachDuration"') &&
+  indexHtml.includes('value="3500"'));
+check("dynamic guide group wired", appJs.includes("dynamicGuideTitle") &&
+  appJs.includes("CORE.DYNAMIC_GESTURES"));
+check("motion detector wired in loop", appJs.includes("CORE.detectMotionGesture(g.motionBuffer)"));
+check("priority wired in loop", appJs.includes("CORE.recognitionPriority"));
+check("version v1.8.0 in index", indexHtml.includes("signbridge-v1.8.0"));
+check("23 gestures in copy", appJs.includes("23 מחוות") && appJs.includes("23 built-in"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

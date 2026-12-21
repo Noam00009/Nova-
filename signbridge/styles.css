@@ -403,3 +403,17 @@ a{color:#7dd3fc}
 .teach-trained-row .sign-sub{margin-inline-end:auto}
 .teach-trained-row .btn{flex:1 1 40%;min-height:48px}
 .teach-selected .row .btn{font-size:17px;line-height:1.25}
+
+/* dynamic two-hand motion gestures (v1.8) */
+.motion-live-badge{
+  position:absolute;top:58px;left:50%;transform:translateX(-50%);
+  background:rgba(2,6,23,.88);color:#fde68a;border:2px solid rgba(251,191,36,.8);
+  font-size:15px;font-weight:900;padding:5px 14px;border-radius:999px;white-space:nowrap;
+  box-shadow:0 0 18px rgba(251,191,36,.3);
+}
+.motion-live-badge[hidden]{display:none}
+.gesture-guide-group{grid-column:1/-1;font-size:16px;font-weight:900;color:#a5f3fc;margin:8px 0 0}
+.teach-duration select{
+  width:100%;min-height:52px;font-size:17px;font-weight:700;color:#fff;
+  background:#0b1220;border:2px solid #263650;border-radius:14px;padding:10px 12px;
+}

@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.7.0";
+  var VERSION = "signbridge-v1.8.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -205,7 +205,7 @@
 
   /* ---------- camera (v1.1) + gesture recognition (v1.3) ----------
      Framing, photo capture, short sign clips, movement detection, and
-     real on-device recognition of 11 hand gestures (MediaPipe
+     real on-device recognition of 11 static hand gestures (MediaPipe
      GestureRecognizer). That is NOT full sign-language recognition:
      Israeli Sign Language sentences still need a trained ISL model. */
 
@@ -348,7 +348,7 @@
 
   function gestureInfo(id) {
     for (var i = 0; i < GESTURES.length; i++) if (GESTURES[i].id === id) return GESTURES[i];
-    return null;
+    return typeof DYNAMIC_GESTURES !== "undefined" ? dynamicGestureInfo(id) : null;
   }
 
   /* Pick the best recognised gesture from a MediaPipe result shape:
@@ -464,6 +464,337 @@
     return Math.max(0, Math.min(100, Math.round(n * 100)));
   }
 
+
+
+
+  /* ---------- dynamic motion gestures (v1.8) ----------
+     Real signs move, often with both hands. These 12 built-in motion
+     gestures are recognised from hand-landmark TRAJECTORIES over a
+     0.8-2.4s window: wrist/hand-centre paths, hand-to-hand distance,
+     spread, apparent hand size (depth proxy) and direction reversals.
+     Every detector is a trajectory rule with amplitude thresholds in
+     frame units; static hands, one hand where two are required, or
+     movement in the wrong pattern returns null. These are basic
+     motion gestures, not ISL signs: full automatic ISL recognition
+     still needs a trained model, and any of the 962 library signs can
+     be taught to the camera instead. */
+  var DYNAMIC_GESTURES = [
+    { id: "Motion_Clap", he: "מחיאת כפיים", en: "Clap", meaningHe: "מחיאת כפיים / כל הכבוד", meaningEn: "Clap / well done", dynamic: true, twoHands: true,
+      howHe: "שתי ידיים נפגשות ונפרדות, פעמיים לפחות", howEn: "Both hands meet and part, at least twice" },
+    { id: "Motion_Wave", he: "שלום בנפנוף", en: "Wave hello", meaningHe: "שלום (נפנוף)", meaningEn: "Hello (wave)", dynamic: true, twoHands: false,
+      howHe: "יד אחת פתוחה מתנועעת מצד לצד", howEn: "One open hand waves side to side" },
+    { id: "Motion_Come", he: "בוא", en: "Come here", meaningHe: "בוא הנה", meaningEn: "Come here", dynamic: true, twoHands: false,
+      howHe: "יד מושטת קדימה ונמשכת אל הגוף, שוב ושוב", howEn: "Hand reaches out and pulls toward the body, repeatedly" },
+    { id: "Motion_StopPush", he: "עצור", en: "Stop", meaningHe: "עצור", meaningEn: "Stop", dynamic: true, twoHands: true,
+      howHe: "שתי כפות ידיים פתוחות דוחפות קדימה", howEn: "Both open palms push forward" },
+    { id: "Motion_HandsUp", he: "ידיים למעלה", en: "Hands up", meaningHe: "ידיים למעלה", meaningEn: "Hands up", dynamic: true, twoHands: true,
+      howHe: "שתי הידיים עולות מעל הראש", howEn: "Both hands rise above the head" },
+    { id: "Motion_HandsDown", he: "ידיים למטה", en: "Hands down", meaningHe: "ידיים למטה / הירגע", meaningEn: "Hands down / calm down", dynamic: true, twoHands: true,
+      howHe: "שתי הידיים יורדות למטה", howEn: "Both hands lower down" },
+    { id: "Motion_YesBob", he: "כן", en: "Yes", meaningHe: "כן (הנהון ידיים)", meaningEn: "Yes (hands bobbing)", dynamic: true, twoHands: true,
+      howHe: "שתי הידיים עולות ויורדות יחד, כמו הנהון", howEn: "Both hands bob up and down together, like nodding" },
+    { id: "Motion_NoShake", he: "לא", en: "No", meaningHe: "לא (ניעור ידיים)", meaningEn: "No (hands shaking)", dynamic: true, twoHands: true,
+      howHe: "שתי הידיים מתנועעות מצד לצד יחד", howEn: "Both hands shake side to side together" },
+    { id: "Motion_Hug", he: "חיבוק", en: "Hug", meaningHe: "חיבוק", meaningEn: "Hug", dynamic: true, twoHands: true,
+      howHe: "הידיים נפתחות לצדדים ונסגרות לחיבוק על החזה", howEn: "Arms open wide and close into a hug on the chest" },
+    { id: "Motion_Big", he: "גדול", en: "Big", meaningHe: "גדול", meaningEn: "Big", dynamic: true, twoHands: true,
+      howHe: "הידיים מתרחקות זו מזו, רחב", howEn: "Hands move far apart, wide" },
+    { id: "Motion_Small", he: "קטן", en: "Small", meaningHe: "קטן", meaningEn: "Small", dynamic: true, twoHands: true,
+      howHe: "הידיים מתקרבות זו לזו, קרוב", howEn: "Hands move close together" },
+    { id: "Motion_Circle", he: "סיבוב", en: "Circle", meaningHe: "סיבוב / עוד פעם", meaningEn: "Circle / again", dynamic: true, twoHands: true,
+      howHe: "הידיים מסתובבות זו סביב זו", howEn: "Hands circle around each other" }
+  ];
+  var BUILTIN_GESTURE_COUNT = GESTURES.length + DYNAMIC_GESTURES.length;
+
+  function dynamicGestureInfo(id) {
+    for (var i = 0; i < DYNAMIC_GESTURES.length; i++) {
+      if (DYNAMIC_GESTURES[i].id === id) return DYNAMIC_GESTURES[i];
+    }
+    return null;
+  }
+
+  /* One motion frame from MediaPipe landmarks: hand centres in signer
+     space (mirror corrected), openness from finger states, and
+     apparent size (wrist->middle knuckle) as a depth proxy: bigger
+     means closer to the camera. Hand order is preserved as detected
+     so crossing hands (hug, circle) keep their identity. */
+  function motionFrame(hands, options) {
+    var mirrored = !!(options && options.mirrored);
+    var at = options && typeof options.at === "number" && isFinite(options.at) ? options.at : 0;
+    var out = [];
+    if (Array.isArray(hands)) {
+      hands.slice(0, 2).forEach(function (lm) {
+        if (!Array.isArray(lm) || lm.length < 21) return;
+        var wrist = lm[0], mid = lm[9];
+        if (!wrist || !mid || !isFinite(wrist.x) || !isFinite(wrist.y)) return;
+        var cx = (wrist.x + mid.x) / 2, cy = (wrist.y + mid.y) / 2;
+        var f = fingerStates(lm);
+        var fingers = f ? [f.thumb, f.index, f.middle, f.ring, f.pinky].filter(Boolean).length : 0;
+        out.push({
+          x: mirrored ? 1 - cx : cx,
+          y: cy,
+          open: fingers >= 3,
+          fingers: fingers,
+          size: Math.max(0.01, landmarkDist(wrist, mid))
+        });
+      });
+    }
+    return { t: at, hands: out };
+  }
+
+  function motionSeries(frames) {
+    var list = (Array.isArray(frames) ? frames : []).filter(function (f) {
+      return f && typeof f.t === "number" && isFinite(f.t) && Array.isArray(f.hands);
+    }).slice().sort(function (a, b) { return a.t - b.t; });
+    if (!list.length) return list;
+    var end = list[list.length - 1].t;
+    return list.filter(function (f) { return f.t >= end - 2400; });
+  }
+  function smoothSeries(values) {
+    return values.map(function (v, i) {
+      var a = values[Math.max(0, i - 1)], b = v, c = values[Math.min(values.length - 1, i + 1)];
+      return (a + b + c) / 3;
+    });
+  }
+  function seriesStats(values) {
+    if (!values.length) return null;
+    var min = Math.min.apply(null, values), max = Math.max.apply(null, values);
+    var q = Math.max(1, Math.floor(values.length / 4));
+    function avg(part) { return part.reduce(function (s, v) { return s + v; }, 0) / part.length; }
+    return {
+      min: min, max: max, range: max - min,
+      head: avg(values.slice(0, q)), tail: avg(values.slice(values.length - q)),
+      mean: avg(values)
+    };
+  }
+  /* Direction reversals with hysteresis: a reversal counts only when
+     the series moves at least minAmp back from its extreme, so jitter
+     never counts as movement. */
+  function countReversals(values, minAmp) {
+    if (values.length < 3) return 0;
+    var dir = 0, extreme = values[0], count = 0;
+    for (var i = 1; i < values.length; i++) {
+      var v = values[i];
+      if (dir === 0) {
+        if (v - extreme >= minAmp) { dir = 1; extreme = v; }
+        else if (extreme - v >= minAmp) { dir = -1; extreme = v; }
+      } else if (dir === 1) {
+        if (v > extreme) extreme = v;
+        else if (extreme - v >= minAmp) { count++; dir = -1; extreme = v; }
+      } else {
+        if (v < extreme) extreme = v;
+        else if (v - extreme >= minAmp) { count++; dir = 1; extreme = v; }
+      }
+    }
+    return count;
+  }
+  /* Recent hand speed (frame units per second): drives the live
+     "seeing movement" indicator and static-gesture suppression. */
+  function handMotionLevel(frames) {
+    var list = motionSeries(frames);
+    if (list.length < 2) return 0;
+    var end = list[list.length - 1].t;
+    var recent = list.filter(function (f) { return f.t >= end - 700; });
+    if (recent.length < 2) recent = list.slice(-2);
+    var travel = 0, steps = 0;
+    for (var i = 1; i < recent.length; i++) {
+      var prev = recent[i - 1].hands, curr = recent[i].hands;
+      var n = Math.min(prev.length, curr.length);
+      for (var h = 0; h < n; h++) {
+        travel += Math.sqrt(Math.pow(curr[h].x - prev[h].x, 2) + Math.pow(curr[h].y - prev[h].y, 2));
+        steps++;
+      }
+    }
+    var span = Math.max(1, recent[recent.length - 1].t - recent[0].t) / 1000;
+    return steps ? (travel / Math.max(1, recent.length - 1)) / span : 0;
+  }
+
+  /* Detect a dynamic motion gesture from a trajectory window.
+     Returns {id, score, hands} or null. All thresholds are in frame
+     units (0..1 across the image), so they scale with distance. */
+  function detectMotionGesture(frames) {
+    var list = motionSeries(frames);
+    if (list.length < 7) return null;
+    var span = list[list.length - 1].t - list[0].t;
+    if (span < 650) return null;
+    var two = list.filter(function (f) { return f.hands.length >= 2; });
+    var twoFrac = two.length / list.length;
+    var candidates = [];
+    function add(id, score, hands) {
+      if (score >= 0.55) candidates.push({ id: id, score: Math.min(0.95, score), hands: hands });
+    }
+    /* Per-slot paths (identity preserved) and symmetric two-hand series. */
+    function slotSeries(slot, key) {
+      return list.filter(function (f) { return f.hands[slot]; })
+        .map(function (f) { return f.hands[slot][key]; });
+    }
+    var slotFrac = [0, 1].map(function (slot) {
+      return list.filter(function (f) { return f.hands[slot]; }).length / list.length;
+    });
+    var slotX = [smoothSeries(slotSeries(0, "x")), smoothSeries(slotSeries(1, "x"))];
+    var slotY = [smoothSeries(slotSeries(0, "y")), smoothSeries(slotSeries(1, "y"))];
+    var slotOpenFrac = [0, 1].map(function (slot) {
+      var seen = list.filter(function (f) { return f.hands[slot]; });
+      if (!seen.length) return 0;
+      return seen.filter(function (f) { return f.hands[slot].open; }).length / seen.length;
+    });
+    var dSeries = [], spreadSeries = [], midXSeries = [], meanYSeries = [], sizeSeries = [];
+    list.forEach(function (f) {
+      if (f.hands.length >= 2) {
+        var a = f.hands[0], b = f.hands[1];
+        dSeries.push(Math.sqrt(Math.pow(a.x - b.x, 2) + Math.pow(a.y - b.y, 2)));
+        spreadSeries.push(Math.abs(a.x - b.x));
+        midXSeries.push((a.x + b.x) / 2);
+        meanYSeries.push((a.y + b.y) / 2);
+        sizeSeries.push((a.size + b.size) / 2);
+      } else if (f.hands.length === 1) {
+        sizeSeries.push(f.hands[0].size);
+      }
+    });
+    dSeries = smoothSeries(dSeries); spreadSeries = smoothSeries(spreadSeries);
+    midXSeries = smoothSeries(midXSeries); meanYSeries = smoothSeries(meanYSeries);
+    sizeSeries = smoothSeries(sizeSeries);
+    var d = seriesStats(dSeries), spread = seriesStats(spreadSeries);
+    var midX = seriesStats(midXSeries), meanY = seriesStats(meanYSeries);
+    var size = seriesStats(sizeSeries);
+    var bothOpenFrac = two.length ? two.filter(function (f) {
+      return f.hands[0].open && f.hands[1].open;
+    }).length / two.length : 0;
+
+    if (twoFrac >= 0.7 && d && spread && midX && meanY) {
+      /* Clap: hands repeatedly meet (d small) and part (d large). */
+      var approaches = 0, wasApart = false;
+      dSeries.forEach(function (v) {
+        if (v >= 0.27) wasApart = true;
+        if (wasApart && v <= 0.18) { approaches++; wasApart = false; }
+      });
+      if (approaches >= 2 && d.max >= 0.3 && d.min <= 0.18) {
+        add("Motion_Clap", 0.72 + Math.min(0.18, (d.range - 0.15) * 0.6) + (approaches > 2 ? 0.05 : 0), 2);
+      }
+      /* Circle: the hand-to-hand vector rotates around itself. */
+      var angleTotal = 0, prevAngle = null;
+      list.forEach(function (f) {
+        if (f.hands.length < 2) return;
+        var ang = Math.atan2(f.hands[1].y - f.hands[0].y, f.hands[1].x - f.hands[0].x);
+        if (prevAngle !== null) {
+          var diff = ang - prevAngle;
+          while (diff > Math.PI) diff -= 2 * Math.PI;
+          while (diff < -Math.PI) diff += 2 * Math.PI;
+          if (Math.abs(diff) < 1.2) angleTotal += diff;
+        }
+        prevAngle = ang;
+      });
+      if (Math.abs(angleTotal) >= 3.4 && d.mean >= 0.14 && d.mean <= 0.55 && d.range <= 0.32) {
+        add("Motion_Circle", 0.7 + Math.min(0.2, (Math.abs(angleTotal) - 3.4) * 0.06), 2);
+      }
+      /* Hug: wide open, then hands close/cross on the chest. */
+      var lastTwo = two[two.length - 1];
+      var crossed = lastTwo.hands[0].x > lastTwo.hands[1].x + 0.03;
+      if (spread.head >= 0.34 && (spread.tail <= 0.2 || crossed) &&
+          spread.head - spread.tail >= 0.2 && meanY.tail >= 0.22 && meanY.tail <= 0.78 &&
+          approaches < 2) {
+        add("Motion_Hug", 0.7 + Math.min(0.18, (spread.head - spread.tail - 0.2) * 0.5) + (crossed ? 0.05 : 0), 2);
+      }
+      /* Big / small: spread grows or shrinks a lot, once, no clapping. */
+      if (spread.tail - spread.head >= 0.28 && spread.tail >= 0.56 && approaches < 2) {
+        add("Motion_Big", 0.68 + Math.min(0.2, (spread.tail - spread.head - 0.28) * 0.55), 2);
+      }
+      if (spread.head - spread.tail >= 0.26 && spread.head >= 0.5 &&
+          spread.tail >= 0.19 && spread.tail <= 0.4 && approaches < 2 &&
+          countReversals(dSeries, 0.07) <= 1) {
+        add("Motion_Small", 0.68 + Math.min(0.2, (spread.head - spread.tail - 0.26) * 0.55), 2);
+      }
+      /* Hands up / down: both hands travel vertically together. */
+      if (meanY.head - meanY.tail >= 0.26 && meanY.tail <= 0.38) {
+        add("Motion_HandsUp", 0.7 + Math.min(0.2, (meanY.head - meanY.tail - 0.26) * 0.6), 2);
+      }
+      if (meanY.tail - meanY.head >= 0.26 && meanY.head <= 0.48 && meanY.tail >= 0.58) {
+        add("Motion_HandsDown", 0.7 + Math.min(0.2, (meanY.tail - meanY.head - 0.26) * 0.6), 2);
+      }
+      /* Yes bob / no shake: together, repeated, other axis quiet. */
+      if (meanY.range >= 0.13 && countReversals(meanYSeries, 0.05) >= 2 &&
+          midX.range <= 0.17 && d.range <= 0.19) {
+        add("Motion_YesBob", 0.68 + Math.min(0.2, (meanY.range - 0.13) * 0.9), 2);
+      }
+      if (midX.range >= 0.17 && countReversals(midXSeries, 0.06) >= 2 &&
+          meanY.range <= 0.18 && d.range <= 0.17) {
+        add("Motion_NoShake", 0.68 + Math.min(0.2, (midX.range - 0.17) * 0.9), 2);
+      }
+      /* Stop push: both open palms grow (toward camera) steadily. */
+      if (size && bothOpenFrac >= 0.55 && size.head > 0 &&
+          size.tail / size.head >= 1.32 && spread.tail >= 0.22) {
+        add("Motion_StopPush", 0.68 + Math.min(0.2, (size.tail / size.head - 1.32) * 0.45), 2);
+      }
+    }
+    /* Wave: one open hand travels side to side repeatedly; the other
+       hand, if present, is much quieter (else it is a two-hand shake). */
+    [0, 1].forEach(function (slot) {
+      if (slotFrac[slot] < 0.6 || slotOpenFrac[slot] < 0.45) return;
+      var xs = seriesStats(slotX[slot]), ys = seriesStats(slotY[slot]);
+      if (!xs || !ys) return;
+      var other = seriesStats(slotX[1 - slot]);
+      var otherRange = slotFrac[1 - slot] >= 0.6 && other ? other.range : 0;
+      if (xs.range >= 0.2 && countReversals(slotX[slot], 0.07) >= 2 &&
+          ys.range <= Math.max(0.16, xs.range * 0.9) && otherRange < xs.range * 0.62) {
+        add("Motion_Wave", 0.7 + Math.min(0.2, (xs.range - 0.2) * 0.7), slotFrac[1 - slot] >= 0.6 ? 2 : 1);
+      }
+    });
+    /* Come here: apparent size oscillates as the hand reaches out and
+       pulls back toward the body, ending no bigger than it started. */
+    if (size && size.min > 0 && size.max / size.min >= 1.42 &&
+        countReversals(sizeSeries, size.mean * 0.14) >= 1 &&
+        size.tail <= size.head * 1.08 &&
+        !(twoFrac >= 0.7 && bothOpenFrac >= 0.55 && size.tail / size.head >= 1.32)) {
+      add("Motion_Come", 0.66 + Math.min(0.2, (size.max / size.min - 1.42) * 0.4), twoFrac >= 0.7 ? 2 : 1);
+    }
+    if (!candidates.length) return null;
+    candidates.sort(function (a, b) { return b.score - a.score; });
+    return candidates[0];
+  }
+
+  /* Motion confirm guard: a detected motion gesture confirms once,
+     then stays locked until it disappears from the window or the
+     cooldown passes, so one clap never speaks five times. */
+  function nextMotionState(state, gestureId, now, cooldownMs) {
+    var prev = state && typeof state === "object" ? state : {};
+    var at = typeof now === "number" && isFinite(now) ? now : 0;
+    var cooldown = typeof cooldownMs === "number" && cooldownMs >= 0 ? cooldownMs : 2600;
+    var lockedId = typeof prev.lockedId === "string" ? prev.lockedId : null;
+    var lockedAt = typeof prev.lockedAt === "number" ? prev.lockedAt : 0;
+    if (!gestureId) return { state: { lockedId: null, lockedAt: 0 }, confirmed: false };
+    if (lockedId === gestureId && at - lockedAt < cooldown) {
+      return { state: { lockedId: lockedId, lockedAt: lockedAt }, confirmed: false };
+    }
+    return { state: { lockedId: gestureId, lockedAt: at }, confirmed: true };
+  }
+
+  /* One result flow, no fighting: a confident taught sign wins; a
+     motion gesture needs real movement and beats static handshapes
+     seen mid-motion; a static gesture confirms only when the hands
+     are fairly still; an unsure taught match is shown, not guessed. */
+  function recognitionPriority(input) {
+    var o = input && typeof input === "object" ? input : {};
+    if (o.trainedAccepted) return "trained";
+    if (o.dynamic) return "dynamic";
+    if (o.staticGesture && !o.moving) return "static";
+    if (o.trainedUnsure) return "unsure";
+    if (o.staticGesture && o.moving) return "moving";
+    return null;
+  }
+
+  /* Teach capture: longer window for motion signs, and two-hand signs
+     must actually show two hands for most of the capture. */
+  var TEACH_CAPTURE_CHOICES = [2200, 3500];
+  function teachCaptureMs(choice) {
+    var n = typeof choice === "number" ? choice : parseInt(choice, 10);
+    return TEACH_CAPTURE_CHOICES.indexOf(n) >= 0 ? n : 2200;
+  }
+  function teachQualityOk(input) {
+    var o = input && typeof input === "object" ? input : {};
+    if (!(o.quality >= 0.6) || !(o.frames >= 8)) return false;
+    if (o.needsTwoHands && !(o.twoHandFraction >= 0.5)) return false;
+    return true;
+  }
 
   /* ---------- teachable sign recognition (v1.7) ----------
      Any of the 962 library signs can be taught to the camera: the
@@ -1083,6 +1414,18 @@
     nextGestureState: nextGestureState,
     addGestureMessage: addGestureMessage,
     gestureConfidencePercent: gestureConfidencePercent,
+    DYNAMIC_GESTURES: DYNAMIC_GESTURES,
+    BUILTIN_GESTURE_COUNT: BUILTIN_GESTURE_COUNT,
+    dynamicGestureInfo: dynamicGestureInfo,
+    motionFrame: motionFrame,
+    handMotionLevel: handMotionLevel,
+    detectMotionGesture: detectMotionGesture,
+    countReversals: countReversals,
+    nextMotionState: nextMotionState,
+    recognitionPriority: recognitionPriority,
+    TEACH_CAPTURE_CHOICES: TEACH_CAPTURE_CHOICES,
+    teachCaptureMs: teachCaptureMs,
+    teachQualityOk: teachQualityOk,
     fingerStates: fingerStates,
     classifyHandshape: classifyHandshape,
     TEACH_FRAME_COUNT: TEACH_FRAME_COUNT,
