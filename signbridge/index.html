@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- signbridge-v1.8.0 -->
+<!-- signbridge-v2.0.0 -->
 <header class="topbar">
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -21,15 +21,20 @@
     </div>
   </div>
   <div class="topbar-actions">
+    <button id="menuBtn" class="lang-toggle" type="button" aria-label="Menu">⋯</button>
     <button id="langToggle" class="lang-toggle" type="button" aria-label="Switch language">EN</button>
   </div>
 </header>
 
 <main id="app">
+  <div id="talkSegments" class="talk-segments" role="tablist">
+    <button type="button" data-talk="speak" class="seg-btn">אני מדבר</button>
+    <button type="button" data-talk="listen" class="seg-btn">כתוביות</button>
+    <button type="button" data-talk="chat" class="seg-btn active">שיחה</button>
+  </div>
   <!-- SPEAK -->
-  <section id="view-speak" class="view active" aria-label="Speak">
+  <section id="view-speak" class="view" aria-label="Speak">
     <p class="intro" data-i18n="speakIntro">לחצו על משפט — הוא יופיע בגדול וייאמר בקול.</p>
-    <button id="goAvatar" class="btn primary big avatar-shortcut" type="button" data-i18n="goAvatar">אווטאר שמסמן: דברו והוא יתרגם לשפת סימנים</button>
     <div id="categoryRow" class="category-row" role="tablist"></div>
     <div id="phraseGrid" class="phrase-grid"></div>
 
@@ -47,14 +52,11 @@
       <div id="customGrid" class="phrase-grid"></div>
     </div>
 
-    <div class="card attention-card">
-      <h2 data-i18n="getAttention">למשוך תשומת לב</h2>
+    <details class="card fold"><summary data-i18n="getAttention">למשוך תשומת לב</summary>
       <p class="muted" data-i18n="attentionHelp">הבהוב מסך ורטט, כדי שמישהו ישים לב אליכם.</p>
       <button id="attentionBtn" class="btn warn big" type="button" data-i18n="flashAndVibrate">הבהב ורטט</button>
       <p id="attentionStatus" class="status" role="status"></p>
-    </div>
-
-    <p class="quiet-link-row"><button id="emergencyLink" class="quiet-link" type="button" data-i18n="emergencyCardLink">כרטיס חירום</button></p>
+    </details>
   </section>
 
   <!-- LISTEN / CAPTIONS -->
@@ -91,11 +93,12 @@
   </section>
 
   <!-- CONVERSATION -->
-  <section id="view-chat" class="view" aria-label="Conversation">
+  <section id="view-chat" class="view active" aria-label="Conversation">
     <p class="intro" data-i18n="chatIntro">כל השיחה במקום אחד, משני הצדדים.</p>
+    <div id="quickReplies" class="quick-replies"></div>
     <div id="chatList" class="chat-list"></div>
-    <p id="chatEmpty" class="muted center" data-i18n="chatEmpty">עדיין אין שיחה. התחילו בלשונית ״אני מדבר״ או ״כתוביות״.</p>
-    <button id="chatClear" class="btn danger big" type="button" data-i18n="clearConversation">נקה שיחה</button>
+    <p id="chatEmpty" class="muted center" data-i18n="chatEmpty">עדיין אין שיחה. בחרו למעלה ״אני מדבר״ או ״כתוביות״.</p>
+    <div class="row"><button id="chatShare" class="btn big" type="button">שתף שיחה</button><button id="chatClear" class="btn danger big" type="button" data-i18n="clearConversation">נקה שיחה</button></div>
   </section>
 
   <!-- EMERGENCY -->
@@ -157,6 +160,7 @@
     <div class="row cam-controls">
       <button id="gestureToggle" class="btn primary big" type="button"></button>
     </div>
+    <details class="fold"><summary>עוד אפשרויות מצלמה</summary>
     <div class="row cam-controls">
       <button id="camStartStop" class="btn primary big" type="button"></button>
       <button id="camFlip" class="btn big" type="button" hidden></button>
@@ -166,6 +170,7 @@
       <button id="camRecord" class="btn warn big" type="button" hidden></button>
     </div>
     <label class="flash-toggle cam-motion-toggle"><input type="checkbox" id="camMotionToggle"> <span data-i18n="motionToggle">הבהוב כשיש תנועה במסגרת (ניסיוני)</span></label>
+    </details>
     <p id="camStatus" class="status" role="status"></p>
 
     <div class="card gesture-card" id="gestureCard">
@@ -181,13 +186,11 @@
       </div>
       <p id="gestureStatus" class="status" role="status"></p>
       <button id="gestureRetry" class="btn big" type="button" hidden data-i18n="tryAgain">נסו שוב</button>
-      <h3 class="gesture-guide-title" data-i18n="gestureGuideTitle">נסו את 23 המחוות</h3>
-      <div id="gestureGuide" class="gesture-guide"></div>
+      <details class="fold"><summary data-i18n="gestureGuideTitle">נסו את 23 המחוות</summary><div id="gestureGuide" class="gesture-guide"></div></details>
       <p class="muted gesture-honest" data-i18n="gestureHonest">המצלמה מכירה 23 מחוות מובנות (11 קבועות ו-12 בתנועה) ועוד כל אחד מ-962 הסימנים שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן. הווידאו והדוגמאות נשארים במכשיר.</p>
     </div>
 
-    <div class="card teach-card" id="teachCard">
-      <h2 data-i18n="teachTitle">למדו את המצלמה</h2>
+    <details class="card teach-card fold" id="teachCard"><summary data-i18n="teachTitle">למדו את המצלמה</summary>
       <p class="muted" data-i18n="teachIntro">בחרו כל סימן מתוך 962 הסימנים, צפו בסרטון, וסמנו אותו למצלמה 2–3 פעמים. אחר כך המצלמה תזהה את הסימן שלכם, עם יד אחת או שתי ידיים. הדוגמאות נשמרות רק במכשיר הזה.</p>
       <p id="teachCount" class="teach-count"></p>
       <h3 class="gesture-guide-title" data-i18n="teachSeedTitle">התחילו עם אלה</h3>
@@ -219,8 +222,7 @@
       <h3 class="gesture-guide-title" data-i18n="teachTrainedTitle">סימנים שהמצלמה מכירה</h3>
       <div id="teachTrained" class="teach-trained"></div>
       <button id="teachClearAll" class="btn danger" type="button" hidden data-i18n="teachClearAll">מחקו את כל הדוגמאות</button>
-      <p class="muted gesture-honest" data-i18n="teachHonest">המצלמה מכירה 23 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.</p>
-    </div>
+      <p class="muted gesture-honest" data-i18n="teachHonest">המצלמה מכירה 23 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.</p></details>
 
     <div class="card" id="photoCard" hidden>
       <h2 data-i18n="yourPhoto">התמונה שלכם</h2>
@@ -242,15 +244,13 @@
       </div>
     </div>
 
-    <div class="card">
-      <h2 data-i18n="framingTipsTitle">איך למסגר סימן טוב</h2>
+    <details class="card fold"><summary data-i18n="framingTipsTitle">איך למסגר סימן טוב</summary>
       <ul class="tips">
         <li data-i18n="tipLight">אור טוב על הפנים והידיים, לא חלון מאחוריכם.</li>
         <li data-i18n="tipFrame">הפנים והידיים בתוך המסגרת, מהמותניים ומעלה.</li>
         <li data-i18n="tipStill">החזיקו את הטלפון יציב, או הניחו אותו על שולחן.</li>
         <li data-i18n="tipSlow">סמנו לאט וברור. סרטון של עד 10 שניות מספיק למשפט.</li>
-      </ul>
-    </div>
+      </ul></details>
 
   </section>
 
@@ -299,38 +299,53 @@
       <div id="signList"></div>
       <p class="muted sign-source" data-i18n="signsSource">מקור הסימנים והסרטונים: ISL-LEX, אוניברסיטת חיפה (CC BY-NC 4.0). הסרטונים נפתחים באתר המקור.</p>
     </div>
-    <div class="card">
-      <h2 data-i18n="practiceTitle">תרגול סימנים</h2>
+    <details class="card fold"><summary data-i18n="practiceTitle">תרגול סימנים</summary>
       <p class="muted" data-i18n="practiceIntro">קראו את התיאור ובחרו את המילה הנכונה. או נסו לסמן בעצמכם ואז גלו.</p>
       <p id="practiceStats" class="practice-stats"></p>
       <div id="practiceBox"></div>
-    </div>
-    <div class="card honest">
-      <h2 data-i18n="honestTitle">בכנות, מה האפליקציה עושה</h2>
-      <p data-i18n="honestBody">זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 23 מחוות מובנות במכשיר עצמו, קבועות ובתנועה עם שתי ידיים, ועוד כל סימן שמלמדים אותה; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.</p>
-    </div>
-    <div class="card">
-      <h2 data-i18n="commonPhrases">משפטים נפוצים</h2>
+    </details>
+    <details class="card fold honest"><summary data-i18n="honestTitle">בכנות, מה האפליקציה עושה</summary>
+      <p data-i18n="honestBody">זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 23 מחוות מובנות במכשיר עצמו, קבועות ובתנועה עם שתי ידיים, ועוד כל סימן שמלמדים אותה; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.</p></details>
+    <details class="card fold"><summary data-i18n="commonPhrases">משפטים נפוצים</summary>
       <input id="learnSearch" type="search" data-i18n-ph="searchPhrases" placeholder="חפשו משפט...">
       <div id="learnList"></div>
-    </div>
-    <div class="card">
-      <h2 data-i18n="arabicPhrases">משפטים בערבית</h2>
+    </details>
+    <details class="card fold"><summary data-i18n="arabicPhrases">משפטים בערבית</summary>
       <p class="muted" data-i18n="arabicHelp">סט קטן של משפטים נפוצים. לחצו כדי להציג בגדול ולומר בקול.</p>
       <div id="arabicList" class="phrase-grid"></div>
-    </div>
+    </details>
   </section>
 </main>
 
 <nav class="bottom-nav" aria-label="Main">
-  <button type="button" data-view="speak" class="nav-btn active"></button>
-  <button type="button" data-view="listen" class="nav-btn"></button>
-  <button type="button" data-view="chat" class="nav-btn"></button>
+  <button type="button" data-view="chat" class="nav-btn active"></button>
   <button type="button" data-view="camera" class="nav-btn"></button>
   <button type="button" data-view="avatar" class="nav-btn"></button>
   <button type="button" data-view="library" class="nav-btn"></button>
 </nav>
 
+<div id="soundBanner" class="sound-banner" hidden role="alert"></div>
+<div id="menuSheet" class="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-card">
+    <h2 id="menuTitle">תפריט</h2>
+    <button id="menuEmergency" class="btn big sheet-btn" type="button">כרטיס חירום</button>
+    <button id="menuSound" class="btn big sheet-btn" type="button"></button>
+    <button id="menuBigCaptions" class="btn big sheet-btn" type="button"></button>
+    <button id="menuVibrate" class="btn big sheet-btn" type="button"></button>
+    <button id="menuOnboarding" class="btn big sheet-btn" type="button">איך משתמשים?</button>
+    <p id="menuStatus" class="status" role="status"></p>
+    <button id="menuClose" class="btn primary big sheet-btn" type="button">סגור</button>
+  </div>
+</div>
+<div id="onboarding" class="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-card">
+    <h2>ברוכים הבאים ל-SignBridge</h2>
+    <p class="onboard-step"><strong>1 · שיחה</strong><br>אני מדבר, כתוביות ושיחה במקום אחד למעלה.</p>
+    <p class="onboard-step"><strong>2 · מצלמה</strong><br>הראו סימנים למצלמה, או למדו אותה סימנים חדשים.</p>
+    <p class="onboard-step"><strong>3 · אווטאר וספריה</strong><br>הרובוט מסמן משפטים, ובספריה כל 962 הסימנים.</p>
+    <button id="onboardClose" class="btn primary big sheet-btn" type="button">הבנתי, מתחילים</button>
+  </div>
+</div>
 <div id="bigOverlay" class="big-overlay" hidden role="dialog" aria-modal="true">
   <div id="bigText" class="big-text"></div>
   <div class="row center-row">

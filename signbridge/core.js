@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.8.0";
+  var VERSION = "signbridge-v2.0.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -1374,6 +1374,32 @@
     return Math.max(0, Math.min(n - 1, i + d));
   }
 
+
+  /* v2: quick replies, conversation export, visual sound alerts */
+  var QUICK_REPLIES = [
+    { he: "כן", en: "Yes" }, { he: "לא", en: "No" },
+    { he: "תודה", en: "Thank you" }, { he: "רגע אחד", en: "One moment" },
+    { he: "לא הבנתי", en: "I did not understand" },
+    { he: "אפשר לכתוב?", en: "Can you write it?" }
+  ];
+  function conversationExportText(messages, lang) {
+    var lines = (messages || []).map(function (m) {
+      var who = m.side === "deaf" ? (lang === "en" ? "Me" : "אני") : (lang === "en" ? "Them" : "הם");
+      return who + ": " + cleanText(m.text || "");
+    }).filter(function (l) { return l.length > 4; });
+    return (lang === "en" ? "SignBridge conversation" : "שיחה מ-SignBridge") + "\n" + lines.join("\n");
+  }
+  function soundRms(samples) {
+    if (!samples || !samples.length) return 0;
+    var sum = 0;
+    for (var i = 0; i < samples.length; i++) { var v = samples[i]; sum += v * v; }
+    return Math.sqrt(sum / samples.length);
+  }
+  function isLoudSound(rms, threshold) {
+    var th = typeof threshold === "number" && threshold > 0 ? threshold : 0.18;
+    return typeof rms === "number" && isFinite(rms) && rms >= th;
+  }
+
   var core = {
     VERSION: VERSION,
     MAX_TEXT: MAX_TEXT,
@@ -1449,7 +1475,11 @@
     poseForSign: poseForSign,
     avatarKeyframes: avatarKeyframes,
     avatarStep: avatarStep,
-    AVATAR_IDLE: AVATAR_IDLE
+    AVATAR_IDLE: AVATAR_IDLE,
+    QUICK_REPLIES: QUICK_REPLIES,
+    conversationExportText: conversationExportText,
+    soundRms: soundRms,
+    isLoudSound: isLoudSound
   };
   root.SignBridgeCore = core;
   if (typeof module !== "undefined" && module.exports) module.exports = core;

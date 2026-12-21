@@ -1,5 +1,5 @@
 "use strict";
-/* SignBridge v1.8.0 — text/speech/captions bridge, two-hand camera
+/* SignBridge v2.0.0 — text/speech/captions bridge, two-hand camera
    recognition: 23 built-in gestures (11 static + 12 two-hand motion) plus teachable template matching
    for any of the 962 ISL signs (user records samples on-device).
    Full automatic ISL recognition still needs a trained model. */
@@ -20,7 +20,7 @@ var STR = {
     typeInstead: "או הקלידו כאן", typeHere: "הקלידו כאן...", add: "הוסף",
     captionHistory: "מה נאמר", clear: "נקה",
     chatIntro: "כל השיחה במקום אחד, משני הצדדים.",
-    chatEmpty: "עדיין אין שיחה. התחילו בלשונית ״אני מדבר״ או ״כתוביות״.",
+    chatEmpty: "עדיין אין שיחה. בחרו למעלה ״אני מדבר״ או ״כתוביות״.",
     clearConversation: "נקה שיחה",
     speakAloud: "אמור בקול", callContact: "התקשר לאיש הקשר", flashingBorder: "מסגרת מהבהבת",
     myDetails: "הפרטים שלי", myName: "השם שלי", contactName: "איש קשר לחירום",
@@ -425,11 +425,12 @@ function renderStatic() {
     el.placeholder = t(el.getAttribute("data-i18n-ph"));
   });
   $("langToggle").textContent = state.lang === "he" ? "EN" : "עברית";
-  var nav = { speak: ["speak", "navSpeak"], listen: ["captions", "navListen"], chat: ["chat", "navChat"], camera: ["camera", "navCamera"], avatar: ["avatar", "navAvatar"], library: ["library", "navLibrary"] };
+  var nav = { chat: ["chat", "navChat"], camera: ["camera", "navCamera"], avatar: ["avatar", "navAvatar"], library: ["library", "navLibrary"] };
   document.querySelectorAll(".nav-btn").forEach(function (btn) {
     var cfg = nav[btn.getAttribute("data-view")];
     btn.innerHTML = ICONS[cfg[0]] + "<span>" + esc(t(cfg[1])) + "</span>";
   });
+  renderMenu();
   renderMicButton();
   renderCameraButtons();
   renderGesture();
@@ -501,6 +502,8 @@ function renderChat() {
   }).join("");
   $("chatEmpty").hidden = state.conversation.length > 0;
   $("chatClear").hidden = state.conversation.length === 0;
+  var cs=$("chatShare"); if(cs) cs.hidden = state.conversation.length===0;
+  renderQuickReplies();
 }
 
 function renderCaptions() {
@@ -2169,10 +2172,85 @@ function toggleAvatarMic() {
   }
 }
 
+
+/* ---------- v2: menu, quick replies, sound alerts, onboarding ---------- */
+var v2 = { soundStream:null, soundCtx:null, soundTimer:null, lastAlert:0,
+  vibrate: store.get("vibrate", true) !== false,
+  bigCaptions: store.get("bigCaptions", false) === true };
+function L(he,en){ return state.lang==="he"?he:en; }
+function renderQuickReplies(){
+  var box=$("quickReplies"); if(!box) return;
+  box.innerHTML="";
+  CORE.QUICK_REPLIES.forEach(function(q){
+    var b=document.createElement("button"); b.type="button"; b.className="quick-btn";
+    b.textContent = state.lang==="he"?q.he:q.en;
+    b.addEventListener("click",function(){ showBig(b.textContent, state.lang); });
+    box.appendChild(b);
+  });
+}
+function renderMenu(){
+  $("menuTitle").textContent=L("תפריט","Menu");
+  $("menuEmergency").textContent=L("כרטיס חירום","Emergency card");
+  $("menuSound").textContent=(v2.soundStream?L("כבה התראות צליל","Turn sound alerts off"):L("התראות צליל חזותיות","Visual sound alerts"));
+  $("menuBigCaptions").textContent=L("כתוביות ענקיות: ","Extra-large captions: ")+(v2.bigCaptions?L("פעיל","on"):L("כבוי","off"));
+  $("menuVibrate").textContent=L("רטט: ","Vibration: ")+(v2.vibrate?L("פעיל","on"):L("כבוי","off"));
+  $("menuOnboarding").textContent=L("איך משתמשים?","How to use");
+  $("menuClose").textContent=L("סגור","Close");
+  var cs=$("chatShare"); if(cs) cs.textContent=L("שתף שיחה","Share conversation");
+  document.querySelectorAll(".seg-btn").forEach(function(b){
+    var v=b.getAttribute("data-talk");
+    b.textContent = v==="speak"?t("navSpeak"):v==="listen"?t("navListen"):t("navChat");
+  });
+}
+function buzz(pattern){ if(v2.vibrate && navigator.vibrate){ try{navigator.vibrate(pattern);}catch(e){} } }
+function stopSoundAlerts(){
+  if(v2.soundTimer) clearInterval(v2.soundTimer); v2.soundTimer=null;
+  if(v2.soundStream) v2.soundStream.getTracks().forEach(function(tr){tr.stop();});
+  v2.soundStream=null;
+  if(v2.soundCtx) v2.soundCtx.close().catch(function(){});
+  v2.soundCtx=null; renderMenu();
+}
+function startSoundAlerts(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $("menuStatus").textContent=L("הדפדפן לא תומך במיקרופון כאן.","Microphone is not supported here."); return;
+  }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    v2.soundStream=stream;
+    var AC=window.AudioContext||window.webkitAudioContext;
+    v2.soundCtx=new AC();
+    var src=v2.soundCtx.createMediaStreamSource(stream);
+    var an=v2.soundCtx.createAnalyser(); an.fftSize=1024; src.connect(an);
+    var buf=new Float32Array(an.fftSize);
+    $("menuStatus").textContent=L("התראות צליל פעילות. צליל חזק יהבהב וירטוט.","Sound alerts on. A loud sound will flash and vibrate.");
+    renderMenu();
+    v2.soundTimer=setInterval(function(){
+      an.getFloatTimeDomainData(buf);
+      var rms=CORE.soundRms(buf);
+      var now=Date.now();
+      if(CORE.isLoudSound(rms,0.18) && now-v2.lastAlert>4000){
+        v2.lastAlert=now;
+        var banner=$("soundBanner");
+        banner.textContent=L("צליל חזק בסביבה","Loud sound nearby");
+        banner.hidden=false; buzz([250,120,250]);
+        var ov=$("flashOverlay"); ov.hidden=false;
+        setTimeout(function(){ ov.hidden=true; },350);
+        setTimeout(function(){ banner.hidden=true; },3500);
+      }
+    },200);
+  }).catch(function(){
+    $("menuStatus").textContent=L("לא ניתנה הרשאת מיקרופון.","Microphone permission was not given.");
+  });
+}
+
 /* ---------- events ---------- */
 function showView(view) {
+  var talk = (view==="speak"||view==="listen"||view==="chat");
   document.querySelectorAll(".nav-btn").forEach(function (b) {
-    b.classList.toggle("active", b.getAttribute("data-view") === view);
+    b.classList.toggle("active", b.getAttribute("data-view") === (talk ? "chat" : view));
+  });
+  var seg=$("talkSegments"); if(seg) seg.hidden=!talk;
+  document.querySelectorAll(".seg-btn").forEach(function(b){
+    b.classList.toggle("active", b.getAttribute("data-talk")===view);
   });
   document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
   if (view !== "camera" && state.camera.stream) stopCamera("cameraStopped");
@@ -2183,7 +2261,7 @@ function showView(view) {
 document.querySelectorAll(".nav-btn").forEach(function (btn) {
   btn.addEventListener("click", function () { showView(btn.getAttribute("data-view")); });
 });
-$("emergencyLink").addEventListener("click", function () { showView("emergency"); });
+
 
 $("langToggle").addEventListener("click", function () {
   state.lang = state.lang === "he" ? "en" : "he";
@@ -2191,6 +2269,33 @@ $("langToggle").addEventListener("click", function () {
   renderAll();
 });
 
+
+document.querySelectorAll(".seg-btn").forEach(function(b){
+  b.addEventListener("click",function(){ showView(b.getAttribute("data-talk")); });
+});
+$("menuBtn").addEventListener("click",function(){ renderMenu(); $("menuSheet").hidden=false; });
+$("menuClose").addEventListener("click",function(){ $("menuSheet").hidden=true; });
+$("menuSheet").addEventListener("click",function(e){ if(e.target===$("menuSheet")) $("menuSheet").hidden=true; });
+$("menuEmergency").addEventListener("click",function(){ $("menuSheet").hidden=true; showView("emergency"); });
+$("menuSound").addEventListener("click",function(){ if(v2.soundStream) stopSoundAlerts(); else startSoundAlerts(); });
+$("menuBigCaptions").addEventListener("click",function(){
+  v2.bigCaptions=!v2.bigCaptions; store.set("bigCaptions",v2.bigCaptions);
+  state.captionSize=v2.bigCaptions?52:34; store.set("captionSize",state.captionSize);
+  renderCaptions(); renderMenu();
+});
+$("menuVibrate").addEventListener("click",function(){
+  v2.vibrate=!v2.vibrate; store.set("vibrate",v2.vibrate); renderMenu(); buzz(80);
+});
+$("menuOnboarding").addEventListener("click",function(){ $("menuSheet").hidden=true; $("onboarding").hidden=false; });
+$("onboardClose").addEventListener("click",function(){ $("onboarding").hidden=true; store.set("onboarded",true); });
+$("chatShare").addEventListener("click",function(){
+  var text=CORE.conversationExportText(state.conversation,state.lang);
+  if(navigator.share){ navigator.share({title:"SignBridge",text:text}).catch(function(){}); }
+  else if(navigator.clipboard){ navigator.clipboard.writeText(text).then(function(){
+    $("chatShare").textContent=L("הועתק","Copied");
+    setTimeout(renderMenu,1500);
+  }).catch(function(){}); }
+});
 $("freeShow").addEventListener("click", function () { showBig($("freeText").value, state.lang); });
 $("freeSave").addEventListener("click", function () {
   var before = state.custom.length;
@@ -2317,7 +2422,7 @@ window.addEventListener("pagehide", function () {
 });
 
 
-$("goAvatar").addEventListener("click", function () { showView("avatar"); });
+
 $("avatarTranslate").addEventListener("click", function () {
   translateAvatar($("avatarText").value, true);
 });
@@ -2370,6 +2475,7 @@ document.addEventListener("visibilitychange", function () {
 })();
 
 renderAll();
+if(store.get("onboarded",false)!==true && location.search.indexOf("no-onboard")<0){ $("onboarding").hidden=false; }
 loadTeachTemplates();
 startAvatarIdle();
 

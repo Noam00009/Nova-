@@ -77,7 +77,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.8.0");
+eq("version marker", CORE.VERSION, "signbridge-v2.0.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -332,7 +332,7 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v1.8.0", CORE.VERSION, "signbridge-v1.8.0");
+eq("version is v2.0.0", CORE.VERSION, "signbridge-v2.0.0");
 
 // v1.6: library tab, robot avatar, modern black design (static checks)
 const indexHtml = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -341,9 +341,9 @@ const stylesCss = readFileSync(new URL("./styles.css", import.meta.url), "utf8")
 check("library view exists", indexHtml.includes('id="view-library"'));
 check("library nav tab exists", indexHtml.includes('data-view="library"'));
 check("no emergency header button", !indexHtml.includes('id="emergencyBtn"') && !appJs.includes("emergencyBtn"));
-check("quiet emergency link exists", indexHtml.includes('id="emergencyLink"') && appJs.includes('$("emergencyLink")'));
+check("emergency in menu, no header button", indexHtml.includes('id="menuEmergency"') && !indexHtml.includes('id="emergencyBtn"'));
 check("emergency view still exists", indexHtml.includes('id="view-emergency"'));
-check("nav has exactly 6 tabs", (indexHtml.match(/class="nav-btn/g) || []).length === 6);
+check("nav has exactly 4 tabs", (indexHtml.match(/class="nav-btn/g) || []).length === 4);
 check("signs list lives in library", indexHtml.indexOf('id="signList"') > indexHtml.indexOf('id="view-library"'));
 check("practice lives in library", indexHtml.indexOf('id="practiceBox"') > indexHtml.indexOf('id="view-library"'));
 check("avatar view has no sign list", indexHtml.indexOf('id="signList"') > indexHtml.indexOf('id="view-avatar"') &&
@@ -462,7 +462,7 @@ check("hand count badge exists", indexHtml.includes('id="handCountBadge"'));
 check("teach templates stored in IndexedDB", appJs.includes("indexedDB.open") && appJs.includes("signbridge-teach"));
 check("library card can teach sign", appJs.includes("data-teach-sign"));
 check("both hands drawn", appJs.includes("list.slice(0, 2).forEach"));
-check("version v1.7.0 in index", indexHtml.includes("signbridge-v1.8.0"));
+check("version v2 in index (a)", indexHtml.includes("signbridge-v2.0.0"));
 
 
 // dynamic two-hand motion gestures (v1.8): trajectory detectors with
@@ -618,8 +618,19 @@ check("dynamic guide group wired", appJs.includes("dynamicGuideTitle") &&
   appJs.includes("CORE.DYNAMIC_GESTURES"));
 check("motion detector wired in loop", appJs.includes("CORE.detectMotionGesture(g.motionBuffer)"));
 check("priority wired in loop", appJs.includes("CORE.recognitionPriority"));
-check("version v1.8.0 in index", indexHtml.includes("signbridge-v1.8.0"));
+check("version v2 in index (b)", indexHtml.includes("signbridge-v2.0.0"));
 check("23 gestures in copy", appJs.includes("23 מחוות") && appJs.includes("23 built-in"));
 
+
+/* v2 simplification + new features */
+check("talk segments exist", indexHtml.includes('id="talkSegments"') && (indexHtml.match(/class="seg-btn/g)||[]).length===3);
+check("menu sheet exists", indexHtml.includes('id="menuSheet"') && indexHtml.includes('id="menuSound"'));
+check("onboarding exists", indexHtml.includes('id="onboarding"'));
+check("quick replies container", indexHtml.includes('id="quickReplies"'));
+eq("quick replies count", CORE.QUICK_REPLIES.length, 6);
+check("export text", CORE.conversationExportText([{side:"deaf",text:"שלום"},{side:"hearing",text:"היי"}],"he").includes("אני: שלום"));
+eq("sound rms silence", CORE.soundRms(new Float32Array([0,0,0])), 0);
+check("loud detection", CORE.isLoudSound(0.3) && !CORE.isLoudSound(0.05));
+check("secondary folds exist", (indexHtml.match(/<details/g)||[]).length>=8);
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
