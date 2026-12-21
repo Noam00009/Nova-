@@ -105,3 +105,42 @@ input[type=range]{width:100%;accent-color:var(--accent);height:36px}
   display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:14px;min-height:56px;cursor:pointer}
 .nav-btn svg{width:24px;height:24px}
 .nav-btn.active{color:var(--accent);background:rgba(255,122,26,.1)}
+
+/* v2 simplified */
+.top-actions{display:flex;gap:8px;align-items:center}
+.icon-btn{background:var(--card2);color:var(--text);border:1px solid var(--line);border-radius:999px;width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.icon-btn svg{width:20px;height:20px}
+.hero{display:flex;gap:16px;align-items:center;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:24px;padding:16px;margin-bottom:14px}
+.ring{width:128px;height:128px;flex:none}
+.hero-hello{font-size:24px;font-weight:900;margin-bottom:4px}
+.goal-edit{display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:800;color:var(--accent2)}
+.mini-btn{background:#000;border:1px solid var(--line);color:var(--text);border-radius:999px;width:36px;height:36px;font-size:18px;font-weight:900;cursor:pointer}
+.mega-btn{display:block;width:100%;border:none;border-radius:20px;padding:20px;font-size:20px;font-weight:900;min-height:68px;cursor:pointer;margin-bottom:10px;background:linear-gradient(180deg,var(--accent2),var(--accent));color:#160a00;box-shadow:0 8px 30px rgba(255,122,26,.25)}
+.mega-btn.secondary{background:#17171e;color:var(--text);border:1px solid var(--line);box-shadow:none}
+.mega-btn:active{transform:scale(.99)}
+.drill-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.drill-card{display:block;width:100%;text-align:start;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);border-radius:18px;padding:14px;color:var(--text);cursor:pointer;margin-bottom:10px}
+.drill-card.small{margin-bottom:0;padding:12px}
+.drill-target{color:var(--accent2);font-weight:800;font-size:13px;margin-top:6px}
+.weak-card{border-color:rgba(255,122,26,.5)}
+.weak-text{font-weight:800;margin-bottom:10px;line-height:1.4}
+.session-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px}
+.score-hero{text-align:center;padding:18px 0 8px}
+.score-main{font-size:72px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.score-sub{font-size:20px;font-weight:800;color:var(--accent2);margin-top:6px}
+.session-tools{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap}
+.chip-btn{flex:1;background:#000;border:1px solid var(--line);color:var(--text);border-radius:999px;padding:11px 10px;font-weight:800;font-size:14px;min-height:46px;cursor:pointer;white-space:nowrap}
+.chip-btn.accent{color:var(--accent2);border-color:rgba(255,122,26,.5);flex:none}
+.primary-btn.full,.ghost-btn.full{width:100%;margin-top:10px}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.step{font-size:11px;font-weight:800;color:var(--muted);text-align:center;line-height:1.25}
+.step-num{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:999px;border:2px solid var(--line);margin:0 auto 4px;font-size:14px}
+.step.active{color:var(--accent2)} .step.active .step-num{border-color:var(--accent);background:rgba(255,122,26,.15)}
+.step.done{color:var(--green)} .step.done .step-num{border-color:var(--green)}
+.cam-score{position:absolute;bottom:10px;inset-inline-end:10px;background:rgba(0,0,0,.75);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-weight:900}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.7);display:flex;align-items:flex-end}
+.sheet-card{background:#101014;border-top:1px solid var(--line);border-radius:24px 24px 0 0;padding:18px;width:100%;max-width:560px;margin:0 auto calc(0px + env(safe-area-inset-bottom))}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;padding:14px 2px;font-weight:800;border-bottom:1px solid var(--line)}
+.toggle-row input{width:26px;height:26px;accent-color:var(--accent)}
+.toast{position:fixed;top:calc(70px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:50;background:#17171e;border:1px solid var(--accent);color:var(--text);border-radius:999px;padding:12px 20px;font-weight:900;box-shadow:0 10px 40px rgba(0,0,0,.6);white-space:nowrap}

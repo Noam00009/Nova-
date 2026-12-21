@@ -1,4 +1,4 @@
-const CACHE = "hoopstats-v1.0.0";
+const CACHE = "hoopstats-v2.0.0";
 const ASSETS = ["./", "index.html", "styles.css", "app.js", "core.js", "manifest.json", "icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));

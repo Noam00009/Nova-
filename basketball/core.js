@@ -1,5 +1,5 @@
 // HoopStats core: pure ball-tracking + stats logic. No DOM. Tested in node.
-export const VERSION = "hoopstats-v1.0.0";
+export const VERSION = "hoopstats-v2.0.0";
 
 // ---------- Colour ----------
 export function rgbToHsv(r, g, b) {
@@ -274,4 +274,63 @@ export function isValidSession(s) {
 export function fmtDuration(ms) {
   const sec = Math.max(0, Math.round(ms / 1000));
   return Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+}
+
+// ---------- v2: goals, drills, insights, tracking smoothing ----------
+export const DRILLS = [
+  { id:"form", mode:"free", target:30, type:"2pt", he:["זריקות טכניקה","קרוב לסל, יד אחת, קשת גבוהה"], en:["Form shooting","Close to the hoop, one hand, high arc"] },
+  { id:"mikan", mode:"free", target:20, type:"2pt", he:["מייקן","ליאפ ימין ושמאל לסירוגין מתחת לסל"], en:["Mikan drill","Alternating right/left layups under the hoop"] },
+  { id:"spots", mode:"atw", target:7, type:"2pt", he:["חמש נקודות","קלעו מכל נקודה לפי הסדר"], en:["Spot shooting","Make it from every spot in order"] },
+  { id:"ft10", mode:"ft", target:10, type:"ft", he:["עונשין ×10","עשר קליעות עונשין, אותו קצב כל פעם"], en:["Free throws ×10","Ten free throws, same routine every time"] },
+  { id:"corner3", mode:"free", target:15, type:"3pt", he:["פינות שלוש","שלשות מהפינות, רגליים מוכנות"], en:["Corner threes","Corner 3s, feet ready before the catch"] },
+  { id:"minute", mode:"timer", target:10, type:"2pt", he:["דקת קליעות","כמה שיותר קליעות ב-60 שניות"], en:["One-minute makes","As many makes as you can in 60 seconds"] },
+];
+export function dayKey(ts){ const d=new Date(ts); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+export function todayStats(sessions, current, now=Date.now()){
+  const shots=[];
+  for(const s of sessions||[]) for(const sh of s.shots||[]) if(dayKey(sh.at||s.startedAt)===dayKey(now)) shots.push(sh);
+  if(current) for(const sh of current.shots||[]) if(dayKey(sh.at||current.startedAt)===dayKey(now)) shots.push(sh);
+  const st=computeStats(shots); return {...st, day:dayKey(now)};
+}
+export function goalProgress(today, goal){
+  const g=Math.max(1, goal||50);
+  return { goal:g, makes:today?today.makes:0, pct:Math.min(100, Math.round(((today?today.makes:0)/g)*100)), done:(today?today.makes:0)>=g };
+}
+export function weeklySummary(sessions, now=Date.now()){
+  const weekAgo=now-7*86400000; const shots=[]; let count=0;
+  for(const s of sessions||[]){ if(s.startedAt>=weekAgo){ count++; shots.push(...(s.shots||[])); } }
+  const st=computeStats(shots);
+  return { sessions:count, shots:st.shots, makes:st.makes, fgPct:st.fgPct, bestStreak:st.bestStreak };
+}
+export function weaknessFinder(shots){
+  const zs=zoneStats(shots); let worst=null, best=null;
+  for(const z of ZONES){ const d=zs[z]; if(d.shots>=5){
+    if(!worst||d.pct<worst.pct) worst={zone:z,...d};
+    if(!best||d.pct>best.pct) best={zone:z,...d};
+  }}
+  const drillFor={paint:"mikan","left-mid":"form","right-mid":"form",top:"spots","left-corner3":"corner3","right-corner3":"corner3","left-wing3":"corner3","right-wing3":"corner3",deep:"form"};
+  if(worst && worst.pct>60) worst=null;
+  return { worst, best, drillId: worst?drillFor[worst.zone]:"form" };
+}
+export function smoothPoint(prev, point, alpha=0.55){
+  if(!point) return prev||null;
+  if(!prev) return {...point, vx:0, vy:0};
+  const x=prev.x+alpha*(point.x-prev.x), y=prev.y+alpha*(point.y-prev.y);
+  return { x, y, radius:point.radius, confidence:point.confidence,
+    vx:(prev.vx||0)*0.6+(x-prev.x)*0.4, vy:(prev.vy||0)*0.6+(y-prev.y)*0.4 };
+}
+export function predictPoint(p, steps=1){
+  if(!p) return null;
+  return {...p, x:Math.min(1,Math.max(0,p.x+(p.vx||0)*steps)), y:Math.min(1,Math.max(0,p.y+(p.vy||0)*steps))};
+}
+export function nextSensitivity(current, state){
+  // state: 'lost' (no ball for a while) | 'noisy' (too much orange) | 'ok'
+  if(state==="lost") return Math.min(0.85, Math.round((current+0.08)*100)/100);
+  if(state==="noisy") return Math.max(0.2, Math.round((current-0.08)*100)/100);
+  return current;
+}
+export function isPersonalBest(session, sessions){
+  const sum=summarizeSession(session); if(sum.shots<10) return false;
+  const prev=(sessions||[]).map(summarizeSession).filter(s=>s.shots>=10);
+  return prev.every(s=>sum.fgPct>s.fgPct);
 }

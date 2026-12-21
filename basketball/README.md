@@ -11,4 +11,9 @@ Hebrew-first RTL + English, modern black design, emoji-free.
 - Modes: free shooting, free throws, around the world, 60-second challenge.
 - `core.js` is pure logic (detection, trajectory, stats) with node tests in `tests.mjs`.
 
-Version: hoopstats-v1.0.0
+Version: hoopstats-v2.0.0
+- v2: simplified Home (daily goal ring, one-tap start), minimal session screen,
+  guided 4-step camera setup, drill library, weakness finder, weekly summary,
+  shareable stats card, voice/haptic feedback, smoothed ball tracking with
+  auto-sensitivity. Settings (name, voice, vibration, sensitivity, clear
+  history) live behind the gear icon.

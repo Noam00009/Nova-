@@ -110,5 +110,34 @@ eq(C.summarizeSession(s1).durationMs, 60000, "duration");
 eq(C.fmtDuration(75000), "1:15", "fmt duration");
 eq(C.ATW_SPOTS.length, 7, "atw spots");
 
-console.log(`\n${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+
+
+// v2 additions
+ok(C.DRILLS.length===6 && C.DRILLS.every(d=>d.target>0&&d.he&&d.en), "drills library");
+{
+  const now=Date.now();
+  const cur={startedAt:now,shots:[{made:true,at:now},{made:true,at:now},{made:false,at:now}]};
+  const today=C.todayStats([],cur,now);
+  eq(today.makes,2,"today makes");
+  eq(C.goalProgress(today,4).pct,50,"goal pct");
+  ok(C.goalProgress(today,2).done,"goal done");
+  const s={startedAt:now,endedAt:now+60000,shots:Array.from({length:6},(_,i)=>({made:i<1,cx:0.08,cy:0.16,at:now}))};
+  eq(C.weeklySummary([s],now).sessions,1,"weekly sessions");
+  const w=C.weaknessFinder(s.shots);
+  eq(w.worst.zone,"left-corner3","weak zone"); eq(w.drillId,"corner3","weak drill");
+}
+{
+  const a=C.smoothPoint(null,{x:0,y:0}); const b=C.smoothPoint(a,{x:1,y:0});
+  ok(b.x>0&&b.x<1&&b.vx>0,"smoothing");
+  ok(C.predictPoint(b,1).x>b.x,"prediction");
+  ok(C.nextSensitivity(0.5,"lost")>0.5,"sens up");
+  ok(C.nextSensitivity(0.5,"noisy")<0.5,"sens down");
+  eq(C.nextSensitivity(0.85,"lost"),0.85,"sens cap");
+  const mk=(m,n)=>({startedAt:1,endedAt:2,shots:Array.from({length:n},(_,i)=>({made:i<m}))});
+  ok(C.isPersonalBest(mk(8,10),[mk(5,10)]),"pb true");
+  ok(!C.isPersonalBest(mk(4,10),[mk(5,10)]),"pb false");
+  ok(!C.isPersonalBest(mk(3,3),[]),"pb needs 10");
+}
+
+console.log(`${pass} passed, ${fail} failed`);
+if(fail) process.exit(1);

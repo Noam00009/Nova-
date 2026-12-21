@@ -22,118 +22,141 @@
       <div class="brand-sub" data-i18n="subtitle">סטטיסטיקות כדורסל</div>
     </div>
   </div>
-  <button id="langBtn" class="lang-btn" type="button">EN</button>
+  <div class="top-actions">
+    <button id="settingsBtn" class="icon-btn" type="button" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></button>
+    <button id="langBtn" class="lang-btn" type="button">EN</button>
+  </div>
 </header>
 
+<div id="toast" class="toast hidden"></div>
+
 <main id="app">
-  <!-- TRAIN -->
-  <section id="view-train" class="view active">
-    <div class="card profile-card">
-      <label class="field-label" data-i18n="playerName">שם השחקן</label>
-      <input id="playerName" type="text" autocomplete="off" placeholder="Noam">
-      <div id="careerLine" class="muted"></div>
-    </div>
-
-    <h2 class="section-title" data-i18n="chooseMode">בחרו אימון</h2>
-    <div class="mode-grid" id="modeGrid"></div>
-
-    <div class="card session-card">
-      <div class="session-head">
-        <div>
-          <div class="session-mode" id="sessionModeLabel"></div>
-          <div class="muted small" id="sessionMeta"></div>
+  <!-- HOME: one big start + today -->
+  <section id="view-home" class="view active">
+    <div class="hero">
+      <div class="ring-wrap" id="goalRing"></div>
+      <div class="hero-text">
+        <div class="hero-hello" id="heroHello"></div>
+        <div class="muted" id="todayLine"></div>
+        <div class="goal-edit">
+          <button id="goalMinus" class="mini-btn" type="button" aria-label="-">−</button>
+          <span id="goalLabel"></span>
+          <button id="goalPlus" class="mini-btn" type="button" aria-label="+">+</button>
         </div>
-        <div class="session-clock" id="sessionClock">0:00</div>
-      </div>
-      <div class="big-stats">
-        <div class="big-stat"><div class="big-num" id="statFg">0%</div><div class="big-lab" data-i18n="fgPct">אחוז קליעה</div></div>
-        <div class="big-stat"><div class="big-num" id="statMakes">0/0</div><div class="big-lab" data-i18n="makesShots">קליעות / זריקות</div></div>
-        <div class="big-stat"><div class="big-num" id="statStreak">0</div><div class="big-lab" data-i18n="streak">רצף</div></div>
-      </div>
-      <div id="challengeLine" class="challenge-line"></div>
-
-      <div class="type-row" id="typeRow" role="group"></div>
-
-      <p class="muted small center" data-i18n="tapCourt">הקישו על המגרש איפה זרקתם (לא חובה)</p>
-      <div id="courtTap" class="court-wrap"></div>
-
-      <div class="shot-buttons">
-        <button id="madeBtn" class="shot-btn made" type="button"></button>
-        <button id="missBtn" class="shot-btn miss" type="button"></button>
-      </div>
-      <div class="row-buttons">
-        <button id="undoBtn" class="ghost-btn" type="button" data-i18n="undo">בטל אחרון</button>
-        <button id="endSessionBtn" class="ghost-btn danger" type="button" data-i18n="endSession">סיום אימון ושמירה</button>
       </div>
     </div>
+
+    <button id="startCameraBtn" class="mega-btn" type="button"></button>
+    <button id="startManualBtn" class="mega-btn secondary" type="button"></button>
+
+    <div id="weakCard" class="card weak-card hidden"></div>
+
+    <h2 class="section-title" data-i18n="quickDrills">תרגילים מהירים</h2>
+    <div class="drill-row" id="drillRow"></div>
   </section>
 
-  <!-- CAMERA -->
+  <!-- SESSION: minimal -->
+  <section id="view-session" class="view">
+    <div class="session-top">
+      <div>
+        <div class="session-mode" id="sessionModeLabel"></div>
+        <div class="muted small" id="sessionMeta"></div>
+      </div>
+      <div class="session-clock" id="sessionClock">0:00</div>
+    </div>
+    <div class="score-hero">
+      <div class="score-main" id="statMakes">0/0</div>
+      <div class="score-sub"><span id="statFg">0%</span> · <span data-i18n="streak">רצף</span> <span id="statStreak">0</span></div>
+      <div id="challengeLine" class="challenge-line"></div>
+    </div>
+
+    <div class="shot-buttons">
+      <button id="madeBtn" class="shot-btn made" type="button"></button>
+      <button id="missBtn" class="shot-btn miss" type="button"></button>
+    </div>
+    <div class="session-tools">
+      <button id="typeCycleBtn" class="chip-btn" type="button"></button>
+      <button id="courtToggleBtn" class="chip-btn" type="button" data-i18n="shotSpot">מיקום זריקה</button>
+      <button id="undoBtn" class="chip-btn" type="button" data-i18n="undo">בטל</button>
+    </div>
+    <div id="courtBox" class="hidden">
+      <p class="muted small center" data-i18n="tapCourt">הקישו על המגרש איפה זרקתם</p>
+      <div id="courtTap" class="court-wrap"></div>
+    </div>
+    <button id="endSessionBtn" class="primary-btn full" type="button" data-i18n="endSession">סיום ושמירה</button>
+  </section>
+
+  <!-- CAMERA: guided steps -->
   <section id="view-camera" class="view">
-    <div class="card cam-card">
-      <div class="cam-stage" id="camStage">
-        <video id="camVideo" playsinline muted autoplay></video>
-        <canvas id="camCanvas"></canvas>
-        <div id="camPlaceholder" class="cam-placeholder">
-          <svg viewBox="0 0 48 48" class="cam-icon" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#ff7a1a" stroke-width="3"/><path d="M3 24h42M24 3v42M9 9c8 8 8 22 0 30M39 9c-8 8-8 22 0 30" fill="none" stroke="#ff7a1a" stroke-width="2.4"/></svg>
-          <p data-i18n="camIntro">המצלמה עוקבת אחרי הכדור הכתום ומזהה קליעות ליד הסל.</p>
-        </div>
-        <div id="ballBadge" class="ball-badge hidden"></div>
-        <div id="shotFlash" class="shot-flash hidden"></div>
+    <div class="steps" id="camSteps"></div>
+    <div class="cam-stage" id="camStage">
+      <video id="camVideo" playsinline muted autoplay></video>
+      <canvas id="camCanvas"></canvas>
+      <div id="camPlaceholder" class="cam-placeholder">
+        <svg viewBox="0 0 48 48" class="cam-icon" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#ff7a1a" stroke-width="3"/><path d="M3 24h42M24 3v42M9 9c8 8 8 22 0 30M39 9c-8 8-8 22 0 30" fill="none" stroke="#ff7a1a" stroke-width="2.4"/></svg>
+        <p id="camStepText"></p>
       </div>
+      <div id="ballBadge" class="ball-badge hidden"></div>
+      <div id="shotFlash" class="shot-flash hidden"></div>
+      <div class="cam-score" id="camScore"></div>
+    </div>
+    <p id="camStatus" class="muted small center"></p>
+
+    <button id="camMainBtn" class="mega-btn" type="button"></button>
+    <div class="session-tools">
+      <button id="camBackBtn" class="chip-btn hidden" type="button" data-i18n="back">חזרה</button>
+      <button id="camFlipBtn" class="chip-btn hidden" type="button" data-i18n="flipCamera">הפוך מצלמה</button>
+      <button id="camStopBtn" class="chip-btn hidden" type="button" data-i18n="stopCamera">עצור</button>
+    </div>
+
+    <div id="confirmBox" class="confirm-box hidden">
+      <div id="confirmText"></div>
       <div class="row-buttons">
-        <button id="camStartBtn" class="primary-btn" type="button" data-i18n="startCamera">הפעל מצלמה</button>
-        <button id="camFlipBtn" class="ghost-btn hidden" type="button" data-i18n="flipCamera">הפוך מצלמה</button>
-        <button id="camStopBtn" class="ghost-btn hidden" type="button" data-i18n="stopCamera">עצור</button>
+        <button id="confirmYes" class="ghost-btn ok" type="button" data-i18n="correct">נכון</button>
+        <button id="confirmFlip" class="ghost-btn" type="button" data-i18n="flipResult">הפוך</button>
+        <button id="confirmDelete" class="ghost-btn danger" type="button" data-i18n="deleteShot">מחק</button>
       </div>
-      <p id="camStatus" class="muted small center"></p>
+    </div>
 
-      <div class="cam-tools">
-        <button id="hoopBtn" class="tool-btn" type="button" data-i18n="markHoop">סמן את הסל</button>
-        <button id="calibrateBtn" class="tool-btn" type="button" data-i18n="calibrate">כוון צבע: הקש על הכדור</button>
-      </div>
-      <label class="field-label" for="sensitivity"><span data-i18n="sensitivity">רגישות זיהוי</span> <span id="sensVal"></span></label>
-      <input id="sensitivity" type="range" min="0" max="100" value="50">
-      <p class="muted small" data-i18n="camHonest">הזיהוי עובד הכי טוב עם כדור כתום, אור טוב ורקע פשוט. לפעמים הוא טועה, לכן תמיד אפשר לתקן ידנית.</p>
-
-      <div id="confirmBox" class="confirm-box hidden">
-        <div id="confirmText"></div>
-        <div class="row-buttons">
-          <button id="confirmYes" class="ghost-btn ok" type="button" data-i18n="correct">נכון</button>
-          <button id="confirmFlip" class="ghost-btn" type="button" data-i18n="flipResult">הפוך תוצאה</button>
-          <button id="confirmDelete" class="ghost-btn danger" type="button" data-i18n="deleteShot">מחק</button>
-        </div>
-      </div>
-
-      <div class="type-row" id="camTypeRow" role="group"></div>
+    <div id="camShotBox" class="hidden">
       <div class="shot-buttons">
         <button id="camMadeBtn" class="shot-btn made" type="button"></button>
         <button id="camMissBtn" class="shot-btn miss" type="button"></button>
       </div>
-      <div class="muted small center" id="camSessionLine"></div>
+      <button id="camEndBtn" class="primary-btn full" type="button" data-i18n="endSession">סיום ושמירה</button>
     </div>
+    <p class="muted small center" data-i18n="camHonest">עובד הכי טוב עם כדור כתום, אור טוב ורקע פשוט. תמיד אפשר לתקן ידנית.</p>
   </section>
 
-  <!-- STATS -->
-  <section id="view-stats" class="view">
+  <!-- DRILLS -->
+  <section id="view-drills" class="view">
+    <h2 class="section-title" data-i18n="drillLibrary">ספריית תרגילים</h2>
+    <div id="drillList"></div>
+    <h2 class="section-title" data-i18n="chooseMode">מצבי אימון</h2>
+    <div class="mode-grid" id="modeGrid"></div>
+  </section>
+
+  <!-- PROGRESS: stats + history merged -->
+  <section id="view-progress" class="view">
     <div class="card">
-      <h2 class="section-title" data-i18n="allTime">כל הזמנים</h2>
+      <div class="card-head">
+        <h2 class="section-title" data-i18n="allTime">כל הזמנים</h2>
+        <button id="shareBtn" class="chip-btn accent" type="button" data-i18n="shareCard">שתף כרטיס</button>
+      </div>
       <div class="big-stats" id="careerStats"></div>
+      <div id="weeklyLine" class="muted center"></div>
       <div id="typeBars"></div>
     </div>
     <div class="card">
       <h2 class="section-title" data-i18n="zoneChart">מפת אזורים</h2>
       <div id="courtZones" class="court-wrap"></div>
       <div id="zoneList"></div>
+      <div id="weakLine"></div>
     </div>
     <div class="card">
-      <h2 class="section-title" data-i18n="trend">מגמת אחוז קליעה</h2>
+      <h2 class="section-title" data-i18n="trend">מגמה</h2>
       <div id="trendChart"></div>
     </div>
-  </section>
-
-  <!-- HISTORY -->
-  <section id="view-history" class="view">
     <div class="card">
       <h2 class="section-title" data-i18n="records">שיאים</h2>
       <div id="recordsBox"></div>
@@ -141,14 +164,29 @@
     <div class="card">
       <h2 class="section-title" data-i18n="pastSessions">אימונים קודמים</h2>
       <div id="historyList"></div>
-      <button id="clearHistoryBtn" class="ghost-btn danger" type="button" data-i18n="clearHistory">מחק היסטוריה</button>
     </div>
     <p class="muted small center" id="versionLine"></p>
   </section>
 </main>
 
-<nav class="bottom-nav" id="bottomNav"></nav>
+<!-- SETTINGS sheet: everything rare lives here -->
+<div id="settingsSheet" class="sheet hidden">
+  <div class="sheet-card">
+    <div class="card-head">
+      <h2 class="section-title" data-i18n="settings">הגדרות</h2>
+      <button id="settingsClose" class="mini-btn" type="button" aria-label="Close">×</button>
+    </div>
+    <label class="field-label" data-i18n="playerName">שם השחקן</label>
+    <input id="playerName" type="text" autocomplete="off" placeholder="Noam">
+    <label class="toggle-row"><span data-i18n="voiceFeedback">קול מעודד</span><input id="voiceToggle" type="checkbox"></label>
+    <label class="toggle-row"><span data-i18n="hapticFeedback">רטט</span><input id="hapticToggle" type="checkbox"></label>
+    <label class="field-label" for="sensitivity"><span data-i18n="sensitivity">רגישות זיהוי כדור</span> <span id="sensVal"></span></label>
+    <input id="sensitivity" type="range" min="0" max="100" value="50">
+    <button id="clearHistoryBtn" class="ghost-btn danger full" type="button" data-i18n="clearHistory">מחק היסטוריה</button>
+  </div>
+</div>
 
+<nav class="bottom-nav" id="bottomNav"></nav>
 <script type="module" src="app.js"></script>
 </body>
 </html>
