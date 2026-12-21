@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const DATA = require("./data.js");
 const CORE = require("./core.js");
+const SIGNS = require("./signs.js");
 
 let passed = 0, failed = 0;
 function check(name, cond) {
@@ -75,7 +76,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.1.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.2.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -133,6 +134,43 @@ eq("changed ratio mismatched", CORE.changedPixelRatio(black, new Uint8ClampedArr
 check("motion triggers above threshold", CORE.motionTriggered(0.05));
 check("motion quiet below threshold", !CORE.motionTriggered(0.01));
 check("motion junk never triggers", !CORE.motionTriggered("x"));
+
+
+// signs data integrity (ISL from ISL-LEX)
+eq("signs have no problems", CORE.validateSigns(SIGNS), []);
+check("at least 36 signs", SIGNS.SIGNS.length >= 36);
+check("all signs labelled ISL", SIGNS.SIGNS.every(s => s.lang === "ISL"));
+check("every sign has source video", SIGNS.SIGNS.every(s => s.video && s.video.startsWith("https://vimeo.com/")));
+check("every sign has he+en descriptions", SIGNS.SIGNS.every(s => s.descHe.length > 5 && s.descEn.length > 5));
+for (const c of SIGNS.SIGN_CATEGORIES) {
+  check(`sign category ${c.id} has signs`, CORE.signsForCategory(SIGNS, c.id).length >= 3);
+}
+eq("signs all category", CORE.signsForCategory(SIGNS, "all").length, SIGNS.SIGNS.length);
+check("search finds water in Hebrew", CORE.searchSigns(SIGNS, "מים", "all").some(s => s.en === "Water"));
+check("search finds water in English", CORE.searchSigns(SIGNS, "water", "all").some(s => s.he === "מים"));
+check("search respects category", CORE.searchSigns(SIGNS, "מים", "greetings").length === 0);
+check("search junk is empty", CORE.searchSigns(SIGNS, "zzzz", "all").length === 0);
+check("validateSigns catches unlabelled sign",
+  CORE.validateSigns({ SIGN_CATEGORIES: SIGNS.SIGN_CATEGORIES, SIGNS: [{ id: "x", cat: "greetings", he: "א", en: "a", descHe: "א", descEn: "a", video: "https://vimeo.com/1" }] }).length > 0);
+
+// practice quiz logic (deterministic rand)
+let seed = 42;
+const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+for (let i = 0; i < 25; i++) {
+  const q = CORE.buildSignQuiz(SIGNS.SIGNS, rand);
+  check("quiz has 4 options", q && q.options.length === 4);
+  check("quiz options unique", new Set(q.options.map(o => o.id)).size === 4);
+  check("quiz answer among options", q.options.some(o => o.id === q.answerId));
+}
+eq("quiz needs 4 signs", CORE.buildSignQuiz(SIGNS.SIGNS.slice(0, 3), rand), null);
+let practice = CORE.sanitizePractice(null);
+eq("practice starts at zero", practice, { score: 0, streak: 0, best: 0, answered: 0 });
+practice = CORE.applyPracticeAnswer(practice, true);
+practice = CORE.applyPracticeAnswer(practice, true);
+eq("practice two correct", practice, { score: 20, streak: 2, best: 2, answered: 2 });
+practice = CORE.applyPracticeAnswer(practice, false);
+eq("practice wrong resets streak", practice, { score: 20, streak: 0, best: 2, answered: 3 });
+eq("practice junk sanitised", CORE.sanitizePractice({ score: -5, streak: "x" }), { score: 0, streak: 0, best: 0, answered: 0 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1,7 +1,9 @@
 "use strict";
-/* SignBridge v1.1.0 — text/speech/captions bridge + camera for sign photos
-   and short clips. Still no camera sign-language recognition. */
+/* SignBridge v1.2.0 — text/speech/captions bridge, camera for sign photos
+   and short clips, and real ISL signs from ISL-LEX with source videos.
+   Still no camera sign-language recognition. */
 var DATA = window.SignBridgeData;
+var SIGNS = window.SignBridgeSigns;
 var CORE = window.SignBridgeCore;
 
 var STR = {
@@ -24,7 +26,7 @@ var STR = {
     contactPhone: "טלפון של איש הקשר", note: "הערה חשובה (למשל אלרגיה)",
     save: "שמור", storedLocally: "הפרטים נשמרים רק במכשיר הזה.",
     honestTitle: "בכנות, מה האפליקציה עושה",
-    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים. היא עדיין לא מזהה שפת סימנים מהמצלמה — זה קשה מאוד, וחברות גדולות עובדות על זה. סרטוני סימנים אמיתיים צריכים להגיע מקהילת החירשים, ולכן לא המצאנו איורים.",
+    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. היא עדיין לא מזהה שפת סימנים מהמצלמה — זה קשה מאוד, וחברות גדולות עובדות על זה. לא המצאנו סימנים או איורים.",
     cameraIntro: "צלמו סימן בתמונה או בסרטון קצר, והראו או שלחו אותו.",
     guideLabel: "פנים וידיים בתוך המסגרת",
     cameraOff: "המצלמה כבויה",
@@ -72,7 +74,23 @@ var STR = {
     saved: "נשמר במכשיר הזה.", phraseSaved: "המשפט נשמר.",
     attentionDone: "המסך הבהב. אם המכשיר תומך, הוא גם רטט.",
     whoDeaf: "אני", whoHearing: "הצד השני",
-    deletePhrase: "מחק משפט", noResults: "לא נמצאו משפטים."
+    deletePhrase: "מחק משפט", noResults: "לא נמצאו משפטים.",
+    signsTitle: "סימנים בשפת הסימנים הישראלית",
+    signsIntro: "40 סימנים של יום־יום. בכל כרטיס: איך עושים את הסימן, וקישור לסרטון אמיתי. התיאור הוא סיכום קצר — צפו בסרטון כדי ללמוד נכון.",
+    searchSigns: "חפשו סימן...",
+    signsSource: "מקור הסימנים והסרטונים: ISL-LEX, אוניברסיטת חיפה (CC BY-NC 4.0). הסרטונים נפתחים באתר המקור.",
+    watchSign: "צפו בסימן", practiseCamera: "תרגלו עם המצלמה",
+    islBadge: "שס״י · ISL", aslBadge: "ASL",
+    noSigns: "לא נמצאו סימנים.",
+    practiceTitle: "תרגול סימנים",
+    practiceIntro: "קראו את התיאור ובחרו את המילה הנכונה. או נסו לסמן בעצמכם ואז גלו.",
+    practiceScore: "נקודות", practiceStreak: "רצף", practiceBest: "שיא",
+    practiceQuestion: "איזו מילה הסימן הזה?",
+    practiceCorrect: "נכון! כל הכבוד.", practiceWrong: "לא בדיוק. התשובה הנכונה:",
+    practiceNext: "הסימן הבא", practiceReveal: "גלו את התשובה",
+    practiceFlash: "כרטיס תרגול: נסו לסמן את המילה, ואז גלו את התיאור.",
+    practiceModeQuiz: "חידון", practiceModeFlash: "כרטיסים",
+    practiseSignNow: "מתרגלים את הסימן:"
   },
   en: {
     tagline: "A bridge between deaf and hearing people",
@@ -93,7 +111,7 @@ var STR = {
     contactPhone: "Contact phone", note: "Important note (e.g. allergy)",
     save: "Save", storedLocally: "Details are stored only on this device.",
     honestTitle: "Honestly, what this app does",
-    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips. It does not recognise sign language from the camera yet — that is very hard AI, and big companies work on it. Real sign videos must come from the deaf community, so we did not invent illustrations.",
+    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. It does not recognise sign language from the camera yet — that is very hard AI, and big companies work on it. We did not invent signs or illustrations.",
     cameraIntro: "Take a photo or a short clip of a sign, then show or send it.",
     guideLabel: "Face and hands inside the frame",
     cameraOff: "Camera is off",
@@ -141,7 +159,23 @@ var STR = {
     saved: "Saved on this device.", phraseSaved: "Phrase saved.",
     attentionDone: "Screen flashed. If the device supports it, it also vibrated.",
     whoDeaf: "Me", whoHearing: "Other side",
-    deletePhrase: "Delete phrase", noResults: "No phrases found."
+    deletePhrase: "Delete phrase", noResults: "No phrases found.",
+    signsTitle: "Signs in Israeli Sign Language",
+    signsIntro: "40 everyday signs. Each card: how to make the sign, and a link to a real video. The description is a short summary — watch the video to learn it properly.",
+    searchSigns: "Search signs...",
+    signsSource: "Signs and videos source: ISL-LEX, University of Haifa (CC BY-NC 4.0). Videos open on the source site.",
+    watchSign: "Watch the sign", practiseCamera: "Practise with camera",
+    islBadge: "ISL", aslBadge: "ASL",
+    noSigns: "No signs found.",
+    practiceTitle: "Sign practice",
+    practiceIntro: "Read the description and pick the right word. Or try signing it yourself, then reveal.",
+    practiceScore: "Score", practiceStreak: "Streak", practiceBest: "Best",
+    practiceQuestion: "Which word is this sign?",
+    practiceCorrect: "Correct! Well done.", practiceWrong: "Not quite. The right answer:",
+    practiceNext: "Next sign", practiceReveal: "Reveal the answer",
+    practiceFlash: "Flashcard: try to sign the word, then reveal the description.",
+    practiceModeQuiz: "Quiz", practiceModeFlash: "Flashcards",
+    practiseSignNow: "Practising the sign:"
   }
 };
 
@@ -185,6 +219,10 @@ var state = {
   captions: [],
   bigText: "", bigLang: "he",
   listening: false,
+  signCategory: "greetings",
+  practice: CORE.sanitizePractice(store.get("signPractice", {})),
+  practiceMode: "quiz",
+  quiz: null, quizAnswered: false, flashSign: null, flashRevealed: false,
   camera: {
     stream: null, facing: "user", starting: false,
     recorder: null, chunks: [], recording: false, recordTimer: null, recordStartedAt: 0,
@@ -393,9 +431,150 @@ function renderLearn() {
   });
 }
 
+/* ---------- signs (ISL, from ISL-LEX) ---------- */
+function signWord(sign) { return state.lang === "he" ? sign.he : sign.en; }
+function signSub(sign) { return state.lang === "he" ? sign.en : sign.he; }
+function signDesc(sign) { return state.lang === "he" ? sign.descHe : sign.descEn; }
+
+function renderSignCategories() {
+  var cats = [{ id: "all", he: "הכול", en: "All" }].concat(SIGNS.SIGN_CATEGORIES);
+  $("signCategoryRow").innerHTML = cats.map(function (c) {
+    var active = c.id === state.signCategory ? " active" : "";
+    return '<button type="button" class="cat-btn' + active + '" data-signcat="' + c.id + '">' +
+      esc(state.lang === "he" ? c.he : c.en) + "</button>";
+  }).join("");
+  document.querySelectorAll("[data-signcat]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.signCategory = btn.getAttribute("data-signcat");
+      renderSignCategories(); renderSigns();
+    });
+  });
+}
+
+function renderSigns() {
+  var list = CORE.searchSigns(SIGNS, $("signSearch").value, state.signCategory);
+  if (!list.length) {
+    $("signList").innerHTML = '<p class="muted">' + esc(t("noSigns")) + "</p>";
+    return;
+  }
+  $("signList").innerHTML = list.map(function (sign) {
+    var badge = sign.lang === "ISL" ? t("islBadge") : t("aslBadge");
+    return '<article class="sign-card">' +
+      '<div class="sign-head"><span class="sign-word">' + esc(signWord(sign)) + "</span>" +
+      '<span class="sign-sub">' + esc(signSub(sign)) + "</span>" +
+      '<span class="sign-badge">' + esc(badge) + "</span></div>" +
+      '<p class="sign-desc">' + esc(signDesc(sign)) + "</p>" +
+      '<div class="row sign-actions">' +
+      '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(sign.video) + '">' + esc(t("watchSign")) + "</a>" +
+      '<button type="button" class="btn" data-practise="' + esc(sign.id) + '">' + esc(t("practiseCamera")) + "</button>" +
+      "</div></article>";
+  }).join("");
+  document.querySelectorAll("[data-practise]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var sign = SIGNS.SIGNS.filter(function (s) { return s.id === btn.getAttribute("data-practise"); })[0];
+      var navBtn = document.querySelector('.nav-btn[data-view="camera"]');
+      if (navBtn) navBtn.click();
+      if (sign) $("camStatus").textContent = t("practiseSignNow") + " " + signWord(sign) + " — " + signDesc(sign);
+    });
+  });
+}
+
+function renderPracticeStats() {
+  var p = state.practice;
+  $("practiceStats").textContent =
+    t("practiceScore") + ": " + p.score + " · " +
+    t("practiceStreak") + ": " + p.streak + " · " +
+    t("practiceBest") + ": " + p.best;
+}
+
+function newQuiz() {
+  state.quiz = CORE.buildSignQuiz(SIGNS.SIGNS);
+  state.quizAnswered = false;
+}
+
+function newFlash() {
+  var list = SIGNS.SIGNS;
+  state.flashSign = list[Math.floor(Math.random() * list.length)];
+  state.flashRevealed = false;
+}
+
+function renderPractice() {
+  renderPracticeStats();
+  var box = $("practiceBox");
+  var modeRow = '<div class="row practice-modes">' +
+    '<button type="button" class="btn' + (state.practiceMode === "quiz" ? " primary" : "") + '" data-pmode="quiz">' + esc(t("practiceModeQuiz")) + "</button>" +
+    '<button type="button" class="btn' + (state.practiceMode === "flash" ? " primary" : "") + '" data-pmode="flash">' + esc(t("practiceModeFlash")) + "</button></div>";
+  var html = modeRow;
+  if (state.practiceMode === "quiz") {
+    if (!state.quiz) newQuiz();
+    if (state.quiz) {
+      html += '<p class="practice-q">' + esc(t("practiceQuestion")) + "</p>" +
+        '<p class="sign-desc big-desc">' + esc(signDesc(state.quiz.sign)) + "</p>" +
+        '<div class="phrase-grid">' + state.quiz.options.map(function (opt) {
+          var cls = "phrase-btn";
+          if (state.quizAnswered && opt.id === state.quiz.answerId) cls += " correct";
+          return '<button type="button" class="' + cls + '" data-answer="' + esc(opt.id) + '">' +
+            '<span class="phrase-main">' + esc(signWord(opt)) + "</span></button>";
+        }).join("") + "</div>" +
+        '<p id="practiceFeedback" class="status" role="status"></p>' +
+        (state.quizAnswered
+          ? '<div class="row"><a class="btn" target="_blank" rel="noopener" href="' + esc(state.quiz.sign.video) + '">' + esc(t("watchSign")) + "</a>" +
+            '<button type="button" class="btn primary big" id="practiceNextBtn">' + esc(t("practiceNext")) + "</button></div>"
+          : "");
+    }
+  } else {
+    if (!state.flashSign) newFlash();
+    if (state.flashSign) {
+      html += '<p class="muted">' + esc(t("practiceFlash")) + "</p>" +
+        '<div class="flash-word">' + esc(signWord(state.flashSign)) +
+        ' <span class="sign-sub">' + esc(signSub(state.flashSign)) + "</span></div>" +
+        (state.flashRevealed
+          ? '<p class="sign-desc big-desc">' + esc(signDesc(state.flashSign)) + "</p>" +
+            '<div class="row"><a class="btn" target="_blank" rel="noopener" href="' + esc(state.flashSign.video) + '">' + esc(t("watchSign")) + "</a>" +
+            '<button type="button" class="btn primary big" id="practiceNextBtn">' + esc(t("practiceNext")) + "</button></div>"
+          : '<button type="button" class="btn primary big" id="flashRevealBtn">' + esc(t("practiceReveal")) + "</button>");
+    }
+  }
+  box.innerHTML = html;
+  box.querySelectorAll("[data-pmode]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      state.practiceMode = btn.getAttribute("data-pmode");
+      if (state.practiceMode === "quiz") newQuiz(); else newFlash();
+      renderPractice();
+    });
+  });
+  box.querySelectorAll("[data-answer]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (state.quizAnswered || !state.quiz) return;
+      var correct = btn.getAttribute("data-answer") === state.quiz.answerId;
+      state.quizAnswered = true;
+      state.practice = CORE.applyPracticeAnswer(state.practice, correct);
+      store.set("signPractice", state.practice);
+      renderPractice();
+      var fb = $("practiceFeedback");
+      if (fb) {
+        fb.textContent = correct
+          ? t("practiceCorrect")
+          : t("practiceWrong") + " " + signWord(state.quiz.sign);
+      }
+    });
+  });
+  var nextBtn = $("practiceNextBtn");
+  if (nextBtn) nextBtn.addEventListener("click", function () {
+    if (state.practiceMode === "quiz") newQuiz(); else newFlash();
+    renderPractice();
+  });
+  var revealBtn = $("flashRevealBtn");
+  if (revealBtn) revealBtn.addEventListener("click", function () {
+    state.flashRevealed = true;
+    renderPractice();
+  });
+}
+
 function renderAll() {
   renderStatic(); renderCategories(); renderPhrases();
   renderChat(); renderCaptions(); renderEmergency(); renderLearn();
+  renderSignCategories(); renderSigns(); renderPractice();
 }
 
 /* ---------- captions / mic ---------- */
@@ -780,6 +959,7 @@ $("flashToggle").addEventListener("change", function () {
   $("emergencyCard").classList.toggle("flashing", $("flashToggle").checked);
 });
 $("learnSearch").addEventListener("input", renderLearn);
+$("signSearch").addEventListener("input", renderSigns);
 
 $("camStartStop").addEventListener("click", function () {
   if (state.camera.stream) stopCamera("cameraStopped");

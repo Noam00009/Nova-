@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.1.0";
+  var VERSION = "signbridge-v1.2.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -45,6 +45,91 @@
 
   function phrasesForCategory(data, catId) {
     return data.PHRASES.filter(function (p) { return p.cat === catId; });
+  }
+
+  /* Signs: every sign must carry its language label, a how-to summary in
+     both languages and a source video link. No unlabelled signs. */
+  function validateSigns(data) {
+    var problems = [];
+    if (!data || !Array.isArray(data.SIGN_CATEGORIES) || !Array.isArray(data.SIGNS)) {
+      return ["missing sign categories or signs"];
+    }
+    var catIds = {};
+    data.SIGN_CATEGORIES.forEach(function (c) {
+      if (!c.id || !c.he || !c.en) problems.push("bad sign category " + (c && c.id));
+      if (catIds[c.id]) problems.push("duplicate sign category " + c.id);
+      catIds[c.id] = true;
+    });
+    var seen = {};
+    data.SIGNS.forEach(function (s) {
+      if (!s.id || !s.he || !s.en) problems.push("bad sign " + (s && s.id));
+      if (seen[s.id]) problems.push("duplicate sign " + s.id);
+      seen[s.id] = true;
+      if (!catIds[s.cat]) problems.push("sign " + s.id + " in unknown category " + s.cat);
+      if (s.lang !== "ISL" && s.lang !== "ASL") problems.push("sign " + s.id + " has no language label");
+      if (!s.descHe || !s.descEn) problems.push("sign " + s.id + " missing description");
+      if (!s.video || s.video.indexOf("https://") !== 0) problems.push("sign " + s.id + " missing source video");
+    });
+    data.SIGN_CATEGORIES.forEach(function (c) {
+      var count = data.SIGNS.filter(function (s) { return s.cat === c.id; }).length;
+      if (count < 3) problems.push("sign category " + c.id + " has only " + count + " signs");
+    });
+    return problems;
+  }
+
+  function signsForCategory(data, catId) {
+    if (!data || !Array.isArray(data.SIGNS)) return [];
+    if (!catId || catId === "all") return data.SIGNS.slice();
+    return data.SIGNS.filter(function (s) { return s.cat === catId; });
+  }
+
+  function searchSigns(data, query, catId) {
+    var q = cleanText(query).toLowerCase();
+    return signsForCategory(data, catId).filter(function (s) {
+      if (!q) return true;
+      return s.he.toLowerCase().indexOf(q) >= 0 || s.en.toLowerCase().indexOf(q) >= 0;
+    });
+  }
+
+  /* Practice quiz: pick one sign, offer it plus 3 other words, shuffled.
+     rand is injectable so tests are deterministic. */
+  function buildSignQuiz(signs, rand) {
+    var list = Array.isArray(signs) ? signs.filter(function (s) { return s && s.id && s.he && s.en; }) : [];
+    if (list.length < 4) return null;
+    var random = typeof rand === "function" ? rand : Math.random;
+    function pick(arr) { return arr[Math.min(arr.length - 1, Math.floor(random() * arr.length))]; }
+    var answer = pick(list);
+    var others = list.filter(function (s) { return s.id !== answer.id; });
+    var options = [answer];
+    while (options.length < 4 && others.length) {
+      var next = pick(others);
+      options.push(next);
+      others = others.filter(function (s) { return s.id !== next.id; });
+    }
+    for (var i = options.length - 1; i > 0; i--) {
+      var j = Math.min(i, Math.floor(random() * (i + 1)));
+      var tmp = options[i]; options[i] = options[j]; options[j] = tmp;
+    }
+    return { answerId: answer.id, sign: answer, options: options };
+  }
+
+  function sanitizePractice(input) {
+    var p = input && typeof input === "object" ? input : {};
+    function num(v) { return typeof v === "number" && isFinite(v) && v > 0 ? Math.floor(v) : 0; }
+    return { score: num(p.score), streak: num(p.streak), best: num(p.best), answered: num(p.answered) };
+  }
+
+  function applyPracticeAnswer(practice, correct) {
+    var p = sanitizePractice(practice);
+    p.answered += 1;
+    if (correct) {
+      p.score += 10;
+      p.streak += 1;
+      if (p.streak > p.best) p.best = p.streak;
+    } else {
+      p.streak = 0;
+    }
+    return p;
   }
 
   /* Conversation: array of {side: "deaf"|"hearing", text, at} */
@@ -233,6 +318,12 @@
     cleanText: cleanText,
     validateData: validateData,
     phrasesForCategory: phrasesForCategory,
+    validateSigns: validateSigns,
+    signsForCategory: signsForCategory,
+    searchSigns: searchSigns,
+    buildSignQuiz: buildSignQuiz,
+    sanitizePractice: sanitizePractice,
+    applyPracticeAnswer: applyPracticeAnswer,
     addMessage: addMessage,
     clearConversation: clearConversation,
     addCustomPhrase: addCustomPhrase,
