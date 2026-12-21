@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>HoopStats · סטטיסטיקות כדורסל</title>
+<meta name="description" content="HoopStats watches the ball with your camera and calculates your basketball shooting stats.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="ball-logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#ff7a1a" stroke-width="3"/><path d="M3 24h42M24 3v42M9 9c8 8 8 22 0 30M39 9c-8 8-8 22 0 30" fill="none" stroke="#ff7a1a" stroke-width="2.4"/></svg>
+    <div>
+      <div class="brand-name">HoopStats</div>
+      <div class="brand-sub" data-i18n="subtitle">סטטיסטיקות כדורסל</div>
+    </div>
+  </div>
+  <button id="langBtn" class="lang-btn" type="button">EN</button>
+</header>
+
+<main id="app">
+  <!-- TRAIN -->
+  <section id="view-train" class="view active">
+    <div class="card profile-card">
+      <label class="field-label" data-i18n="playerName">שם השחקן</label>
+      <input id="playerName" type="text" autocomplete="off" placeholder="Noam">
+      <div id="careerLine" class="muted"></div>
+    </div>
+
+    <h2 class="section-title" data-i18n="chooseMode">בחרו אימון</h2>
+    <div class="mode-grid" id="modeGrid"></div>
+
+    <div class="card session-card">
+      <div class="session-head">
+        <div>
+          <div class="session-mode" id="sessionModeLabel"></div>
+          <div class="muted small" id="sessionMeta"></div>
+        </div>
+        <div class="session-clock" id="sessionClock">0:00</div>
+      </div>
+      <div class="big-stats">
+        <div class="big-stat"><div class="big-num" id="statFg">0%</div><div class="big-lab" data-i18n="fgPct">אחוז קליעה</div></div>
+        <div class="big-stat"><div class="big-num" id="statMakes">0/0</div><div class="big-lab" data-i18n="makesShots">קליעות / זריקות</div></div>
+        <div class="big-stat"><div class="big-num" id="statStreak">0</div><div class="big-lab" data-i18n="streak">רצף</div></div>
+      </div>
+      <div id="challengeLine" class="challenge-line"></div>
+
+      <div class="type-row" id="typeRow" role="group"></div>
+
+      <p class="muted small center" data-i18n="tapCourt">הקישו על המגרש איפה זרקתם (לא חובה)</p>
+      <div id="courtTap" class="court-wrap"></div>
+
+      <div class="shot-buttons">
+        <button id="madeBtn" class="shot-btn made" type="button"></button>
+        <button id="missBtn" class="shot-btn miss" type="button"></button>
+      </div>
+      <div class="row-buttons">
+        <button id="undoBtn" class="ghost-btn" type="button" data-i18n="undo">בטל אחרון</button>
+        <button id="endSessionBtn" class="ghost-btn danger" type="button" data-i18n="endSession">סיום אימון ושמירה</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CAMERA -->
+  <section id="view-camera" class="view">
+    <div class="card cam-card">
+      <div class="cam-stage" id="camStage">
+        <video id="camVideo" playsinline muted autoplay></video>
+        <canvas id="camCanvas"></canvas>
+        <div id="camPlaceholder" class="cam-placeholder">
+          <svg viewBox="0 0 48 48" class="cam-icon" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#ff7a1a" stroke-width="3"/><path d="M3 24h42M24 3v42M9 9c8 8 8 22 0 30M39 9c-8 8-8 22 0 30" fill="none" stroke="#ff7a1a" stroke-width="2.4"/></svg>
+          <p data-i18n="camIntro">המצלמה עוקבת אחרי הכדור הכתום ומזהה קליעות ליד הסל.</p>
+        </div>
+        <div id="ballBadge" class="ball-badge hidden"></div>
+        <div id="shotFlash" class="shot-flash hidden"></div>
+      </div>
+      <div class="row-buttons">
+        <button id="camStartBtn" class="primary-btn" type="button" data-i18n="startCamera">הפעל מצלמה</button>
+        <button id="camFlipBtn" class="ghost-btn hidden" type="button" data-i18n="flipCamera">הפוך מצלמה</button>
+        <button id="camStopBtn" class="ghost-btn hidden" type="button" data-i18n="stopCamera">עצור</button>
+      </div>
+      <p id="camStatus" class="muted small center"></p>
+
+      <div class="cam-tools">
+        <button id="hoopBtn" class="tool-btn" type="button" data-i18n="markHoop">סמן את הסל</button>
+        <button id="calibrateBtn" class="tool-btn" type="button" data-i18n="calibrate">כוון צבע: הקש על הכדור</button>
+      </div>
+      <label class="field-label" for="sensitivity"><span data-i18n="sensitivity">רגישות זיהוי</span> <span id="sensVal"></span></label>
+      <input id="sensitivity" type="range" min="0" max="100" value="50">
+      <p class="muted small" data-i18n="camHonest">הזיהוי עובד הכי טוב עם כדור כתום, אור טוב ורקע פשוט. לפעמים הוא טועה, לכן תמיד אפשר לתקן ידנית.</p>
+
+      <div id="confirmBox" class="confirm-box hidden">
+        <div id="confirmText"></div>
+        <div class="row-buttons">
+          <button id="confirmYes" class="ghost-btn ok" type="button" data-i18n="correct">נכון</button>
+          <button id="confirmFlip" class="ghost-btn" type="button" data-i18n="flipResult">הפוך תוצאה</button>
+          <button id="confirmDelete" class="ghost-btn danger" type="button" data-i18n="deleteShot">מחק</button>
+        </div>
+      </div>
+
+      <div class="type-row" id="camTypeRow" role="group"></div>
+      <div class="shot-buttons">
+        <button id="camMadeBtn" class="shot-btn made" type="button"></button>
+        <button id="camMissBtn" class="shot-btn miss" type="button"></button>
+      </div>
+      <div class="muted small center" id="camSessionLine"></div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section id="view-stats" class="view">
+    <div class="card">
+      <h2 class="section-title" data-i18n="allTime">כל הזמנים</h2>
+      <div class="big-stats" id="careerStats"></div>
+      <div id="typeBars"></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title" data-i18n="zoneChart">מפת אזורים</h2>
+      <div id="courtZones" class="court-wrap"></div>
+      <div id="zoneList"></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title" data-i18n="trend">מגמת אחוז קליעה</h2>
+      <div id="trendChart"></div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="view-history" class="view">
+    <div class="card">
+      <h2 class="section-title" data-i18n="records">שיאים</h2>
+      <div id="recordsBox"></div>
+    </div>
+    <div class="card">
+      <h2 class="section-title" data-i18n="pastSessions">אימונים קודמים</h2>
+      <div id="historyList"></div>
+      <button id="clearHistoryBtn" class="ghost-btn danger" type="button" data-i18n="clearHistory">מחק היסטוריה</button>
+    </div>
+    <p class="muted small center" id="versionLine"></p>
+  </section>
+</main>
+
+<nav class="bottom-nav" id="bottomNav"></nav>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
