@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05070d">
-<meta name="description" content="SignBridge — a free communication bridge between deaf and hearing people. Phrase board with speech, live captions, camera with on-device gesture recognition, a signing avatar that translates speech and text into Israeli Sign Language signs, conversation view and an emergency card. Hebrew and English.">
+<meta name="description" content="SignBridge — a free communication bridge between deaf and hearing people. Phrase board with speech, live captions, camera with two-hand on-device gesture recognition and teachable sign recognition for all 962 signs, a signing avatar that translates speech and text into Israeli Sign Language signs, conversation view and an emergency card. Hebrew and English.">
 <title>SignBridge · גשר תקשורת</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- signbridge-v1.6.1 -->
+<!-- signbridge-v1.7.0 -->
 <header class="topbar">
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -139,6 +139,7 @@
       </div>
       <div id="camRecBadge" class="cam-rec-badge" hidden><span class="cam-rec-dot"></span><span id="camRecTime">0:10</span></div>
       <div id="camMotionBadge" class="cam-motion-badge" hidden data-i18n="motionDetected">זוהתה תנועה</div>
+      <div id="handCountBadge" class="hand-count-badge" hidden></div>
       <canvas id="gestureCanvas" class="gesture-canvas" hidden aria-hidden="true"></canvas>
       <div id="gestureBanner" class="gesture-banner" hidden aria-live="polite">
         <span id="gestureBannerWord"></span>
@@ -174,12 +175,44 @@
         <div id="gestureWord" class="gesture-word"></div>
         <div id="gestureMeaning" class="gesture-meaning"></div>
         <div id="gestureScore" class="gesture-score"></div>
+        <div id="gestureHands" class="gesture-hands"></div>
+        <div id="gestureCandidates" class="gesture-candidates"></div>
       </div>
       <p id="gestureStatus" class="status" role="status"></p>
       <button id="gestureRetry" class="btn big" type="button" hidden data-i18n="tryAgain">נסו שוב</button>
       <h3 class="gesture-guide-title" data-i18n="gestureGuideTitle">נסו את 7 המחוות</h3>
       <div id="gestureGuide" class="gesture-guide"></div>
       <p class="muted gesture-honest" data-i18n="gestureHonest">אלה 11 מחוות יד בסיסיות, 4 מהן ניסיוניות. מאגר הסימנים ללמידה ולאווטאר גדל ל-962 סימנים, אבל זיהוי מהמצלמה עדיין לא מבין את כולם. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.</p>
+    </div>
+
+    <div class="card teach-card" id="teachCard">
+      <h2 data-i18n="teachTitle">למדו את המצלמה</h2>
+      <p class="muted" data-i18n="teachIntro">בחרו כל סימן מתוך 962 הסימנים, צפו בסרטון, וסמנו אותו למצלמה 2–3 פעמים. אחר כך המצלמה תזהה את הסימן שלכם, עם יד אחת או שתי ידיים. הדוגמאות נשמרות רק במכשיר הזה.</p>
+      <p id="teachCount" class="teach-count"></p>
+      <h3 class="gesture-guide-title" data-i18n="teachSeedTitle">התחילו עם אלה</h3>
+      <div id="teachSeeds" class="teach-seeds"></div>
+      <label class="field"><span data-i18n="teachSearchLabel">חפשו סימן ללמד</span>
+        <input id="teachSearch" type="search" data-i18n-ph="searchSigns" placeholder="חפשו סימן...">
+      </label>
+      <div id="teachResults" class="teach-results"></div>
+      <div id="teachSelected" class="teach-selected" hidden>
+        <div class="sign-head">
+          <span id="teachSignWord" class="sign-word"></span>
+          <span id="teachSignSub" class="sign-sub"></span>
+          <span class="sign-badge" data-i18n="islBadge">שס״י · ISL</span>
+        </div>
+        <p id="teachSignDesc" class="sign-desc"></p>
+        <div class="row">
+          <a id="teachWatch" class="btn" href="#" target="_blank" rel="noopener" data-i18n="watchSign">צפו בסימן</a>
+          <button id="teachRecord" class="btn primary" type="button"></button>
+          <button id="teachCancel" class="btn" type="button" hidden data-i18n="teachCancel">בטל</button>
+        </div>
+        <p id="teachProgress" class="status" role="status"></p>
+      </div>
+      <h3 class="gesture-guide-title" data-i18n="teachTrainedTitle">סימנים שהמצלמה מכירה</h3>
+      <div id="teachTrained" class="teach-trained"></div>
+      <button id="teachClearAll" class="btn danger" type="button" hidden data-i18n="teachClearAll">מחקו את כל הדוגמאות</button>
+      <p class="muted gesture-honest" data-i18n="teachHonest">המצלמה מכירה 11 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.</p>
     </div>
 
     <div class="card" id="photoCard" hidden>

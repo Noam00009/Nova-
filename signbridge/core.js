@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.6.1";
+  var VERSION = "signbridge-v1.7.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -379,7 +379,7 @@
     var prev = state && typeof state === "object" ? state : {};
     var hold = typeof holdMs === "number" && holdMs >= 0 ? holdMs : GESTURE_HOLD_MS;
     var at = typeof now === "number" && isFinite(now) ? now : 0;
-    if (!gestureId || !gestureInfo(gestureId)) {
+    if (!gestureId || typeof gestureId !== "string" || gestureId === "None") {
       return { state: { candidate: null, since: 0, confirmedId: null }, confirmed: false };
     }
     var candidate = prev.candidate === gestureId ? gestureId : gestureId;
@@ -462,6 +462,289 @@
   function gestureConfidencePercent(score) {
     var n = typeof score === "number" && isFinite(score) ? score : 0;
     return Math.max(0, Math.min(100, Math.round(n * 100)));
+  }
+
+
+  /* ---------- teachable sign recognition (v1.7) ----------
+     Any of the 962 library signs can be taught to the camera: the
+     user signs it 2-3 times, hand-landmark sequences (both hands,
+     normalised for position, scale and mirror) are stored on-device
+     as templates, and live signing is matched against them by DTW
+     sequence distance. This is real template matching, not a trained
+     ISL model: it recognises signs the user taught it, in similar
+     conditions, and says "not sure" below threshold. */
+  var TEACH_FRAME_COUNT = 16;
+  var TEACH_VECTOR_SIZE = 90; /* 2 hands x (21 landmarks x2 + wrist x2 + presence) */
+  var TEACH_MATCH_THRESHOLD = 0.26;
+  var TEACH_UNSURE_THRESHOLD = 0.38;
+  var TEACH_MAX_PER_SIGN = 5;
+  var TEACH_MAX_TEMPLATES = 300;
+
+  function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+  function round3(v) { return Math.round(v * 1000) / 1000; }
+
+  /* Normalise one frame of MediaPipe landmarks (array of hands, each
+     21 points) into a fixed 90-number vector. Hands are sorted into
+     left/right slots by wrist position in signer space (mirrored
+     preview corrected), each hand is centred on its wrist and scaled
+     by wrist->middle-knuckle distance, and the wrist position in the
+     frame is kept at reduced weight so location still matters. */
+  function normalizeHandFrame(hands, options) {
+    var mirrored = !!(options && options.mirrored);
+    var valid = [];
+    if (Array.isArray(hands)) {
+      hands.forEach(function (lm) {
+        if (!Array.isArray(lm) || lm.length < 21) return;
+        var ok = lm.slice(0, 21).every(function (pt) {
+          return pt && isFinite(pt.x) && isFinite(pt.y);
+        });
+        if (ok) valid.push(lm);
+      });
+    }
+    valid = valid.slice(0, 2).map(function (lm) {
+      var wristX = mirrored ? 1 - lm[0].x : lm[0].x;
+      return { lm: lm, wristX: wristX };
+    }).sort(function (a, b) { return a.wristX - b.wristX; });
+    var vector = [];
+    for (var slot = 0; slot < 2; slot++) {
+      var hand = valid[slot];
+      if (!hand) {
+        for (var z = 0; z < 45; z++) vector.push(0);
+        continue;
+      }
+      var lm = hand.lm;
+      var wrist = lm[0];
+      var scale = landmarkDist(wrist, lm[9]) || 0.1;
+      if (scale < 0.02) scale = 0.02;
+      var dirX = mirrored ? -1 : 1;
+      for (var i = 0; i < 21; i++) {
+        vector.push(round3(clampNum(dirX * (lm[i].x - wrist.x) / scale, -3, 3)));
+        vector.push(round3(clampNum((lm[i].y - wrist.y) / scale, -3, 3)));
+      }
+      var wx = mirrored ? 1 - wrist.x : wrist.x;
+      /* Wrist position is weighted heavily (x3.2): where the hand is
+         and how it travels is most of what makes signs different. */
+      vector.push(round3(clampNum((wx - 0.5) * 3.2, -2, 2)));
+      vector.push(round3(clampNum((wrist.y - 0.55) * 3.2, -2, 2)));
+      vector.push(1);
+    }
+    return { vector: vector, hands: valid.length, present: [!!valid[0], !!valid[1]] };
+  }
+
+  function frameVector(frame) {
+    if (Array.isArray(frame)) return frame;
+    if (frame && Array.isArray(frame.vector)) return frame.vector;
+    return null;
+  }
+
+  /* RMS distance between two normalised frames. Presence flags are
+     part of the vector, so a missing second hand is penalised but
+     does not make matching impossible. */
+  function teachFrameDistance(a, b) {
+    var va = frameVector(a), vb = frameVector(b);
+    if (!va || !vb || va.length !== vb.length || !va.length) return Infinity;
+    /* Shape (84 landmark dims) and location (wrist dims 42,43,87,88)
+       are scored separately: plain RMS over all 90 dims would dilute
+       hand position/movement to almost nothing. */
+    var shapeSum = 0, shapeCount = 0, locSum = 0, locCount = 0, presencePenalty = 0;
+    for (var i = 0; i < va.length; i++) {
+      var d = va[i] - vb[i];
+      if (i === 42 || i === 43 || i === 87 || i === 88) { locSum += d * d; locCount++; }
+      else if (i === 44 || i === 89) { if (va[i] !== vb[i]) presencePenalty += 0.3; }
+      else { shapeSum += d * d; shapeCount++; }
+    }
+    var shape = Math.sqrt(shapeSum / Math.max(1, shapeCount));
+    var loc = Math.sqrt(locSum / Math.max(1, locCount));
+    return Math.sqrt(shape * shape + Math.pow(loc * 0.55, 2) + presencePenalty * presencePenalty);
+  }
+  /* Net wrist travel start->end: distinguishes up vs down vs static
+     even when individual frames look similar. */
+  function teachDisplacement(frames) {
+    var list = resampleSequence(frames, TEACH_FRAME_COUNT);
+    if (list.length < 2) return [0, 0, 0, 0];
+    var first = list[0], last = list[list.length - 1];
+    return [42, 43, 87, 88].map(function (i) { return last[i] - first[i]; });
+  }
+
+  /* Resample a sequence of frames to a fixed count by interpolation,
+     so fast and slow signings of the same sign line up. */
+  function resampleSequence(frames, count) {
+    var list = (Array.isArray(frames) ? frames : []).map(frameVector).filter(Boolean);
+    var n = typeof count === "number" && count > 0 ? Math.floor(count) : TEACH_FRAME_COUNT;
+    if (!list.length) return [];
+    if (list.length === 1) {
+      return Array.from({ length: n }, function () { return list[0].slice(); });
+    }
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var pos = i * (list.length - 1) / (n - 1);
+      var lo = Math.floor(pos), hi = Math.min(list.length - 1, lo + 1);
+      var frac = pos - lo;
+      var frame = [];
+      for (var j = 0; j < list[lo].length; j++) {
+        frame.push(round3(list[lo][j] * (1 - frac) + list[hi][j] * frac));
+      }
+      out.push(frame);
+    }
+    return out;
+  }
+
+  /* DTW distance between two signing sequences, normalised per frame.
+     Warping absorbs timing differences inside the sign. */
+  function teachSequenceDistance(a, b) {
+    var sa = resampleSequence(a, TEACH_FRAME_COUNT);
+    var sb = resampleSequence(b, TEACH_FRAME_COUNT);
+    if (!sa.length || !sb.length) return Infinity;
+    var n = sa.length, m = sb.length;
+    var prev = new Array(m + 1).fill(Infinity);
+    var curr = new Array(m + 1).fill(Infinity);
+    prev[0] = 0;
+    /* Sakoe band: without it DTW can warp a reversed sign into a
+       match; direction of movement must matter. */
+    for (var i = 1; i <= n; i++) {
+      curr.fill(Infinity);
+      for (var j = Math.max(1, i - 3); j <= Math.min(m, i + 3); j++) {
+        var cost = teachFrameDistance(sa[i - 1], sb[j - 1]);
+        curr[j] = cost + Math.min(prev[j], curr[j - 1], prev[j - 1]);
+      }
+      var tmp = prev; prev = curr; curr = tmp;
+    }
+    var dtw = prev[m] / Math.max(n, m);
+    var da = teachDisplacement(sa), db = teachDisplacement(sb);
+    var dispSum = 0;
+    for (var k = 0; k < da.length; k++) dispSum += Math.pow(da[k] - db[k], 2);
+    var dispPenalty = Math.sqrt(dispSum / da.length) * 0.35;
+    /* Total wrist travel: a static hand must not match a moving sign
+       just because the sign passes through that position. */
+    function pathLength(list) {
+      var total = 0;
+      for (var i = 1; i < list.length; i++) {
+        total += Math.sqrt(Math.pow(list[i][42] - list[i - 1][42], 2) +
+          Math.pow(list[i][43] - list[i - 1][43], 2) +
+          Math.pow(list[i][87] - list[i - 1][87], 2) +
+          Math.pow(list[i][88] - list[i - 1][88], 2));
+      }
+      return total;
+    }
+    var pathPenalty = Math.abs(pathLength(sa) - pathLength(sb)) * 0.25;
+    return Math.sqrt(dtw * dtw + dispPenalty * dispPenalty + pathPenalty * pathPenalty);
+  }
+
+  function teachConfidence(distance) {
+    if (typeof distance !== "number" || !isFinite(distance) || distance < 0) return 0;
+    return 1 / (1 + Math.pow(distance / 0.28, 2));
+  }
+
+  /* Template store logic (pure): a template is one recorded sample of
+     one sign: {id, signId, he, en, handCount, createdAt, frames}. */
+  function sanitizeTemplate(input) {
+    if (!input || typeof input !== "object") return null;
+    var signId = cleanText(input.signId, 40);
+    if (!signId || !Array.isArray(input.frames) || input.frames.length < 4) return null;
+    var frames = resampleSequence(input.frames, TEACH_FRAME_COUNT);
+    if (!frames.length || frames[0].length !== TEACH_VECTOR_SIZE) return null;
+    return {
+      id: cleanText(input.id, 60) || (signId + "-" + (input.createdAt || 0)),
+      signId: signId,
+      he: cleanText(input.he, 60),
+      en: cleanText(input.en, 60),
+      handCount: input.handCount === 2 ? 2 : 1,
+      createdAt: typeof input.createdAt === "number" && isFinite(input.createdAt) ? input.createdAt : 0,
+      frames: frames
+    };
+  }
+  function sanitizeTemplates(input) {
+    if (!Array.isArray(input)) return [];
+    var out = [], seen = {};
+    input.forEach(function (raw) {
+      var tpl = sanitizeTemplate(raw);
+      if (!tpl || seen[tpl.id]) return;
+      seen[tpl.id] = true;
+      out.push(tpl);
+    });
+    return out.slice(0, TEACH_MAX_TEMPLATES);
+  }
+  function addTemplate(templates, template) {
+    var list = sanitizeTemplates(templates);
+    var tpl = sanitizeTemplate(template);
+    if (!tpl) return list;
+    list = list.filter(function (x) { return x.id !== tpl.id; });
+    list.push(tpl);
+    var same = list.filter(function (x) { return x.signId === tpl.signId; });
+    if (same.length > TEACH_MAX_PER_SIGN) {
+      var drop = same.slice(0, same.length - TEACH_MAX_PER_SIGN).map(function (x) { return x.id; });
+      list = list.filter(function (x) { return drop.indexOf(x.id) < 0; });
+    }
+    return list.slice(-TEACH_MAX_TEMPLATES);
+  }
+  function removeTemplatesForSign(templates, signId) {
+    return sanitizeTemplates(templates).filter(function (x) { return x.signId !== signId; });
+  }
+  function trainedSignSummary(templates) {
+    var bySign = {};
+    sanitizeTemplates(templates).forEach(function (tpl) {
+      if (!bySign[tpl.signId]) {
+        bySign[tpl.signId] = { signId: tpl.signId, he: tpl.he, en: tpl.en, samples: 0, handCount: tpl.handCount };
+      }
+      bySign[tpl.signId].samples++;
+      if (tpl.handCount === 2) bySign[tpl.signId].handCount = 2;
+    });
+    return Object.keys(bySign).map(function (k) { return bySign[k]; })
+      .sort(function (a, b) { return a.he.localeCompare(b.he); });
+  }
+
+  /* Match a live sequence against all templates. Returns top-3 sign
+     candidates with distance/confidence, whether the best is accepted
+     (close enough AND clearly ahead of the runner-up), and whether it
+     is in the "not sure" band instead of a guess. */
+  function matchTemplates(frames, templates, options) {
+    var threshold = options && typeof options.threshold === "number" ? options.threshold : TEACH_MATCH_THRESHOLD;
+    var list = sanitizeTemplates(templates);
+    if (!Array.isArray(frames) || frames.length < 6 || !list.length) {
+      return { candidates: [], best: null, accepted: false, unsure: false };
+    }
+    var bySign = {};
+    list.forEach(function (tpl) {
+      var d = teachSequenceDistance(frames, tpl.frames);
+      if (!isFinite(d)) return;
+      var cur = bySign[tpl.signId];
+      if (!cur || d < cur.distance) {
+        bySign[tpl.signId] = {
+          signId: tpl.signId, he: tpl.he, en: tpl.en,
+          distance: d, confidence: teachConfidence(d), handCount: tpl.handCount
+        };
+      }
+    });
+    var candidates = Object.keys(bySign).map(function (k) { return bySign[k]; })
+      .sort(function (a, b) { return a.distance - b.distance; }).slice(0, 3);
+    var best = candidates[0] || null;
+    var second = candidates[1] || null;
+    var margin = second ? second.distance - best.distance : Infinity;
+    var accepted = !!best && best.distance <= threshold && (margin >= 0.035 || best.distance <= 0.17);
+    var unsure = !!best && !accepted && best.distance <= TEACH_UNSURE_THRESHOLD;
+    return { candidates: candidates, best: best, accepted: accepted, unsure: unsure, margin: margin };
+  }
+
+  /* Teach-sample quality: fraction of captured frames that actually
+     contained a hand. Below 0.6 the sample is rejected, not stored. */
+  function teachSampleQuality(framesWithHands, totalFrames) {
+    if (typeof totalFrames !== "number" || totalFrames <= 0) return 0;
+    var good = typeof framesWithHands === "number" && framesWithHands > 0 ? framesWithHands : 0;
+    return Math.min(1, good / totalFrames);
+  }
+  function teachFlowNext(state, event) {
+    var s = state && typeof state === "object" ? state : {};
+    var phase = s.phase || "idle";
+    var samples = typeof s.samples === "number" ? s.samples : 0;
+    if (event === "select") return { phase: "selected", samples: samples };
+    if (event === "record" && (phase === "selected" || phase === "saved" || phase === "rejected")) {
+      return { phase: "countdown", samples: samples };
+    }
+    if (event === "countdown-done" && phase === "countdown") return { phase: "capturing", samples: samples };
+    if (event === "capture-good" && phase === "capturing") return { phase: "saved", samples: samples + 1 };
+    if (event === "capture-bad" && phase === "capturing") return { phase: "rejected", samples: samples };
+    if (event === "cancel") return { phase: s.signId ? "selected" : "idle", samples: samples };
+    return { phase: phase, samples: samples };
   }
 
   /* ---------- signing avatar (v1.4): speech/text -> ISL signs ----------
@@ -802,6 +1085,22 @@
     gestureConfidencePercent: gestureConfidencePercent,
     fingerStates: fingerStates,
     classifyHandshape: classifyHandshape,
+    TEACH_FRAME_COUNT: TEACH_FRAME_COUNT,
+    TEACH_VECTOR_SIZE: TEACH_VECTOR_SIZE,
+    TEACH_MATCH_THRESHOLD: TEACH_MATCH_THRESHOLD,
+    normalizeHandFrame: normalizeHandFrame,
+    teachFrameDistance: teachFrameDistance,
+    resampleSequence: resampleSequence,
+    teachSequenceDistance: teachSequenceDistance,
+    teachConfidence: teachConfidence,
+    sanitizeTemplate: sanitizeTemplate,
+    sanitizeTemplates: sanitizeTemplates,
+    addTemplate: addTemplate,
+    removeTemplatesForSign: removeTemplatesForSign,
+    trainedSignSummary: trainedSignSummary,
+    matchTemplates: matchTemplates,
+    teachSampleQuality: teachSampleQuality,
+    teachFlowNext: teachFlowNext,
     parseAvatarSentence: parseAvatarSentence,
     avatarVocabulary: avatarVocabulary,
     poseForSign: poseForSign,

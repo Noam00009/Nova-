@@ -1,5 +1,5 @@
 /* SignBridge service worker: offline after first load. */
-var CACHE = "signbridge-v1.6.1";
+var CACHE = "signbridge-v1.7.0";
 var ASSETS = ["./", "index.html", "styles.css", "app.js", "data.js", "signs.js", "core.js", "manifest.json", "icon.svg"];
 self.addEventListener("install", function (event) {
   event.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));

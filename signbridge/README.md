@@ -2,7 +2,7 @@
 
 A free communication bridge between deaf and hearing people. Hebrew-first RTL with an English toggle, plus a small set of common Arabic phrases.
 
-**Honest scope (v1.5):** this is a text / speech / captions bridge with a camera that recognises 11 hand gestures (7 MediaPipe canned gestures plus 4 experimental landmark handshapes: three, four, OK, call-me) on the device itself (Google MediaPipe GestureRecognizer, WASM + model loaded from CDN on first use, inference local), plus sign photos/short clips, real Israeli Sign Language signs from ISL-LEX, and a signing avatar that translates speech/text into those signs. It does **not** recognise full Israeli Sign Language sentences — that needs a trained ISL model, and big companies (for example Rylo, formerly Nagish) work on it. Signs are not invented: each one comes from the ISL-LEX database and links to its source video. Camera video never leaves the device.
+**Honest scope (v1.7):** this is a text / speech / captions bridge with a two-hand camera that recognises 11 built-in hand gestures (7 MediaPipe canned gestures plus 4 experimental landmark handshapes) on the device itself, and can be **taught any of the 962 library signs**: pick a sign, watch its reference video, sign it to the camera 2-3 times, and the app stores normalised two-hand landmark templates on-device (IndexedDB) and recognises that sign later by sequence matching with confidence and top-3 candidates. It does **not** automatically recognise all Israeli Sign Language — that needs a trained ISL model, and big companies (for example Rylo, formerly Nagish) work on it. Signs are not invented: each one comes from the ISL-LEX database and links to its source video. Camera video and taught templates never leave the device.
 
 ## What it does
 

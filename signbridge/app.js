@@ -1,9 +1,8 @@
 "use strict";
-/* SignBridge v1.6.1 — text/speech/captions bridge, camera with real
-   on-device recognition of 11 hand gestures (7 MediaPipe canned
-   gestures + 4 experimental landmark handshapes), sign photos/clips,
-   and 962 real ISL signs from ISL-LEX with source videos. Full ISL
-   sentences are not recognised. */
+/* SignBridge v1.7.0 — text/speech/captions bridge, two-hand camera
+   recognition: 11 built-in gestures plus teachable template matching
+   for any of the 962 ISL signs (user records samples on-device).
+   Full automatic ISL recognition still needs a trained model. */
 var DATA = window.SignBridgeData;
 var SIGNS = window.SignBridgeSigns;
 var CORE = window.SignBridgeCore;
@@ -28,8 +27,8 @@ var STR = {
     contactPhone: "טלפון של איש הקשר", note: "הערה חשובה (למשל אלרגיה)",
     save: "שמור", storedLocally: "הפרטים נשמרים רק במכשיר הזה.",
     honestTitle: "בכנות, מה האפליקציה עושה",
-    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 11 מחוות יד במכשיר עצמו, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 962 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
-    cameraIntro: "הפעילו זיהוי סימנים, הראו יד למצלמה, והמילה תופיע ותיאמר בקול.",
+    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה עוקבת אחרי שתי הידיים, מזהה 11 מחוות מובנות ועוד כל סימן שמלמדים אותה, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 962 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
+    cameraIntro: "הפעילו זיהוי סימנים, הראו יד אחת או שתי ידיים למצלמה, והמילה תופיע ותיאמר בקול.",
     guideLabel: "פנים וידיים בתוך המסגרת",
     cameraOff: "המצלמה כבויה",
     cameraPrivacy: "הווידאו נשאר במכשיר הזה. שום דבר לא נשלח ולא נשמר בשרת.",
@@ -45,18 +44,38 @@ var STR = {
     tipStill: "החזיקו את הטלפון יציב, או הניחו אותו על שולחן.",
     tipSlow: "סמנו לאט וברור. סרטון של עד 10 שניות מספיק למשפט.",
     gestureTitle: "זיהוי סימנים",
-    gestureIntro: "המצלמה מזהה 11 מחוות יד במכשיר עצמו (7 מהמודל ועוד 4 ניסיוניות). החזיקו מחווה חצי שנייה — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
+    gestureIntro: "המצלמה עוקבת אחרי שתי הידיים ומזהה 11 מחוות מובנות, ועוד כל סימן שתלמדו אותה למטה. החזיקו סימן רגע — המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
     gestureOn: "הפעל זיהוי סימנים", gestureOff: "עצור זיהוי",
     gestureMute: "בלי קול (רק להציג)",
     gestureLoading: "טוען את מודל הזיהוי... בפעם הראשונה זה יכול לקחת כמה שניות.",
-    gestureReady: "הזיהוי פועל. הראו יד למצלמה והחזיקו את המחווה.",
-    gestureShowHand: "הראו יד למצלמה",
+    gestureReady: "הזיהוי פועל. הראו יד אחת או שתי ידיים למצלמה.",
+    gestureShowHand: "הראו ידיים למצלמה",
     gestureHold: "מחזיקים...",
     gestureConfirmed: "זוהה ונוסף לשיחה:",
     gestureLoadFailed: "מודל הזיהוי לא נטען. בדקו חיבור לאינטרנט ונסו שוב. שאר האפליקציה עובדת כרגיל.",
     gestureGuideTitle: "נסו את 11 המחוות",
-    gestureHonest: "אלה 11 מחוות יד בסיסיות, 4 מהן ניסיוניות. מאגר הסימנים ללמידה ולאווטאר גדל ל-962 סימנים, אבל זיהוי מהמצלמה עדיין לא מבין את כולם. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. המודל נטען מהאינטרנט בפעם הראשונה; הווידאו עצמו לא עוזב את המכשיר.",
+    gestureHonest: "המצלמה מכירה 11 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן. הווידאו והדוגמאות נשארים במכשיר.",
     gestureConfidence: "ביטחון",
+    handsNone: "לא נראות ידיים", handsOne: "יד אחת", handsTwo: "שתי ידיים",
+    gestureUnsure: "לא בטוח — נסו שוב לאט וברור",
+    gestureCandidates: "אולי התכוונתם ל:",
+    teachTitle: "למדו את המצלמה",
+    teachIntro: "בחרו כל סימן מתוך 962 הסימנים, צפו בסרטון, וסמנו אותו למצלמה 2–3 פעמים. אחר כך המצלמה תזהה את הסימן שלכם, עם יד אחת או שתי ידיים. הדוגמאות נשמרות רק במכשיר הזה.",
+    teachSeedTitle: "התחילו עם אלה", teachSearchLabel: "חפשו סימן ללמד",
+    teachTrainedTitle: "סימנים שהמצלמה מכירה", teachClearAll: "מחקו את כל הדוגמאות",
+    teachHonest: "המצלמה מכירה 11 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.",
+    teachCountPrefix: "המצלמה מכירה: 11 מחוות מובנות +",
+    teachCountSuffix: "סימנים שלימדתם",
+    teachRecord: "הקליטו דוגמה", teachCancel: "בטל", teachDelete: "מחק", teachRerecord: "למדו שוב",
+    teachSamples: "דוגמאות", teachNeedMore: "עוד דוגמה אחת לפחות וזה יעבוד טוב יותר.",
+    teachReady: "המצלמה מכירה את הסימן הזה. נסו לסמן אותו עכשיו.",
+    teachCountdown: "התכוננו... סמנו בעוד",
+    teachCapturing: "מקליט את הסימן... סמנו עכשיו",
+    teachSaved: "הדוגמה נשמרה במכשיר.",
+    teachRejected: "לא ראיתי ידיים מספיק זמן. נסו שוב, עם הידיים בתוך המסגרת.",
+    teachNeedRecognition: "מפעיל זיהוי ומצלמה... אחר כך לחצו הקליטו דוגמה.",
+    teachNoneTrained: "עדיין לא לימדתם סימנים. בחרו סימן למעלה והקליטו 2–3 דוגמאות.",
+    teachThisSign: "למדו את המצלמה",
     navCamera: "מצלמה",
     startCamera: "הפעל מצלמה", stopCamera: "עצור מצלמה",
     flipCamera: "הפוך מצלמה", takePhoto: "צלם תמונה",
@@ -148,8 +167,8 @@ var STR = {
     contactPhone: "Contact phone", note: "Important note (e.g. allergy)",
     save: "Save", storedLocally: "Details are stored only on this device.",
     honestTitle: "Honestly, what this app does",
-    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera recognises 11 hand gestures on the device itself, and the avatar translates speech and text into signs from the 962-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
-    cameraIntro: "Turn on sign recognition, show a hand to the camera, and the word appears and speaks aloud.",
+    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera tracks both hands, recognises 11 built-in gestures plus any sign you teach it, and the avatar translates speech and text into signs from the 962-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
+    cameraIntro: "Turn on sign recognition, show one or two hands to the camera, and the word appears and speaks aloud.",
     guideLabel: "Face and hands inside the frame",
     cameraOff: "Camera is off",
     cameraPrivacy: "Video stays on this device. Nothing is uploaded or stored on a server.",
@@ -165,18 +184,38 @@ var STR = {
     tipStill: "Hold the phone steady, or rest it on a table.",
     tipSlow: "Sign slowly and clearly. A clip of up to 10 seconds fits a sentence.",
     gestureTitle: "Sign recognition",
-    gestureIntro: "The camera recognises 11 hand gestures on the device itself (7 from the model, 4 experimental). Hold a gesture for half a second — the word shows huge, speaks aloud and joins the conversation.",
+    gestureIntro: "The camera tracks both hands and recognises 11 built-in gestures, plus any sign you teach it below. Hold a sign for a moment — the word shows huge, speaks aloud and joins the conversation.",
     gestureOn: "Turn on sign recognition", gestureOff: "Stop recognition",
     gestureMute: "No voice (show only)",
     gestureLoading: "Loading the recognition model... first time can take a few seconds.",
-    gestureReady: "Recognition is on. Show a hand to the camera and hold the gesture.",
-    gestureShowHand: "Show a hand to the camera",
+    gestureReady: "Recognition is on. Show one or two hands to the camera.",
+    gestureShowHand: "Show your hands to the camera",
     gestureHold: "Hold it...",
     gestureConfirmed: "Recognised and added to the conversation:",
     gestureLoadFailed: "The recognition model did not load. Check your internet connection and try again. The rest of the app works as usual.",
     gestureGuideTitle: "Try the 11 gestures",
-    gestureHonest: "These are 11 basic hand gestures, 4 of them experimental. The learn/avatar vocabulary grew to 962 signs, but camera recognition does not understand them all yet. Full Israeli Sign Language sentences still need a trained ISL model. The model loads from the internet the first time; the video itself never leaves the device.",
+    gestureHonest: "The camera knows 11 built-in gestures plus any sign you teach it. Automatic recognition of all Israeli Sign Language still needs a trained model. Video and samples stay on this device.",
     gestureConfidence: "confidence",
+    handsNone: "No hands seen", handsOne: "One hand", handsTwo: "Two hands",
+    gestureUnsure: "Not sure — try again, slow and clear",
+    gestureCandidates: "Maybe you meant:",
+    teachTitle: "Teach the camera",
+    teachIntro: "Pick any of the 962 signs, watch the video, and sign it to the camera 2-3 times. Then the camera recognises your sign, one hand or two. Samples are stored only on this device.",
+    teachSeedTitle: "Start with these", teachSearchLabel: "Search a sign to teach",
+    teachTrainedTitle: "Signs the camera knows", teachClearAll: "Delete all samples",
+    teachHonest: "The camera knows 11 built-in gestures plus any sign you teach it. Automatic recognition of all Israeli Sign Language still needs a trained model.",
+    teachCountPrefix: "The camera knows: 11 built-in gestures +",
+    teachCountSuffix: "signs you taught it",
+    teachRecord: "Record a sample", teachCancel: "Cancel", teachDelete: "Delete", teachRerecord: "Teach again",
+    teachSamples: "samples", teachNeedMore: "One more sample at least and it will work better.",
+    teachReady: "The camera knows this sign. Try signing it now.",
+    teachCountdown: "Get ready... sign in",
+    teachCapturing: "Recording the sign... sign now",
+    teachSaved: "Sample saved on this device.",
+    teachRejected: "I did not see hands long enough. Try again with hands inside the frame.",
+    teachNeedRecognition: "Turning on recognition and camera... then tap Record a sample.",
+    teachNoneTrained: "No taught signs yet. Pick a sign above and record 2-3 samples.",
+    teachThisSign: "Teach the camera",
     navCamera: "Camera",
     startCamera: "Start camera", stopCamera: "Stop camera",
     flipCamera: "Flip camera", takePhoto: "Take photo",
@@ -311,7 +350,14 @@ var state = {
       enabled: false, loading: false, recognizer: null, loadPromise: null,
       raf: null, lastInferAt: 0, lastVideoTime: -1, generation: 0,
       stabilizer: { candidate: null, since: 0, confirmedId: null },
-      currentId: null, currentScore: 0, statusKey: "", failed: false
+      currentId: null, currentScore: 0, statusKey: "", failed: false,
+      handCount: 0, candidates: [], unsure: false,
+      currentWord: "", currentMeaning: "", buffer: [], lastMatchAt: 0
+    },
+    teach: {
+      templates: [], selectedSignId: "", phase: "idle",
+      frames: [], framesWithHands: 0, totalFrames: 0, maxHands: 0,
+      phaseStartedAt: 0, pendingRecord: false, statusText: ""
     }
   }
 };
@@ -377,6 +423,7 @@ function renderStatic() {
   renderMicButton();
   renderCameraButtons();
   renderGesture();
+  renderTeach();
 }
 
 function renderCategories() {
@@ -559,6 +606,7 @@ function renderSigns() {
       '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(sign.video) + '">' + esc(t("watchSign")) + "</a>" +
       '<button type="button" class="btn" data-avatar-sign="' + esc(sign.id) + '">' + esc(t("avatarSignThis")) + "</button>" +
       '<button type="button" class="btn" data-practise="' + esc(sign.id) + '">' + esc(t("practiseCamera")) + "</button>" +
+      '<button type="button" class="btn" data-teach-sign="' + esc(sign.id) + '">' + esc(t("teachThisSign")) + "</button>" +
       "</div></article>";
   }).join("") + (list.length > shown.length
     ? '<button type="button" class="btn primary big" id="signMoreBtn">' + esc(t("showMoreSigns")) +
@@ -574,6 +622,14 @@ function renderSigns() {
       var navBtn = document.querySelector('.nav-btn[data-view="camera"]');
       if (navBtn) navBtn.click();
       if (sign) $("camStatus").textContent = t("practiseSignNow") + " " + signWord(sign) + " — " + signDesc(sign);
+    });
+  });
+  document.querySelectorAll("[data-teach-sign]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      selectTeachSign(btn.getAttribute("data-teach-sign"));
+      showView("camera");
+      var card = $("teachCard");
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   });
   document.querySelectorAll("[data-avatar-sign]").forEach(function (btn) {
@@ -849,20 +905,39 @@ function renderGesture() {
   renderGestureResult();
 }
 
+function handCountText(n) {
+  return t(n >= 2 ? "handsTwo" : n === 1 ? "handsOne" : "handsNone");
+}
 function renderGestureResult() {
   var g = state.camera.gesture;
-  var info = g.currentId ? CORE.gestureInfo(g.currentId) : null;
   var banner = $("gestureBanner");
-  if (info && g.enabled) {
-    $("gestureWord").textContent = gestureWord(info);
-    $("gestureMeaning").textContent = gestureMeaning(info) +
-      (g.stabilizer.confirmedId === info.id ? "" : " · " + t("gestureHold"));
+  var badge = $("handCountBadge");
+  if (badge) {
+    badge.hidden = !g.enabled;
+    badge.textContent = handCountText(g.handCount);
+    badge.classList.toggle("two", g.handCount >= 2);
+  }
+  $("gestureHands").textContent = g.enabled ? handCountText(g.handCount) : "";
+  var candBox = $("gestureCandidates");
+  if (g.candidates && g.candidates.length) {
+    candBox.innerHTML = '<span class="gesture-candidates-title">' + esc(t("gestureCandidates")) + "</span>" +
+      g.candidates.map(function (c) {
+        return '<span class="gesture-candidate">' + esc(state.lang === "he" ? c.he : c.en) +
+          " " + CORE.gestureConfidencePercent(c.confidence) + "%</span>";
+      }).join("");
+  } else candBox.innerHTML = "";
+  if (g.currentWord && g.enabled) {
+    $("gestureWord").textContent = g.currentWord;
+    $("gestureMeaning").textContent = g.currentMeaning +
+      (g.unsure ? " · " + t("gestureUnsure")
+        : g.stabilizer.confirmedId === g.currentId ? "" : " · " + t("gestureHold"));
     $("gestureScore").textContent = t("gestureConfidence") + " " +
       CORE.gestureConfidencePercent(g.currentScore) + "%";
-    $("gestureBannerWord").textContent = gestureWord(info);
+    $("gestureBannerWord").textContent = g.currentWord;
     $("gestureBannerScore").textContent = CORE.gestureConfidencePercent(g.currentScore) + "%";
     banner.hidden = false;
-    banner.classList.toggle("confirmed", g.stabilizer.confirmedId === info.id);
+    banner.classList.toggle("confirmed", g.stabilizer.confirmedId === g.currentId && !g.unsure);
+    banner.classList.toggle("unsure", !!g.unsure);
   } else {
     $("gestureWord").textContent = g.enabled ? t("gestureShowHand") : "";
     $("gestureMeaning").textContent = "";
@@ -870,7 +945,7 @@ function renderGestureResult() {
     banner.hidden = true;
   }
   document.querySelectorAll(".gesture-guide-item").forEach(function (el, i) {
-    el.classList.toggle("active", !!info && CORE.GESTURES[i].id === info.id);
+    el.classList.toggle("active", !!g.currentId && CORE.GESTURES[i].id === g.currentId);
   });
 }
 
@@ -886,17 +961,19 @@ function clearGestureOverlay() {
   if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
 }
 
-function drawLandmarks(landmarks) {
+/* Draw BOTH hands: first hand cyan, second hand amber, so Noam can
+   see the camera really catches two hands at a time. */
+function drawLandmarks(hands) {
   var canvas = $("gestureCanvas");
   var stage = $("camStage");
   var video = $("camVideo");
-  if (!landmarks || !landmarks.length || !video.videoWidth) { clearGestureOverlay(); return; }
+  var list = Array.isArray(hands) ? hands.filter(function (h) { return Array.isArray(h) && h.length >= 21; }) : [];
+  if (!list.length || !video.videoWidth) { clearGestureOverlay(); return; }
   var w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h) return;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   var ctx = canvas.getContext("2d");
   if (!ctx) return;
-  /* object-fit: cover mapping from video pixels to the stage box. */
   var scale = Math.max(w / video.videoWidth, h / video.videoHeight);
   var dispW = video.videoWidth * scale, dispH = video.videoHeight * scale;
   var offX = (w - dispW) / 2, offY = (h - dispH) / 2;
@@ -906,20 +983,32 @@ function drawLandmarks(landmarks) {
     if (mirrored) x = w - x;
     return [x, offY + lm.y * dispH];
   }
+  var colours = [
+    { line: "rgba(34,211,238,.95)", dot: "#a5f3fc" },
+    { line: "rgba(251,191,36,.95)", dot: "#fde68a" }
+  ];
   ctx.clearRect(0, 0, w, h);
-  ctx.strokeStyle = "rgba(255,209,102,.95)";
-  ctx.lineWidth = 3;
-  ctx.lineCap = "round";
-  HAND_CONNECTIONS.forEach(function (pair) {
-    var a = landmarks[pair[0]], b = landmarks[pair[1]];
-    if (!a || !b) return;
-    var pa = point(a), pb = point(b);
-    ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
-  });
-  ctx.fillStyle = "#0b7a6e";
-  landmarks.forEach(function (lm) {
-    var p = point(lm);
-    ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, Math.PI * 2); ctx.fill();
+  list.slice(0, 2).forEach(function (landmarks, handIndex) {
+    var colour = colours[handIndex];
+    ctx.strokeStyle = colour.line;
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    HAND_CONNECTIONS.forEach(function (pair) {
+      var a = landmarks[pair[0]], b = landmarks[pair[1]];
+      if (!a || !b) return;
+      var pa = point(a), pb = point(b);
+      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke();
+    });
+    ctx.fillStyle = colour.dot;
+    landmarks.forEach(function (lm) {
+      var pt = point(lm);
+      ctx.beginPath(); ctx.arc(pt[0], pt[1], 4, 0, Math.PI * 2); ctx.fill();
+    });
+    var wrist = point(landmarks[0]);
+    ctx.font = "900 15px -apple-system, sans-serif";
+    ctx.fillStyle = colour.line;
+    ctx.fillText(state.lang === "he" ? "יד " + (handIndex + 1) : "Hand " + (handIndex + 1),
+      wrist[0] + 8, wrist[1] + 18);
   });
   canvas.hidden = false;
 }
@@ -934,7 +1023,7 @@ function loadGestureRecognizer() {
         return vision.GestureRecognizer.createFromOptions(fileset, {
           baseOptions: { modelAssetPath: GESTURE_MODEL, delegate: delegate },
           runningMode: "VIDEO",
-          numHands: 1,
+          numHands: 2,
           cannedGesturesClassifierOptions: { scoreThreshold: CORE.GESTURE_SCORE_THRESHOLD }
         });
       }
@@ -957,14 +1046,13 @@ function loadGestureRecognizer() {
   return g.loadPromise;
 }
 
-function onGestureConfirmed(info) {
-  var meaning = gestureMeaning(info);
+function onRecognitionConfirmed(word, meaning) {
   state.conversation = CORE.addGestureMessage(state.conversation, meaning, Date.now());
   store.set("conversation", state.conversation);
   renderChat();
   setGestureStatus("");
   $("gestureStatus").textContent = t("gestureConfirmed") + " " + meaning;
-  if (!$("gestureMute").checked) speak(gestureWord(info), state.lang);
+  if (!$("gestureMute").checked) speak(word, state.lang);
   if (navigator.vibrate) { try { navigator.vibrate(60); } catch (e) {} }
 }
 
@@ -974,8 +1062,8 @@ function gestureLoop() {
   if (!g.enabled || !g.recognizer || !cam.stream) return;
   g.raf = requestAnimationFrame(gestureLoop);
   var now = performance.now();
-  /* Throttle inference to about 10 fps: plenty for held gestures,
-     far kinder to an iPhone battery and heat than every frame. */
+  /* Throttle inference to about 10 fps: plenty for held gestures and
+     sign sequences, far kinder to an iPhone battery and heat. */
   if (now - g.lastInferAt < 100) return;
   var video = $("camVideo");
   if (video.readyState < 2 || video.currentTime === g.lastVideoTime) return;
@@ -992,22 +1080,95 @@ function gestureLoop() {
     renderGesture();
     return;
   }
+  var hands = (result && result.landmarks) || [];
+  g.handCount = Math.min(2, hands.filter(function (h) { return Array.isArray(h) && h.length >= 21; }).length);
+  drawLandmarks(hands);
+  /* Normalised two-hand frame for teachable matching + recording. */
+  var frame = CORE.normalizeHandFrame(hands, { mirrored: cam.facing === "user" });
+  g.buffer.push({ vector: frame.vector, hands: frame.hands, at: Date.now() });
+  if (g.buffer.length > 30) g.buffer = g.buffer.slice(g.buffer.length - 30);
+  teachOnFrame(frame);
+
+  /* Built-in gestures: canned model across BOTH hands, plus the 4
+     experimental landmark handshapes checked on each hand. */
   var picked = CORE.pickGesture(result && result.gestures);
-  var landmarks = result && result.landmarks && result.landmarks[0];
-  /* Experimental landmark handshapes (three, four, OK, call-me):
-     distinct patterns the canned model does not cover. They win over
-     a canned guess because the finger pattern is exact. */
-  var experimental = CORE.classifyHandshape(landmarks);
-  if (experimental) picked = experimental;
-  drawLandmarks(landmarks);
-  var step = CORE.nextGestureState(g.stabilizer, picked ? picked.id : null, Date.now());
-  g.stabilizer = step.state;
-  g.currentId = picked ? picked.id : null;
-  g.currentScore = picked ? picked.score : 0;
-  if (step.confirmed && picked) {
-    var info = CORE.gestureInfo(picked.id);
-    if (info) onGestureConfirmed(info);
+  hands.slice(0, 2).forEach(function (lm) {
+    var experimental = CORE.classifyHandshape(lm);
+    if (experimental && (!picked || experimental.score > picked.score)) picked = experimental;
+  });
+
+  /* Taught signs: match rolling windows (about 1.2s / 1.8s / 2.4s at
+     10fps) against stored templates, evaluated about 4x per second. */
+  var teach = state.camera.teach;
+  var trainedMatch = null;
+  if (teach.templates.length && teach.phase !== "capturing" && teach.phase !== "countdown" &&
+      Date.now() - g.lastMatchAt >= 240 && g.buffer.length >= 10) {
+    g.lastMatchAt = Date.now();
+    [12, 18, 24].forEach(function (len) {
+      if (g.buffer.length < Math.min(len, 12)) return;
+      var windowFrames = g.buffer.slice(-len);
+      var withHands = windowFrames.filter(function (f) { return f.hands > 0; }).length;
+      if (withHands / windowFrames.length < 0.7) return;
+      var match = CORE.matchTemplates(windowFrames.map(function (f) { return f.vector; }), teach.templates);
+      if (match.best && (!trainedMatch || match.best.distance < trainedMatch.best.distance)) {
+        trainedMatch = match;
+      }
+    });
+    g.candidates = trainedMatch ? trainedMatch.candidates : [];
+    g.unsure = !!(trainedMatch && trainedMatch.unsure);
+  } else if (!teach.templates.length) {
+    g.candidates = [];
+    g.unsure = false;
   }
+
+  /* One result flow: a confident taught sign wins; otherwise the
+     built-in gesture; an unsure taught match is shown as "not sure"
+     with top-3 candidates instead of guessing. */
+  var current = null;
+  if (trainedMatch && trainedMatch.accepted) {
+    var sign = signById(trainedMatch.best.signId);
+    current = {
+      id: "trained:" + trainedMatch.best.signId,
+      word: sign ? signWord(sign) : (state.lang === "he" ? trainedMatch.best.he : trainedMatch.best.en),
+      meaning: sign ? signWord(sign) : (state.lang === "he" ? trainedMatch.best.he : trainedMatch.best.en),
+      score: trainedMatch.best.confidence
+    };
+    g.unsure = false;
+  } else if (picked) {
+    var info = CORE.gestureInfo(picked.id);
+    if (info) {
+      current = { id: info.id, word: gestureWord(info), meaning: gestureMeaning(info), score: picked.score };
+      if (g.unsure && trainedMatch && trainedMatch.best &&
+          trainedMatch.best.confidence > picked.score) {
+        /* Unsure taught sign looks closer than the built-in: show the
+           unsure state, do not confirm the built-in either. */
+        current = {
+          id: "unsure:" + trainedMatch.best.signId,
+          word: state.lang === "he" ? trainedMatch.best.he : trainedMatch.best.en,
+          meaning: state.lang === "he" ? trainedMatch.best.he : trainedMatch.best.en,
+          score: trainedMatch.best.confidence
+        };
+      } else {
+        g.unsure = false;
+      }
+    }
+  } else if (trainedMatch && trainedMatch.unsure) {
+    current = {
+      id: "unsure:" + trainedMatch.best.signId,
+      word: state.lang === "he" ? trainedMatch.best.he : trainedMatch.best.en,
+      meaning: state.lang === "he" ? trainedMatch.best.he : trainedMatch.best.en,
+      score: trainedMatch.best.confidence
+    };
+  }
+
+  var confirmable = current && current.id.indexOf("unsure:") !== 0 ? current : null;
+  var step = CORE.nextGestureState(g.stabilizer, confirmable ? confirmable.id : null, Date.now());
+  g.stabilizer = step.state;
+  g.currentId = current ? current.id : null;
+  g.currentWord = current ? current.word : "";
+  g.currentMeaning = current ? current.meaning : "";
+  g.currentScore = current ? current.score : 0;
+  if (step.confirmed && confirmable) onRecognitionConfirmed(confirmable.word, confirmable.meaning);
   renderGestureResult();
 }
 
@@ -1028,6 +1189,13 @@ function stopGestureRecognition() {
   g.stabilizer = { candidate: null, since: 0, confirmedId: null };
   g.currentId = null;
   g.currentScore = 0;
+  g.currentWord = "";
+  g.currentMeaning = "";
+  g.handCount = 0;
+  g.candidates = [];
+  g.unsure = false;
+  g.buffer = [];
+  cancelTeachCapture(true);
   clearGestureOverlay();
   renderGesture();
 }
@@ -1051,6 +1219,10 @@ function enableGestureRecognition() {
     setGestureStatus("gestureReady");
     renderGesture();
     if (cam.stream) startGestureLoop();
+    if (cam.teach.pendingRecord) {
+      cam.teach.pendingRecord = false;
+      startTeachCountdown();
+    }
     /* If the camera is still starting, startCamera starts the loop. */
   }).catch(function () {
     if (generation !== g.generation) return;
@@ -1060,6 +1232,271 @@ function enableGestureRecognition() {
     setGestureStatus("gestureLoadFailed");
     renderGesture();
   });
+}
+
+
+/* ---------- teach the camera (v1.7) ----------
+   Any of the 962 library signs can be taught: pick a sign, watch its
+   reference video, sign it to the camera 2-3 times. Normalised
+   two-hand landmark sequences are stored on-device (IndexedDB,
+   localStorage fallback) and matched live by CORE.matchTemplates.
+   Nothing is uploaded. */
+var TEACH_SEED_IDS = ["sign1", "sign2", "sign9", "sign8", "sign3"];
+function signById(id) {
+  return SIGNS.SIGNS.filter(function (x) { return x.id === id; })[0] || null;
+}
+function teachSamplesFor(signId) {
+  return state.camera.teach.templates.filter(function (x) { return x.signId === signId; }).length;
+}
+
+var teachDbPromise = null;
+function teachDb() {
+  if (!("indexedDB" in window)) return Promise.reject(new Error("no indexeddb"));
+  if (teachDbPromise) return teachDbPromise;
+  teachDbPromise = new Promise(function (resolve, reject) {
+    var req = indexedDB.open("signbridge-teach", 1);
+    req.onupgradeneeded = function () {
+      req.result.createObjectStore("templates", { keyPath: "id" });
+    };
+    req.onsuccess = function () { resolve(req.result); };
+    req.onerror = function () { reject(req.error); };
+  });
+  return teachDbPromise;
+}
+function teachStoreAll() {
+  return teachDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var req = db.transaction("templates", "readonly").objectStore("templates").getAll();
+      req.onsuccess = function () { resolve(req.result || []); };
+      req.onerror = function () { reject(req.error); };
+    });
+  });
+}
+function teachStorePut(tpl) {
+  return teachDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction("templates", "readwrite");
+      tx.objectStore("templates").put(tpl);
+      tx.oncomplete = resolve;
+      tx.onerror = function () { reject(tx.error); };
+    });
+  });
+}
+function teachStoreDeleteSign(signId) {
+  return teachDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var storeObj = db.transaction("templates", "readwrite").objectStore("templates");
+      var req = storeObj.getAll();
+      req.onsuccess = function () {
+        (req.result || []).forEach(function (tpl) {
+          if (tpl.signId === signId) storeObj.delete(tpl.id);
+        });
+        resolve();
+      };
+      req.onerror = function () { reject(req.error); };
+    });
+  });
+}
+function teachStoreClear() {
+  return teachDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction("templates", "readwrite");
+      tx.objectStore("templates").clear();
+      tx.oncomplete = resolve;
+      tx.onerror = function () { reject(tx.error); };
+    });
+  });
+}
+function loadTeachTemplates() {
+  teachStoreAll().then(function (rows) {
+    state.camera.teach.templates = CORE.sanitizeTemplates(rows);
+    renderTeach();
+  }).catch(function () {
+    state.camera.teach.templates = CORE.sanitizeTemplates(store.get("teachTemplates", []));
+    renderTeach();
+  });
+}
+function persistTeachTemplate(tpl) {
+  teachStorePut(tpl).catch(function () {
+    store.set("teachTemplates", state.camera.teach.templates);
+  });
+}
+
+function renderTeach() {
+  var teach = state.camera.teach;
+  var countEl = $("teachCount");
+  if (!countEl) return;
+  var summary = CORE.trainedSignSummary(teach.templates);
+  countEl.textContent = t("teachCountPrefix") + " " + summary.length + " " + t("teachCountSuffix");
+  $("teachSeeds").innerHTML = TEACH_SEED_IDS.map(function (id) {
+    var sign = signById(id);
+    if (!sign) return "";
+    var active = teach.selectedSignId === id ? " active" : "";
+    var known = teachSamplesFor(id) ? " · " + teachSamplesFor(id) : "";
+    return '<button type="button" class="cat-btn' + active + '" data-teach-pick="' + esc(id) + '">' +
+      esc(signWord(sign)) + esc(known) + "</button>";
+  }).join("");
+  var query = $("teachSearch") ? $("teachSearch").value : "";
+  var results = CORE.cleanText(query) ? CORE.searchSigns(SIGNS, query, "all").slice(0, 8) : [];
+  $("teachResults").innerHTML = results.map(function (sign) {
+    var known = teachSamplesFor(sign.id) ? " · " + teachSamplesFor(sign.id) + " " + t("teachSamples") : "";
+    return '<button type="button" class="teach-result" data-teach-pick="' + esc(sign.id) + '">' +
+      "<span>" + esc(signWord(sign)) + "</span>" +
+      '<span class="sign-sub">' + esc(signSub(sign)) + esc(known) + "</span></button>";
+  }).join("");
+  var sign = signById(teach.selectedSignId);
+  $("teachSelected").hidden = !sign;
+  if (sign) {
+    $("teachSignWord").textContent = signWord(sign);
+    $("teachSignSub").textContent = signSub(sign);
+    $("teachSignDesc").textContent = signDesc(sign);
+    $("teachWatch").href = sign.video;
+    var samples = teachSamplesFor(sign.id);
+    var busy = teach.phase === "countdown" || teach.phase === "capturing";
+    $("teachRecord").textContent = t("teachRecord") + " (" + samples + "/3)";
+    $("teachRecord").disabled = busy;
+    $("teachCancel").hidden = !busy;
+    if (!teach.statusText) {
+      $("teachProgress").textContent = samples >= 2 ? t("teachReady")
+        : samples === 1 ? t("teachNeedMore") : "";
+    } else {
+      $("teachProgress").textContent = teach.statusText;
+    }
+  }
+  $("teachTrained").innerHTML = summary.length ? summary.map(function (row) {
+    var rowSign = signById(row.signId);
+    var word = rowSign ? signWord(rowSign) : (state.lang === "he" ? row.he : row.en);
+    return '<div class="teach-trained-row">' +
+      '<span class="teach-trained-word">' + esc(word) + "</span>" +
+      '<span class="sign-sub">' + row.samples + " " + esc(t("teachSamples")) +
+      " · " + esc(handCountText(row.handCount)) + "</span>" +
+      '<button type="button" class="btn small" data-teach-again="' + esc(row.signId) + '">' + esc(t("teachRerecord")) + "</button>" +
+      '<button type="button" class="btn small danger" data-teach-delete="' + esc(row.signId) + '">' + esc(t("teachDelete")) + "</button>" +
+      "</div>";
+  }).join("") : '<p class="muted">' + esc(t("teachNoneTrained")) + "</p>";
+  $("teachClearAll").hidden = !summary.length;
+  document.querySelectorAll("[data-teach-pick]").forEach(function (btn) {
+    btn.addEventListener("click", function () { selectTeachSign(btn.getAttribute("data-teach-pick")); });
+  });
+  document.querySelectorAll("[data-teach-again]").forEach(function (btn) {
+    btn.addEventListener("click", function () { selectTeachSign(btn.getAttribute("data-teach-again")); });
+  });
+  document.querySelectorAll("[data-teach-delete]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var signId = btn.getAttribute("data-teach-delete");
+      state.camera.teach.templates = CORE.removeTemplatesForSign(state.camera.teach.templates, signId);
+      teachStoreDeleteSign(signId).catch(function () {
+        store.set("teachTemplates", state.camera.teach.templates);
+      });
+      renderTeach();
+    });
+  });
+}
+
+function selectTeachSign(signId) {
+  var teach = state.camera.teach;
+  if (!signById(signId)) return;
+  cancelTeachCapture(true);
+  teach.selectedSignId = signId;
+  teach.phase = "selected";
+  teach.statusText = "";
+  renderTeach();
+}
+
+function cancelTeachCapture(silent) {
+  var teach = state.camera.teach;
+  if (teach.timer) { clearTimeout(teach.timer); teach.timer = null; }
+  if (teach.phase === "countdown" || teach.phase === "capturing") {
+    teach.phase = teach.selectedSignId ? "selected" : "idle";
+    teach.frames = [];
+    if (!silent) teach.statusText = "";
+  }
+  teach.pendingRecord = false;
+}
+
+function startTeachCountdown() {
+  var teach = state.camera.teach;
+  var sign = signById(teach.selectedSignId);
+  if (!sign) return;
+  var next = CORE.teachFlowNext({ phase: teach.phase, samples: teachSamplesFor(sign.id) }, "record");
+  if (next.phase !== "countdown") teach.phase = "countdown";
+  else teach.phase = next.phase;
+  teach.frames = [];
+  teach.framesWithHands = 0;
+  teach.totalFrames = 0;
+  teach.maxHands = 0;
+  var seconds = 2;
+  teach.statusText = t("teachCountdown") + " " + seconds + "...";
+  renderTeach();
+  var tick = function () {
+    seconds--;
+    if (teach.phase !== "countdown") return;
+    if (seconds > 0) {
+      teach.statusText = t("teachCountdown") + " " + seconds + "...";
+      renderTeach();
+      teach.timer = setTimeout(tick, 700);
+      return;
+    }
+    teach.phase = CORE.teachFlowNext({ phase: "countdown", samples: 0 }, "countdown-done").phase;
+    teach.statusText = t("teachCapturing");
+    renderTeach();
+    teach.timer = setTimeout(finishTeachCapture, 2200);
+  };
+  teach.timer = setTimeout(tick, 700);
+}
+
+function teachOnFrame(frame) {
+  var teach = state.camera.teach;
+  if (teach.phase !== "capturing") return;
+  teach.totalFrames++;
+  if (frame.hands > 0) {
+    teach.framesWithHands++;
+    teach.maxHands = Math.max(teach.maxHands, frame.hands);
+    teach.frames.push(frame.vector);
+  }
+}
+
+function finishTeachCapture() {
+  var teach = state.camera.teach;
+  if (teach.phase !== "capturing") return;
+  var sign = signById(teach.selectedSignId);
+  var quality = CORE.teachSampleQuality(teach.framesWithHands, teach.totalFrames);
+  if (!sign || quality < 0.6 || teach.frames.length < 8) {
+    teach.phase = CORE.teachFlowNext({ phase: "capturing", samples: 0 }, "capture-bad").phase;
+    teach.statusText = t("teachRejected");
+    teach.frames = [];
+    renderTeach();
+    return;
+  }
+  var tpl = {
+    id: sign.id + "-" + Date.now(),
+    signId: sign.id, he: sign.he, en: sign.en,
+    handCount: teach.maxHands >= 2 ? 2 : 1,
+    createdAt: Date.now(),
+    frames: CORE.resampleSequence(teach.frames, CORE.TEACH_FRAME_COUNT)
+  };
+  teach.templates = CORE.addTemplate(teach.templates, tpl);
+  persistTeachTemplate(CORE.sanitizeTemplate(tpl));
+  teach.phase = CORE.teachFlowNext({ phase: "capturing", samples: teachSamplesFor(sign.id) - 1 }, "capture-good").phase;
+  var samples = teachSamplesFor(sign.id);
+  teach.statusText = t("teachSaved") + " (" + samples + "/3) " +
+    (samples >= 2 ? t("teachReady") : t("teachNeedMore"));
+  teach.frames = [];
+  if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+  renderTeach();
+}
+
+function startTeachRecord() {
+  var teach = state.camera.teach;
+  if (!signById(teach.selectedSignId)) return;
+  if (!state.camera.gesture.enabled) {
+    teach.pendingRecord = true;
+    teach.statusText = t("teachNeedRecognition");
+    renderTeach();
+    enableGestureRecognition();
+    return;
+  }
+  startTeachCountdown();
 }
 
 function stopRecording() {
@@ -1768,6 +2205,14 @@ $("camRecord").addEventListener("click", function () {
 });
 $("camMotionToggle").addEventListener("change", startMotionWatch);
 $("gestureToggle").addEventListener("click", enableGestureRecognition);
+$("teachSearch").addEventListener("input", renderTeach);
+$("teachRecord").addEventListener("click", startTeachRecord);
+$("teachCancel").addEventListener("click", function () { cancelTeachCapture(false); renderTeach(); });
+$("teachClearAll").addEventListener("click", function () {
+  state.camera.teach.templates = [];
+  teachStoreClear().catch(function () { store.set("teachTemplates", []); });
+  renderTeach();
+});
 $("gestureRetry").addEventListener("click", enableGestureRecognition);
 $("photoShare").addEventListener("click", function () {
   shareFile(state.camera.photoBlob, "signbridge-sign.jpg", "shareUnsupported");
@@ -1849,6 +2294,7 @@ document.addEventListener("visibilitychange", function () {
 })();
 
 renderAll();
+loadTeachTemplates();
 startAvatarIdle();
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {

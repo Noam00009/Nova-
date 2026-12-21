@@ -77,7 +77,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.6.1");
+eq("version marker", CORE.VERSION, "signbridge-v1.7.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -332,7 +332,7 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v1.6.1", CORE.VERSION, "signbridge-v1.6.1");
+eq("version is v1.7.0", CORE.VERSION, "signbridge-v1.7.0");
 
 // v1.6: library tab, robot avatar, modern black design (static checks)
 const indexHtml = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -355,6 +355,114 @@ check("modern black background", stylesCss.includes("--bg:#05070d") && stylesCss
 check("962 signs in library data", SIGNS.SIGNS.length === 962);
 check("all sign videos are clean vimeo urls", SIGNS.SIGNS.every(x => /^https:\/\/vimeo\.com\/\d+$/.test(x.video)));
 check("20 sign categories", SIGNS.SIGN_CATEGORIES.length === 20);
+
+
+// teachable recognition (v1.7): two hands, templates for all signs
+function teachHand(cx, cy, spread = 1) {
+  const lm = [];
+  for (let i = 0; i < 21; i++) {
+    const f = Math.floor((i - 1) / 4), j = (i - 1) % 4;
+    lm.push(i === 0 ? { x: cx, y: cy } : { x: cx + (f - 1.5) * 0.035 * spread, y: cy - 0.05 - j * 0.035 });
+  }
+  lm[9] = { x: cx, y: cy - 0.16 };
+  return lm;
+}
+function teachSeq(fn, n = 20) {
+  return Array.from({ length: n }, (_, i) =>
+    CORE.normalizeHandFrame(fn(i / (n - 1)), { mirrored: true }).vector);
+}
+const frameOne = CORE.normalizeHandFrame([teachHand(0.45, 0.6)], { mirrored: true });
+eq("normalize one hand count", frameOne.hands, 1);
+eq("normalize vector size", frameOne.vector.length, CORE.TEACH_VECTOR_SIZE);
+eq("normalize presence one hand", frameOne.present, [true, false]);
+const frameTwo = CORE.normalizeHandFrame([teachHand(0.3, 0.6), teachHand(0.7, 0.6)], { mirrored: true });
+eq("normalize two hands count", frameTwo.hands, 2);
+eq("normalize presence two hands", frameTwo.present, [true, true]);
+eq("normalize junk hands", CORE.normalizeHandFrame("nope").hands, 0);
+eq("normalize short hand ignored", CORE.normalizeHandFrame([[{ x: 0, y: 0 }]]).hands, 0);
+// mirror invariance: same signer pose, mirrored preview vs raw, same vector
+const rawHand = teachHand(0.35, 0.6);
+const mirroredHand = rawHand.map(pt => ({ x: 1 - pt.x, y: pt.y }));
+const vRaw = CORE.normalizeHandFrame([rawHand], { mirrored: false }).vector;
+const vMir = CORE.normalizeHandFrame([mirroredHand], { mirrored: true }).vector;
+check("mirror normalisation matches", CORE.teachFrameDistance(vRaw, vMir) < 0.02);
+// scale/position robustness: bigger, shifted hand still close-ish in shape
+const vBig = CORE.normalizeHandFrame([teachHand(0.5, 0.62, 1.4)], { mirrored: true }).vector;
+check("frame distance finite", isFinite(CORE.teachFrameDistance(frameOne.vector, vBig)));
+eq("frame distance junk", CORE.teachFrameDistance([1], [1, 2]), Infinity);
+eq("resample fixed count", CORE.resampleSequence(teachSeq(t => [teachHand(0.45, 0.65 - 0.25 * t)]), 16).length, 16);
+eq("resample empty", CORE.resampleSequence([], 16), []);
+eq("resample single repeats", CORE.resampleSequence([[1, 2]], 4).length, 4);
+// sequence matching: same sign close, reverse/static/two-hand far
+const seqUp = teachSeq(t => [teachHand(0.45, 0.65 - 0.25 * t)]);
+const seqUpAgain = teachSeq(t => [teachHand(0.52, 0.68 - 0.23 * t, 1.08)], 16);
+const seqDown = teachSeq(t => [teachHand(0.45, 0.4 + 0.25 * t)]);
+const seqStatic = teachSeq(() => [teachHand(0.45, 0.52)]);
+const seqTwoHands = teachSeq(t => [teachHand(0.35 + 0.3 * t, 0.55), teachHand(0.65 - 0.1 * t, 0.55)]);
+check("same sign sequence close", CORE.teachSequenceDistance(seqUp, seqUpAgain) < 0.15);
+check("reverse sign far", CORE.teachSequenceDistance(seqUp, seqDown) > CORE.TEACH_MATCH_THRESHOLD);
+check("static hand does not match moving sign well",
+  CORE.teachSequenceDistance(seqUp, seqStatic) > CORE.teachSequenceDistance(seqUp, seqUpAgain) + 0.1);
+check("two-hand sign far from one-hand", CORE.teachSequenceDistance(seqUp, seqTwoHands) > 0.35);
+check("confidence high when close", CORE.teachConfidence(0.07) > 0.85);
+check("confidence low when far", CORE.teachConfidence(0.55) < 0.3);
+eq("confidence junk", CORE.teachConfidence("x"), 0);
+// template store logic
+const tplUp = { id: "sign1-1", signId: "sign1", he: "שלום", en: "Hello", handCount: 1, createdAt: 1, frames: seqUp };
+const tplDown = { id: "sign2-1", signId: "sign2", he: "תודה", en: "Thank you", handCount: 1, createdAt: 2, frames: seqDown };
+const tplTwo = { id: "sign9-1", signId: "sign9", he: "מים", en: "Water", handCount: 2, createdAt: 3, frames: seqTwoHands };
+let templates = CORE.addTemplate([], tplUp);
+templates = CORE.addTemplate(templates, tplDown);
+templates = CORE.addTemplate(templates, tplTwo);
+eq("templates stored", templates.length, 3);
+eq("template frames resampled", templates[0].frames.length, CORE.TEACH_FRAME_COUNT);
+eq("sanitize junk template", CORE.sanitizeTemplate({ signId: "x", frames: [] }), null);
+eq("sanitize junk templates", CORE.sanitizeTemplates("nope"), []);
+for (let i = 0; i < 7; i++) {
+  templates = CORE.addTemplate(templates, { ...tplUp, id: "sign1-x" + i, createdAt: 10 + i });
+}
+eq("templates capped per sign",
+  templates.filter(x => x.signId === "sign1").length, 5);
+eq("trained summary signs", CORE.trainedSignSummary(templates).length, 3);
+check("trained summary samples", CORE.trainedSignSummary(templates).find(x => x.signId === "sign1").samples === 5);
+check("trained summary two hands", CORE.trainedSignSummary(templates).find(x => x.signId === "sign9").handCount === 2);
+templates = CORE.removeTemplatesForSign(templates, "sign2");
+check("remove templates for sign", !templates.some(x => x.signId === "sign2"));
+// matching: accepted, top-3, unsure, threshold
+const matchUp = CORE.matchTemplates(seqUpAgain, templates);
+check("match accepted for taught sign", matchUp.accepted && matchUp.best.signId === "sign1");
+check("match candidates top3", matchUp.candidates.length >= 1 && matchUp.candidates.length <= 3);
+check("match candidates sorted", matchUp.candidates.every((c, i, a) => i === 0 || a[i - 1].distance <= c.distance));
+const matchStatic = CORE.matchTemplates(seqStatic, templates);
+check("static hand not confidently accepted as moving sign", !matchStatic.accepted || matchStatic.best.distance > 0.2);
+eq("match no templates", CORE.matchTemplates(seqUp, []).accepted, false);
+eq("match too few frames", CORE.matchTemplates(seqUp.slice(0, 3), templates).accepted, false);
+// two-hand template matches two-hand signing, not one-hand
+const matchTwo = CORE.matchTemplates(seqTwoHands, templates);
+check("two-hand sign recognised", matchTwo.best.signId === "sign9");
+// teach flow + quality
+eq("teach quality full", CORE.teachSampleQuality(20, 20), 1);
+eq("teach quality half", CORE.teachSampleQuality(10, 20), 0.5);
+eq("teach quality junk", CORE.teachSampleQuality(5, 0), 0);
+eq("teach flow select", CORE.teachFlowNext({ phase: "idle", samples: 0 }, "select").phase, "selected");
+eq("teach flow record", CORE.teachFlowNext({ phase: "selected", samples: 0 }, "record").phase, "countdown");
+eq("teach flow capturing", CORE.teachFlowNext({ phase: "countdown", samples: 0 }, "countdown-done").phase, "capturing");
+eq("teach flow saved counts", CORE.teachFlowNext({ phase: "capturing", samples: 1 }, "capture-good"), { phase: "saved", samples: 2 });
+eq("teach flow rejected", CORE.teachFlowNext({ phase: "capturing", samples: 1 }, "capture-bad").phase, "rejected");
+eq("teach flow cancel", CORE.teachFlowNext({ phase: "capturing", samples: 1, signId: "sign1" }, "cancel").phase, "selected");
+// stabilizer accepts trained ids, still rejects None
+let tgs = { candidate: null, since: 0, confirmedId: null };
+let tstep = CORE.nextGestureState(tgs, "trained:sign1", 1000); tgs = tstep.state;
+tstep = CORE.nextGestureState(tgs, "trained:sign1", 1700);
+check("trained sign confirms after hold", tstep.confirmed);
+// v1.7 static checks: two hands + teach UI wired
+check("recognizer configured for two hands", appJs.includes("numHands: 2"));
+check("teach card exists", indexHtml.includes('id="teachCard"') && indexHtml.includes('id="teachSearch"'));
+check("hand count badge exists", indexHtml.includes('id="handCountBadge"'));
+check("teach templates stored in IndexedDB", appJs.includes("indexedDB.open") && appJs.includes("signbridge-teach"));
+check("library card can teach sign", appJs.includes("data-teach-sign"));
+check("both hands drawn", appJs.includes("list.slice(0, 2).forEach"));
+check("version v1.7.0 in index", indexHtml.includes("signbridge-v1.7.0"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
