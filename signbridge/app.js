@@ -1,5 +1,5 @@
 "use strict";
-/* SignBridge v1.5.0 — text/speech/captions bridge, camera with real
+/* SignBridge v1.6.0 — text/speech/captions bridge, camera with real
    on-device recognition of 11 hand gestures (7 MediaPipe canned
    gestures + 4 experimental landmark handshapes), sign photos/clips,
    and 962 real ISL signs from ISL-LEX with source videos. Full ISL
@@ -104,10 +104,13 @@ var STR = {
     practiceFlash: "כרטיס תרגול: נסו לסמן את המילה, ואז גלו את התיאור.",
     practiceModeQuiz: "חידון", practiceModeFlash: "כרטיסים",
     practiseSignNow: "מתרגלים את הסימן:",
-    navAvatar: "אווטאר",
-    goAvatar: "אווטאר שמסמן: דברו והוא יתרגם לשפת סימנים",
-    avatarTitle: "אווטאר מסמן",
-    avatarIntro: "דברו או הקלידו משפט — האווטאר יסמן אותו בשפת הסימנים הישראלית, סימן אחרי סימן.",
+    navAvatar: "אווטאר", navLibrary: "ספריה",
+    libraryTitle: "ספריית הסימנים · 962 סימנים",
+    libraryIntro: "ספריית הסימנים: כל 962 הסימנים בשפת הסימנים הישראלית במקום אחד.",
+    avatarSignThis: "האווטאר יסמן",
+    goAvatar: "רובוט שמסמן: דברו והוא יתרגם לשפת סימנים",
+    avatarTitle: "רובוט מסמן",
+    avatarIntro: "דברו או הקלידו משפט — הרובוט יסמן אותו בשפת הסימנים הישראלית, סימן אחרי סימן.",
     avatarPlaceholder: "כתבו משפט, למשל: שלום תודה",
     avatarTranslate: "תרגם וסמן",
     avatarTalk: "דברו אל האווטאר", avatarStopTalk: "עצור",
@@ -221,10 +224,13 @@ var STR = {
     practiceFlash: "Flashcard: try to sign the word, then reveal the description.",
     practiceModeQuiz: "Quiz", practiceModeFlash: "Flashcards",
     practiseSignNow: "Practising the sign:",
-    navAvatar: "Avatar",
-    goAvatar: "Signing avatar: talk and it translates to sign language",
-    avatarTitle: "Signing avatar",
-    avatarIntro: "Speak or type a sentence — the avatar signs it in Israeli Sign Language, sign by sign.",
+    navAvatar: "Avatar", navLibrary: "Library",
+    libraryTitle: "Signs library · 962 signs",
+    libraryIntro: "The signs library: all 962 Israeli Sign Language signs in one place.",
+    avatarSignThis: "Avatar signs it",
+    goAvatar: "Signing robot: talk and it translates to sign language",
+    avatarTitle: "Signing robot",
+    avatarIntro: "Speak or type a sentence — the robot signs it in Israeli Sign Language, sign by sign.",
     avatarPlaceholder: "Type a sentence, e.g. hello thank you",
     avatarTranslate: "Translate & sign",
     avatarTalk: "Talk to the avatar", avatarStopTalk: "Stop",
@@ -263,7 +269,8 @@ var ICONS = {
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>',
   record: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>',
   hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11V4a1.5 1.5 0 0 1 3 0v7V5.5a1.5 1.5 0 0 1 3 0V13c0 4.5-2.5 8-6.5 8S5 18.5 4 14.5L2.8 10c-.3-1.2 1.2-2 2.2-1.2L7 10.5V7a1.5 1.5 0 0 1 1-1.4z" transform="translate(1.5 .5) scale(.92)"/></svg>',
-  avatar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.8-3.8 3.6-5.5 7-5.5s6.2 1.7 7 5.5"/><path d="M18.5 3.5v3M17 5h3"/></svg>',
+  avatar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v3"/><circle cx="12" cy="2.5" r="1" fill="currentColor"/><rect x="4.5" y="5.5" width="15" height="11" rx="3.5"/><circle cx="9" cy="11" r="1.1" fill="currentColor" stroke="none"/><circle cx="15" cy="11" r="1.1" fill="currentColor" stroke="none"/><path d="M9.5 14.2q2.5 1.6 5 0M8 20.5h8M12 16.5v4"/></svg>',
+  library: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 3.5h13.5v17H5z"/><path d="M5 3.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2M8.5 8h6M8.5 12h6"/></svg>',
   stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/></svg>'
 };
 
@@ -362,7 +369,7 @@ function renderStatic() {
     el.placeholder = t(el.getAttribute("data-i18n-ph"));
   });
   $("langToggle").textContent = state.lang === "he" ? "EN" : "עברית";
-  var nav = { speak: ["speak", "navSpeak"], listen: ["captions", "navListen"], chat: ["chat", "navChat"], camera: ["camera", "navCamera"], emergency: ["alert", "navEmergency"], avatar: ["avatar", "navAvatar"] };
+  var nav = { speak: ["speak", "navSpeak"], listen: ["captions", "navListen"], chat: ["chat", "navChat"], camera: ["camera", "navCamera"], avatar: ["avatar", "navAvatar"], library: ["library", "navLibrary"] };
   document.querySelectorAll(".nav-btn").forEach(function (btn) {
     var cfg = nav[btn.getAttribute("data-view")];
     btn.innerHTML = ICONS[cfg[0]] + "<span>" + esc(t(cfg[1])) + "</span>";
@@ -550,6 +557,7 @@ function renderSigns() {
       '<p class="sign-desc">' + esc(signDesc(sign)) + "</p>" +
       '<div class="row sign-actions">' +
       '<a class="btn primary" target="_blank" rel="noopener" href="' + esc(sign.video) + '">' + esc(t("watchSign")) + "</a>" +
+      '<button type="button" class="btn" data-avatar-sign="' + esc(sign.id) + '">' + esc(t("avatarSignThis")) + "</button>" +
       '<button type="button" class="btn" data-practise="' + esc(sign.id) + '">' + esc(t("practiseCamera")) + "</button>" +
       "</div></article>";
   }).join("") + (list.length > shown.length
@@ -566,6 +574,15 @@ function renderSigns() {
       var navBtn = document.querySelector('.nav-btn[data-view="camera"]');
       if (navBtn) navBtn.click();
       if (sign) $("camStatus").textContent = t("practiseSignNow") + " " + signWord(sign) + " — " + signDesc(sign);
+    });
+  });
+  document.querySelectorAll("[data-avatar-sign]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var sign = SIGNS.SIGNS.filter(function (s) { return s.id === btn.getAttribute("data-avatar-sign"); })[0];
+      if (!sign) return;
+      showView("avatar");
+      $("avatarText").value = signWord(sign);
+      translateAvatar(signWord(sign), false);
     });
   });
 }
@@ -1223,75 +1240,161 @@ var AVATAR_QUICK = {
 };
 var avatarRecognition = null;
 
+/* Robot avatar (v1.6): friendly modern robot, glowing visor eyes,
+   antenna, segmented arms, clear robot hands for handshapes. */
 function avatarHandSvg(p, shape, side) {
-  var skin = "#f2c49b", line = "#d99a63";
+  var metal = "#dbe7f3", joint = "#7dd3fc", dark = "#334155";
   var fingers = "";
-  function finger(dx, dy, len) {
-    return '<line x1="' + (p.x + dx) + '" y1="' + (p.y + dy) + '" x2="' + (p.x + dx * 1.7) +
-      '" y2="' + (p.y + dy - len) + '" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>';
+  function finger(dx, dy, len, tilt) {
+    var x2 = p.x + dx * 1.75 + (tilt || 0), y2 = p.y + dy - len;
+    var mx = p.x + dx * 1.35 + (tilt || 0) * 0.4, my = p.y + dy - len * 0.55;
+    return '<path d="M' + (p.x + dx) + " " + (p.y + dy) + " L" + mx + " " + my + " L" + x2 + " " + y2 +
+      '" fill="none" stroke="' + metal + '" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="' + mx + '" cy="' + my + '" r="2.6" fill="' + joint + '"/>' +
+      '<circle cx="' + x2 + '" cy="' + y2 + '" r="3.4" fill="' + joint + '"/>';
   }
-  if (shape === "spread") fingers = finger(-9, -6, 15) + finger(-3, -9, 18) + finger(3, -9, 17) + finger(9, -6, 14);
-  else if (shape === "flat" || shape === "open") fingers = finger(-6, -8, 15) + finger(-2, -9, 17) + finger(2, -9, 16) + finger(6, -8, 13);
-  else if (shape === "index") fingers = finger(0, -9, 20);
-  else if (shape === "v") fingers = finger(-5, -8, 19) + finger(5, -8, 19);
+  if (shape === "spread") fingers = finger(-10, -6, 16) + finger(-3.5, -9, 19) + finger(3.5, -9, 18) + finger(10, -6, 15);
+  else if (shape === "flat" || shape === "open") fingers = finger(-7, -8, 16) + finger(-2.5, -9, 18) + finger(2.5, -9, 17) + finger(7, -8, 14);
+  else if (shape === "index") fingers = finger(0, -9, 22);
+  else if (shape === "v") fingers = finger(-6, -8, 20) + finger(6, -8, 20);
   else if (shape === "thumb-pinky") {
-    fingers = '<line x1="' + p.x + '" y1="' + p.y + '" x2="' + (p.x + (side === "left" ? -17 : 17)) +
-      '" y2="' + (p.y - 8) + '" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>' + finger(side === "left" ? 6 : -6, -8, 17);
-  } else if (shape === "pinch" || shape === "ok") fingers = finger(-4, -9, 15) + finger(4, -9, 15);
+    fingers = finger(side === "left" ? -9 : 9, -2, 6, side === "left" ? -12 : 12) +
+      finger(side === "left" ? 7 : -7, -8, 18);
+  } else if (shape === "pinch" || shape === "ok") fingers = finger(-5, -9, 15, 4) + finger(5, -9, 15, -4);
   else if (shape === "claw") {
-    fingers = [-8, -3, 3, 8].map(function (dx) {
-      return '<path d="M' + (p.x + dx) + " " + (p.y - 7) + " q" + dx + " -12 " + (dx * 1.8) + ' -8" fill="none" stroke="' +
-        skin + '" stroke-width="6.5" stroke-linecap="round"/>';
+    fingers = [-9, -3, 3, 9].map(function (dx) {
+      return '<path d="M' + (p.x + dx) + " " + (p.y - 7) + " q" + dx + " -14 " + (dx * 2) + ' -9" fill="none" stroke="' +
+        metal + '" stroke-width="7" stroke-linecap="round"/>' +
+        '<circle cx="' + (p.x + dx * 2) + '" cy="' + (p.y - 16) + '" r="3.2" fill="' + joint + '"/>';
     }).join("");
   } else if (shape === "c") {
-    fingers = '<path d="M' + (p.x + 9) + " " + (p.y - 13) + " a14 14 0 1 0 0 24" +
-      '" fill="none" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>';
-  } else if (shape === "thumb-fist") fingers = finger(side === "left" ? -7 : 7, -6, 16);
-  else if (shape === "relaxed") fingers = finger(-5, 4, -8) + finger(0, 6, -9) + finger(5, 4, -8);
-  var palmR = (shape === "fist" || shape === "thumb-fist") ? 14 : 12.5;
+    fingers = '<path d="M' + (p.x + 10) + " " + (p.y - 14) + " a15 15 0 1 0 0 26" +
+      '" fill="none" stroke="' + metal + '" stroke-width="7.5" stroke-linecap="round"/>' +
+      '<circle cx="' + (p.x + 10) + '" cy="' + (p.y - 14) + '" r="3.4" fill="' + joint + '"/>' +
+      '<circle cx="' + (p.x + 10) + '" cy="' + (p.y + 12) + '" r="3.4" fill="' + joint + '"/>';
+  } else if (shape === "thumb-fist") fingers = finger(side === "left" ? -8 : 8, -5, 17, side === "left" ? -4 : 4);
+  else if (shape === "relaxed") fingers = finger(-6, 5, -9) + finger(0, 7, -10) + finger(6, 5, -9);
+  var palmW = (shape === "fist" || shape === "thumb-fist") ? 30 : 26;
   return fingers +
-    '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + palmR + '" fill="' + skin + '" stroke="' + line + '" stroke-width="1.6"/>';
+    '<rect x="' + (p.x - palmW / 2) + '" y="' + (p.y - 13) + '" width="' + palmW + '" height="27" rx="10" fill="' + metal +
+    '" stroke="' + dark + '" stroke-width="2"/>' +
+    '<circle cx="' + p.x + '" cy="' + (p.y + 1) + '" r="4.5" fill="none" stroke="' + joint + '" stroke-width="2.4"/>';
 }
 
 function avatarArmSvg(shoulder, hand, side) {
-  var out = side === "left" ? -30 : 30;
+  var out = side === "left" ? -34 : 34;
   var elbow = {
     x: (shoulder.x + hand.x) / 2 + out,
-    y: Math.max(shoulder.y, hand.y) + 26
+    y: Math.max(shoulder.y, hand.y) + 30
   };
-  if (hand.y < shoulder.y - 40) elbow.y = (shoulder.y + hand.y) / 2 + 30;
-  return '<path d="M' + shoulder.x + " " + shoulder.y + " L" + elbow.x + " " + elbow.y +
-    '" stroke="#0e3a5d" stroke-width="27" stroke-linecap="round" fill="none"/>' +
+  if (hand.y < shoulder.y - 40) elbow.y = (shoulder.y + hand.y) / 2 + 34;
+  return /* upper arm: dark shell with cyan stripe */
+    '<path d="M' + shoulder.x + " " + shoulder.y + " L" + elbow.x + " " + elbow.y +
+    '" stroke="#2b3d5c" stroke-width="32" stroke-linecap="round" fill="none"/>' +
+    '<path d="M' + shoulder.x + " " + shoulder.y + " L" + elbow.x + " " + elbow.y +
+    '" stroke="#22d3ee" stroke-width="4" stroke-linecap="round" fill="none" opacity=".55"/>' +
+    /* forearm: lighter metal */
     '<path d="M' + elbow.x + " " + elbow.y + " L" + hand.x + " " + hand.y +
-    '" stroke="#f2c49b" stroke-width="17" stroke-linecap="round" fill="none"/>';
+    '" stroke="#aebfd6" stroke-width="21" stroke-linecap="round" fill="none"/>' +
+    '<path d="M' + elbow.x + " " + elbow.y + " L" + hand.x + " " + hand.y +
+    '" stroke="#e2e8f0" stroke-width="7" stroke-linecap="round" fill="none" opacity=".8"/>' +
+    /* elbow + wrist joints */
+    '<circle cx="' + elbow.x + '" cy="' + elbow.y + '" r="11" fill="#0f172a" stroke="#22d3ee" stroke-width="3"/>' +
+    '<circle cx="' + elbow.x + '" cy="' + elbow.y + '" r="3.6" fill="#22d3ee"/>' +
+    '<circle cx="' + hand.x + '" cy="' + hand.y + '" r="8" fill="#0f172a" stroke="#7dd3fc" stroke-width="2.6"/>';
 }
 
-function drawAvatar(frame) {
+function drawAvatar(frame, now) {
   var svg = $("avatarSvg");
   if (!svg) return;
-  var f = frame || { left: CORE.AVATAR_IDLE.left, right: CORE.AVATAR_IDLE.right, handshape: "flat" };
+  var t = typeof now === "number" ? now : performance.now();
+  var f = frame || { left: CORE.AVATAR_IDLE.left, right: CORE.AVATAR_IDLE.right, handshape: "relaxed" };
   var shapeL = f.handshape || "open";
   var shapeR = f.rightShape || shapeL;
+  /* head follows the hands a little; body breathes */
+  var midX = (f.left.x + f.right.x) / 2;
+  var tilt = Math.max(-5, Math.min(5, (midX - 150) / 16));
+  var bob = Math.sin(t / 900) * 2.2;
+  var blink = (t % 3400) > 3260 ? 0.12 : 1;
+  var orb = 0.55 + 0.45 * Math.sin(t / 420);
+  var signing = !!frame;
   svg.innerHTML =
-    '<circle cx="150" cy="158" r="128" fill="rgba(255,209,102,.16)"/>' +
+    '<defs>' +
+    '<linearGradient id="robotShell" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#f1f5f9"/><stop offset=".55" stop-color="#cbd5e1"/><stop offset="1" stop-color="#94a9c4"/></linearGradient>' +
+    '<linearGradient id="robotBody" x1="0" y1="0" x2="0" y2="1">' +
+    '<stop offset="0" stop-color="#2b3d5c"/><stop offset="1" stop-color="#131e33"/></linearGradient>' +
+    '<radialGradient id="robotGlow" cx=".5" cy=".42" r=".75">' +
+    '<stop offset="0" stop-color="#164e63"/><stop offset=".55" stop-color="#0a1626"/><stop offset="1" stop-color="#05070d"/></radialGradient>' +
+    '</defs>' +
+    '<rect x="0" y="0" width="300" height="340" fill="url(#robotGlow)"/>' +
+    '<circle cx="150" cy="168" r="132" fill="none" stroke="#22d3ee" stroke-width="1.6" opacity=".22"/>' +
+    '<circle cx="150" cy="168" r="112" fill="none" stroke="#22d3ee" stroke-width="1" opacity=".12"/>' +
+    '<g transform="translate(0 ' + bob.toFixed(2) + ')">' +
     /* torso */
-    '<path d="M62 340 C66 252 92 214 118 196 L182 196 C208 214 234 252 238 340 Z" fill="#0b7a6e"/>' +
-    '<path d="M118 196 L150 228 L182 196 L168 188 L132 188 Z" fill="#0e3a5d"/>' +
-    /* neck + head */
-    '<rect x="136" y="112" width="28" height="34" rx="10" fill="#eab086"/>' +
-    '<circle cx="106" cy="82" r="9" fill="#f2c49b"/><circle cx="194" cy="82" r="9" fill="#f2c49b"/>' +
-    '<circle cx="150" cy="80" r="46" fill="#f2c49b"/>' +
-    '<path d="M104 78 C102 38 126 30 150 30 C176 30 198 40 196 78 C188 56 172 50 150 50 C128 50 112 56 104 78 Z" fill="#263238"/>' +
-    '<circle cx="133" cy="82" r="4.4" fill="#263238"/><circle cx="167" cy="82" r="4.4" fill="#263238"/>' +
-    '<path d="M124 70 q9 -6 18 0 M158 70 q9 -6 18 0" stroke="#263238" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
-    '<path d="M150 84 q4 10 -2 14" stroke="#d99a63" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-    '<path d="M134 106 q16 12 32 0" stroke="#a85b3f" stroke-width="4" fill="none" stroke-linecap="round"/>' +
-    '<circle cx="118" cy="98" r="7" fill="rgba(228,87,46,.28)"/><circle cx="182" cy="98" r="7" fill="rgba(228,87,46,.28)"/>' +
+    '<path d="M78 340 C80 258 92 196 116 172 L184 172 C208 196 220 258 222 340 Z" fill="url(#robotBody)" stroke="#3d5878" stroke-width="2.5"/>' +
+    '<path d="M104 232 h92 M112 268 h76" stroke="#22d3ee" stroke-width="4" opacity=".28" stroke-linecap="round"/>' +
+    '<circle cx="150" cy="206" r="17" fill="#082f3d" stroke="#22d3ee" stroke-width="2.6"/>' +
+    '<circle cx="150" cy="206" r="8" fill="#22d3ee" opacity="' + (0.65 + orb * 0.35).toFixed(2) + '"/>' +
+    '<circle cx="150" cy="206" r="3.4" fill="#ecfeff"/>' +
+    /* neck */
+    '<rect x="137" y="132" width="26" height="30" rx="7" fill="#475569"/>' +
+    '<path d="M137 142 h26 M137 151 h26" stroke="#22d3ee" stroke-width="2" opacity=".6"/>' +
+    /* shoulder balls */
+    '<circle cx="100" cy="188" r="17" fill="#0f172a" stroke="#22d3ee" stroke-width="3"/>' +
+    '<circle cx="200" cy="188" r="17" fill="#0f172a" stroke="#22d3ee" stroke-width="3"/>' +
+    '<circle cx="100" cy="188" r="5" fill="#22d3ee"/><circle cx="200" cy="188" r="5" fill="#22d3ee"/>' +
+    /* head group, tilts toward the hands */
+    '<g transform="rotate(' + tilt.toFixed(2) + ' 150 92)">' +
+    '<path d="M150 38 V20" stroke="#94a9c4" stroke-width="5" stroke-linecap="round"/>' +
+    '<circle cx="150" cy="15" r="9" fill="#22d3ee" opacity="' + (orb * 0.35).toFixed(2) + '"/>' +
+    '<circle cx="150" cy="15" r="5" fill="#a5f3fc"/>' +
+    '<rect x="88" y="74" width="16" height="34" rx="8" fill="#1e293b" stroke="#22d3ee" stroke-width="2.4"/>' +
+    '<rect x="196" y="74" width="16" height="34" rx="8" fill="#1e293b" stroke="#22d3ee" stroke-width="2.4"/>' +
+    '<circle cx="96" cy="91" r="4" fill="#22d3ee"/><circle cx="204" cy="91" r="4" fill="#22d3ee"/>' +
+    '<rect x="102" y="36" width="96" height="94" rx="30" fill="url(#robotShell)" stroke="#64748b" stroke-width="2"/>' +
+    '<rect x="114" y="56" width="72" height="58" rx="26" fill="#040a14" stroke="#155e75" stroke-width="2"/>' +
+    '<g transform="translate(133 84) scale(1 ' + blink + ')">' +
+    '<circle r="11" fill="#22d3ee" opacity=".22"/><circle r="5.6" fill="#a5f3fc"/></g>' +
+    '<g transform="translate(167 84) scale(1 ' + blink + ')">' +
+    '<circle r="11" fill="#22d3ee" opacity=".22"/><circle r="5.6" fill="#a5f3fc"/></g>' +
+    (signing
+      ? '<path d="M136 102 h6 M147 102 h6 M158 102 h6" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/>'
+      : '<path d="M138 100 q12 9 24 0" stroke="#22d3ee" stroke-width="4" fill="none" stroke-linecap="round"/>') +
+    '<circle cx="122" cy="98" r="5" fill="#f472b6" opacity=".4"/><circle cx="178" cy="98" r="5" fill="#f472b6" opacity=".4"/>' +
+    '</g>' +
     /* arms + hands on top so signs read clearly */
-    avatarArmSvg({ x: 104, y: 212 }, f.left, "left") +
-    avatarArmSvg({ x: 196, y: 212 }, f.right, "right") +
+    avatarArmSvg({ x: 100, y: 188 }, f.left, "left") +
+    avatarArmSvg({ x: 200, y: 188 }, f.right, "right") +
     avatarHandSvg(f.left, shapeL, "left") +
-    avatarHandSvg(f.right, shapeR, "right");
+    avatarHandSvg(f.right, shapeR, "right") +
+    '</g>';
+}
+
+/* Idle life: blink, antenna pulse, gentle bob while the avatar tab is
+   open and not signing. Stops itself when the tab is hidden. */
+var avatarIdleRaf = null;
+function avatarIdleTick(now) {
+  avatarIdleRaf = null;
+  var view = $("view-avatar");
+  if (!view || !view.classList.contains("active") || document.hidden) return;
+  if (!state.avatar.playing) {
+    if (state.avatar.result && state.avatar.result.sequence.length) {
+      var info = avatarFrameAt(state.avatar.elapsed);
+      if (info) drawAvatar(info.frame, now);
+    } else {
+      var sway = Math.sin(now / 1100) * 3;
+      drawAvatar({
+        left: { x: CORE.AVATAR_IDLE.left.x, y: CORE.AVATAR_IDLE.left.y + sway },
+        right: { x: CORE.AVATAR_IDLE.right.x, y: CORE.AVATAR_IDLE.right.y - sway },
+        handshape: "relaxed", rightShape: "relaxed"
+      }, now);
+    }
+  }
+  avatarIdleRaf = requestAnimationFrame(avatarIdleTick);
+}
+function startAvatarIdle() {
+  if (!avatarIdleRaf) avatarIdleRaf = requestAnimationFrame(avatarIdleTick);
 }
 
 function avatarSegments() {
@@ -1306,7 +1409,7 @@ function avatarTotalMs() {
 }
 
 function lerp(a, b, t) { return a + (b - a) * t; }
-function smooth(t) { return t * t * (3 - 2 * t); }
+function smooth(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
 function lerpFrame(a, b, t) {
   return {
     left: { x: lerp(a.left.x, b.left.x, t), y: lerp(a.left.y, b.left.y, t) },
@@ -1445,7 +1548,7 @@ function avatarTick(now) {
     var changed = info.index !== av.index;
     av.index = info.index;
     avatarLastFrame = info.frame;
-    drawAvatar(info.frame);
+    drawAvatar(info.frame, now);
     if (changed) { renderAvatarCaption(info); renderAvatarChips(); }
   }
   av.raf = requestAnimationFrame(avatarTick);
@@ -1557,16 +1660,21 @@ function toggleAvatarMic() {
 }
 
 /* ---------- events ---------- */
-document.querySelectorAll(".nav-btn").forEach(function (btn) {
-  btn.addEventListener("click", function () {
-    var view = btn.getAttribute("data-view");
-    document.querySelectorAll(".nav-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
-    document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
-    if (view !== "camera" && state.camera.stream) stopCamera("cameraStopped");
-    if (view !== "avatar") pauseAvatar();
-    window.scrollTo(0, 0);
+function showView(view) {
+  document.querySelectorAll(".nav-btn").forEach(function (b) {
+    b.classList.toggle("active", b.getAttribute("data-view") === view);
   });
+  document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
+  $("emergencyBtn").classList.toggle("active", view === "emergency");
+  if (view !== "camera" && state.camera.stream) stopCamera("cameraStopped");
+  if (view !== "avatar") pauseAvatar();
+  if (view === "avatar") startAvatarIdle();
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll(".nav-btn").forEach(function (btn) {
+  btn.addEventListener("click", function () { showView(btn.getAttribute("data-view")); });
 });
+$("emergencyBtn").addEventListener("click", function () { showView("emergency"); });
 
 $("langToggle").addEventListener("click", function () {
   state.lang = state.lang === "he" ? "en" : "he";
@@ -1689,9 +1797,7 @@ window.addEventListener("pagehide", function () {
 });
 
 
-$("goAvatar").addEventListener("click", function () {
-  document.querySelector('.nav-btn[data-view="avatar"]').click();
-});
+$("goAvatar").addEventListener("click", function () { showView("avatar"); });
 $("avatarTranslate").addEventListener("click", function () {
   translateAvatar($("avatarText").value, true);
 });
@@ -1724,16 +1830,15 @@ document.addEventListener("visibilitychange", function () {
   if (document.hidden) pauseAvatar();
 });
 
-/* Deep link: #camera / #avatar (or another view name) opens that tab.
-   #avatar/<sentence> also translates that sentence. #learn is the old
-   name of the avatar tab and still works. */
+/* Deep link: #camera / #avatar / #library / #emergency (or another
+   view name) opens that tab. #avatar/<sentence> also translates that
+   sentence. #learn is the old name of the library and still works. */
 (function () {
   var raw = (location.hash || "").replace("#", "");
   var slash = raw.indexOf("/");
   var view = slash >= 0 ? raw.slice(0, slash) : raw;
-  if (view === "learn") view = "avatar";
-  var btn = document.querySelector('.nav-btn[data-view="' + view + '"]');
-  if (btn && view !== "speak") btn.click();
+  if (view === "learn") view = "library";
+  if (document.getElementById("view-" + view) && view !== "speak") showView(view);
   if (view === "avatar" && slash >= 0) {
     var sentence = "";
     try { sentence = decodeURIComponent(raw.slice(slash + 1)); } catch (e) {}
@@ -1745,6 +1850,7 @@ document.addEventListener("visibilitychange", function () {
 })();
 
 renderAll();
+startAvatarIdle();
 
 if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
   navigator.serviceWorker.register("sw.js").catch(function () {});

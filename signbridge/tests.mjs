@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { readFileSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const DATA = require("./data.js");
 const CORE = require("./core.js");
@@ -76,7 +77,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.5.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.6.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -331,7 +332,26 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v1.5", CORE.VERSION, "signbridge-v1.5.0");
+eq("version is v1.6", CORE.VERSION, "signbridge-v1.6.0");
+
+// v1.6: library tab, robot avatar, modern black design (static checks)
+const indexHtml = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+const appJs = readFileSync(new URL("./app.js", import.meta.url), "utf8");
+const stylesCss = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
+check("library view exists", indexHtml.includes('id="view-library"'));
+check("library nav tab exists", indexHtml.includes('data-view="library"'));
+check("emergency header button exists", indexHtml.includes('id="emergencyBtn"'));
+check("nav has exactly 6 tabs", (indexHtml.match(/class="nav-btn/g) || []).length === 6);
+check("signs list lives in library", indexHtml.indexOf('id="signList"') > indexHtml.indexOf('id="view-library"'));
+check("practice lives in library", indexHtml.indexOf('id="practiceBox"') > indexHtml.indexOf('id="view-library"'));
+check("avatar view has no sign list", indexHtml.indexOf('id="signList"') > indexHtml.indexOf('id="view-avatar"') &&
+  indexHtml.slice(indexHtml.indexOf('id="view-avatar"'), indexHtml.indexOf('id="view-library"')).indexOf('id="signList"') === -1);
+check("old #learn link maps to library", appJs.includes('if (view === "learn") view = "library"'));
+check("library card avatar button wired", appJs.includes("data-avatar-sign") && appJs.includes("avatarSignThis"));
+check("robot avatar drawn", appJs.includes("robotShell") && appJs.includes("avatarIdleTick"));
+check("modern black background", stylesCss.includes("--bg:#05070d") && stylesCss.includes("color-scheme:dark"));
+check("962 signs in library data", SIGNS.SIGNS.length === 962);
+check("20 sign categories", SIGNS.SIGN_CATEGORIES.length === 20);
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
