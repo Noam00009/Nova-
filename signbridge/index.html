@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e3a5d">
-<meta name="description" content="SignBridge — a free communication bridge between deaf and hearing people. Phrase board with speech, live captions, camera with on-device gesture recognition, sign photos and short clips, conversation view and an emergency card. Hebrew and English.">
+<meta name="description" content="SignBridge — a free communication bridge between deaf and hearing people. Phrase board with speech, live captions, camera with on-device gesture recognition, a signing avatar that translates speech and text into Israeli Sign Language signs, conversation view and an emergency card. Hebrew and English.">
 <title>SignBridge · גשר תקשורת</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="manifest" href="manifest.json">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- signbridge-v1.3.0 -->
+<!-- signbridge-v1.4.0 -->
 <header class="topbar">
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -27,6 +27,7 @@
   <!-- SPEAK -->
   <section id="view-speak" class="view active" aria-label="Speak">
     <p class="intro" data-i18n="speakIntro">לחצו על משפט — הוא יופיע בגדול וייאמר בקול.</p>
+    <button id="goAvatar" class="btn primary big avatar-shortcut" type="button" data-i18n="goAvatar">אווטאר שמסמן: דברו והוא יתרגם לשפת סימנים</button>
     <div id="categoryRow" class="category-row" role="tablist"></div>
     <div id="phraseGrid" class="phrase-grid"></div>
 
@@ -209,8 +210,39 @@
 
   </section>
 
-  <!-- LEARN -->
-  <section id="view-learn" class="view" aria-label="Learn">
+
+  <!-- AVATAR: speech/text -> sign language (learn content lives below) -->
+  <section id="view-avatar" class="view" aria-label="Signing avatar">
+    <div class="card avatar-card">
+      <h2 data-i18n="avatarTitle">אווטאר מסמן</h2>
+      <p class="muted" data-i18n="avatarIntro">דברו או הקלידו משפט — האווטאר יסמן אותו בשפת הסימנים הישראלית, סימן אחרי סימן.</p>
+      <div class="avatar-stage" id="avatarStage">
+        <svg id="avatarSvg" viewBox="0 0 300 340" role="img" aria-label="Signing avatar"></svg>
+        <div id="avatarCaption" class="avatar-caption" aria-live="polite"></div>
+        <div id="avatarProgress" class="avatar-progress"></div>
+      </div>
+      <div id="avatarChips" class="avatar-chips"></div>
+      <p id="avatarCoverage" class="status"></p>
+      <div class="row avatar-controls">
+        <button id="avatarPrev" class="btn square" type="button" aria-label="Previous sign">&#9664;&#9664;</button>
+        <button id="avatarPlay" class="btn primary big" type="button"></button>
+        <button id="avatarNext" class="btn square" type="button" aria-label="Next sign">&#9654;&#9654;</button>
+        <button id="avatarSpeed" class="btn square" type="button"></button>
+      </div>
+      <p class="muted avatar-real"><a id="avatarVideo" href="#" target="_blank" rel="noopener" hidden data-i18n="watchRealSign">צפו בסימן האמיתי</a>
+      <span data-i18n="avatarHonest">אווטאר מסוגנן לתרגול ולמידה, לפי 40 סימנים מ-ISL-LEX. הסימון האמיתי הוא הסרטון, או אדם חירש.</span></p>
+      <div class="row">
+        <input id="avatarText" type="text" maxlength="300" data-i18n-ph="avatarPlaceholder" placeholder="כתבו משפט, למשל: שלום תודה">
+      </div>
+      <div class="row">
+        <button id="avatarMic" class="btn big" type="button"></button>
+        <button id="avatarTranslate" class="btn primary big" type="button" data-i18n="avatarTranslate">תרגם וסמן</button>
+      </div>
+      <p id="avatarStatus" class="status" role="status"></p>
+      <h3 class="gesture-guide-title" data-i18n="avatarQuick">נסו משפט</h3>
+      <div id="avatarQuick" class="avatar-quick"></div>
+    </div>
+
     <div class="card">
       <h2 data-i18n="signsTitle">סימנים בשפת הסימנים הישראלית</h2>
       <p class="muted" data-i18n="signsIntro">40 סימנים של יום־יום. בכל כרטיס: איך עושים את הסימן, וקישור לסרטון אמיתי. התיאור הוא סיכום קצר — צפו בסרטון כדי ללמוד נכון.</p>
@@ -248,7 +280,7 @@
   <button type="button" data-view="chat" class="nav-btn"></button>
   <button type="button" data-view="camera" class="nav-btn"></button>
   <button type="button" data-view="emergency" class="nav-btn"></button>
-  <button type="button" data-view="learn" class="nav-btn"></button>
+  <button type="button" data-view="avatar" class="nav-btn"></button>
 </nav>
 
 <div id="bigOverlay" class="big-overlay" hidden role="dialog" aria-modal="true">

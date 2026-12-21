@@ -76,7 +76,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v1.3.0");
+eq("version marker", CORE.VERSION, "signbridge-v1.4.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -224,6 +224,67 @@ eq("different gesture added at once", gconv.length, 3);
 eq("confidence percent", CORE.gestureConfidencePercent(0.876), 88);
 eq("confidence percent clamps", CORE.gestureConfidencePercent(2), 100);
 eq("confidence percent junk", CORE.gestureConfidencePercent("x"), 0);
+
+
+// signing avatar (v1.4): sentence parsing
+const av1 = CORE.parseAvatarSentence("שלום תודה", SIGNS.SIGNS);
+eq("avatar hebrew two signs", av1.sequence.map(t => t.sign.he), ["שלום", "תודה"]);
+eq("avatar full coverage", [av1.matched, av1.total], [2, 2]);
+const av2 = CORE.parseAvatarSentence("תודה רבה", SIGNS.SIGNS);
+eq("avatar toda raba is one sign", av2.sequence.map(t => t.sign.he), ["תודה"]);
+eq("avatar intensifier skipped", av2.tokens[1].status, "skip");
+const av3 = CORE.parseAvatarSentence("אני אוהב אותך", SIGNS.SIGNS);
+eq("avatar love inflection", av3.sequence.map(t => t.sign.he), ["לאהוב"]);
+eq("avatar pronouns skipped", av3.tokens.map(t => t.status), ["skip", "sign", "skip"]);
+const av4 = CORE.parseAvatarSentence("hello thank you", SIGNS.SIGNS);
+eq("avatar english phrase match", av4.sequence.map(t => t.sign.he), ["שלום", "תודה"]);
+const av5 = CORE.parseAvatarSentence("please help me", SIGNS.SIGNS);
+eq("avatar please help", av5.sequence.map(t => t.sign.he), ["בבקשה", "לעזור"]);
+const av6 = CORE.parseAvatarSentence("שלום מה שלומך", SIGNS.SIGNS);
+eq("avatar unknown word honest", av6.tokens[2].status, "unknown");
+eq("avatar unknown has no sign", av6.tokens[2].sign, null);
+eq("avatar partial coverage", [av6.matched, av6.total], [2, 3]);
+check("avatar coverage fraction", Math.abs(av6.coverage - 2 / 3) < 1e-9);
+const av7 = CORE.parseAvatarSentence("excuse me, where is mother?", SIGNS.SIGNS);
+eq("avatar excuse me phrase", av7.sequence.map(t => t.sign.he), ["סליחה", "איפה", "אמא"]);
+const av8 = CORE.parseAvatarSentence("בבקשה תעזור לי", SIGNS.SIGNS);
+eq("avatar hebrew variants", av8.sequence.map(t => t.sign.he), ["בבקשה", "לעזור"]);
+eq("avatar empty sentence", CORE.parseAvatarSentence("   ", SIGNS.SIGNS).sequence, []);
+eq("avatar junk input", CORE.parseAvatarSentence(42, SIGNS.SIGNS).total, 0);
+eq("avatar no signs data", CORE.parseAvatarSentence("שלום", []).matched, 0);
+const vocab = CORE.avatarVocabulary(SIGNS.SIGNS);
+check("avatar vocab has hebrew", !!vocab["שלום"]);
+check("avatar vocab has english", !!vocab["hello"]);
+check("avatar vocab alias resolves", vocab["אוהב"] && vocab["אוהב"].he === "לאהוב");
+
+// avatar poses from phonology
+const byHe = {}; SIGNS.SIGNS.forEach(s => { byHe[s.he] = s; });
+eq("pose toda one hand chin", [CORE.poseForSign(byHe["תודה"]).hands, CORE.poseForSign(byHe["תודה"]).location], [1, "chin"]);
+eq("pose love two hands chest", [CORE.poseForSign(byHe["לאהוב"]).hands, CORE.poseForSign(byHe["לאהוב"]).location], [2, "chest"]);
+eq("pose learn forehead", CORE.poseForSign(byHe["ללמוד"]).location, "forehead");
+eq("pose water mouth thumb-fist", [CORE.poseForSign(byHe["מים"]).location, CORE.poseForSign(byHe["מים"]).handshape], ["mouth", "thumb-fist"]);
+eq("pose pain circle repeat", [CORE.poseForSign(byHe["כאב"]).movement, CORE.poseForSign(byHe["כאב"]).repeat], ["circle", true]);
+eq("pose touching is not chin", CORE.poseForSign(byHe["מצוין"]).location, "neutral");
+for (const s of SIGNS.SIGNS) {
+  const p = CORE.poseForSign(s);
+  check("pose in stage " + s.he,
+    p.left.x >= 30 && p.left.x <= 270 && p.right.x >= 30 && p.right.x <= 270 &&
+    p.left.y >= 20 && p.left.y <= 300 && p.right.y >= 20 && p.right.y <= 300);
+  const kf = CORE.avatarKeyframes(s);
+  check("keyframes exist " + s.he, kf.frames.length >= 3);
+  check("keyframes finite " + s.he, kf.frames.every(f =>
+    isFinite(f.left.x) && isFinite(f.left.y) && isFinite(f.right.x) && isFinite(f.right.y)));
+}
+check("repeat adds frames",
+  CORE.avatarKeyframes(byHe["שלום"]).frames.length > CORE.avatarKeyframes(byHe["תודה"]).frames.length);
+eq("pose junk sign neutral", CORE.poseForSign(null).location, "neutral");
+
+// avatar stepping
+eq("step forward", CORE.avatarStep(0, 1, 3), 1);
+eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
+eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
+eq("step empty", CORE.avatarStep(0, 1, 0), -1);
+eq("version is v1.4", CORE.VERSION, "signbridge-v1.4.0");
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

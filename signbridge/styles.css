@@ -289,3 +289,43 @@ textarea:focus,input:focus{outline:3px solid #ffd166; border-color:var(--navy)}
 .gesture-guide-how{font-size:15px;line-height:1.45;color:var(--muted)}
 .gesture-honest{margin-top:14px;line-height:1.55}
 @media (max-width:430px){.gesture-word{font-size:44px}.gesture-banner{font-size:28px}}
+
+/* signing avatar (v1.4) */
+.avatar-shortcut{width:100%;margin-bottom:14px}
+.avatar-card{border-inline-start:6px solid var(--amber)}
+.avatar-stage{
+  position:relative;border-radius:24px;overflow:hidden;margin-bottom:12px;
+  background:linear-gradient(180deg,#123c5e 0%,#0e3a5d 55%,#0b7a6e 130%);
+}
+.avatar-stage svg{display:block;width:100%;height:auto;max-height:38vh;margin:0 auto}
+.avatar-caption{
+  position:absolute;left:50%;bottom:34px;transform:translateX(-50%);
+  background:rgba(11,28,41,.88);color:#fff;border:3px solid var(--amber);
+  font-size:36px;font-weight:900;padding:6px 26px;border-radius:999px;white-space:nowrap;
+  max-width:92%;overflow:hidden;text-overflow:ellipsis;
+}
+.avatar-caption:empty{display:none}
+.avatar-caption.unknown{border-color:var(--coral);font-size:24px}
+.avatar-progress{
+  position:absolute;top:12px;inset-inline-end:12px;background:rgba(11,28,41,.82);
+  color:#ffd166;font-size:15px;font-weight:900;padding:5px 12px;border-radius:999px;direction:ltr;
+}
+.avatar-progress:empty{display:none}
+.avatar-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 2px}
+.avatar-chips:empty{display:none}
+.avatar-chip{
+  font-size:17px;font-weight:800;padding:8px 14px;border-radius:999px;
+  border:2px solid var(--teal);background:#eefaf7;color:var(--ink);
+}
+.avatar-chip.unknown{border-color:var(--coral);background:#fdf0ec;color:var(--danger)}
+.avatar-chip.skip{border-color:var(--line);background:#fff;color:var(--muted);font-weight:650}
+.avatar-chip.current{box-shadow:0 0 0 3px rgba(242,160,7,.65);border-color:var(--amber)}
+.avatar-controls{margin-top:10px;display:grid;grid-template-columns:1fr 1.4fr 1fr 1fr;flex-wrap:nowrap}
+.avatar-controls .btn{padding:10px 6px;font-size:16px;min-width:0}
+.avatar-controls .btn{flex:none}
+.avatar-controls #avatarPlay{flex:1}
+.avatar-real{line-height:1.55}
+.avatar-real a{color:var(--teal);font-weight:850}
+.avatar-quick{display:flex;flex-wrap:wrap;gap:8px}
+.avatar-quick .cat-btn{flex:1 1 42%}
+@media (max-width:430px){.avatar-caption{font-size:30px}.avatar-caption.unknown{font-size:20px}}

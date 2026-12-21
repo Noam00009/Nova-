@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v1.3.0";
+  var VERSION = "signbridge-v1.4.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -405,6 +405,275 @@
     return Math.max(0, Math.min(100, Math.round(n * 100)));
   }
 
+  /* ---------- signing avatar (v1.4): speech/text -> ISL signs ----------
+     The opposite direction: a hearing person talks or types, the avatar
+     performs the sentence sign by sign. Vocabulary is the 40 verified
+     ISL signs in signs.js (ISL-LEX, University of Haifa). Words with no
+     known sign are reported honestly as unknown — never invented.
+     Pronouns and small grammar words are skipped, as sign languages
+     drop them. Avatar poses are derived from each sign's ISL-LEX
+     phonology summary (hands, handshape, location, movement): a
+     stylised approximation for learning, not a replacement for the
+     reference video or a deaf signer. */
+
+  var AVATAR_SKIP = {};
+  ("אני אתה את הוא היא אנחנו הם הן לי לך לו לה לנו להם שלי שלך שלו שלה אותי אותך אותו אותה " +
+   "זה זאת אלה של על אל עם גם רבה מאוד " +
+   "i you he she we they me him her us them my your his our the a an is are am to of and")
+    .split(/\s+/).forEach(function (w) { if (w) AVATAR_SKIP[w] = true; });
+
+  /* Common inflections/variants mapped to the dictionary form of a sign.
+     Only forms of the same word — never a different meaning. */
+  var AVATAR_ALIASES = {
+    "היי": "שלום", "שלומות": "שלום",
+    "תודות": "תודה",
+    "מצטער": "סליחה", "מצטערת": "סליחה", "סליחות": "סליחה",
+    "נכונה": "נכון", "נכונים": "נכון",
+    "מצויין": "מצוין", "מצוינת": "מצוין",
+    "עזרה": "לעזור", "עזור": "לעזור", "עזרי": "לעזור", "תעזור": "לעזור",
+    "תעזרי": "לעזור", "עוזר": "לעזור", "עוזרת": "לעזור", "עוזרים": "לעזור",
+    "אוכל": "לאכול", "אוכלת": "לאכול", "אוכלים": "לאכול", "אכל": "לאכול",
+    "שותה": "לשתות", "שותים": "לשתות", "שתה": "לשתות",
+    "כואב": "כאב", "כואבת": "כאב", "כאבים": "כאב",
+    "רופאה": "רופא", "רופאים": "רופא",
+    "רעבה": "רעב", "רעבים": "רעב",
+    "צמאה": "צמא", "צמאים": "צמא",
+    "אימא": "אמא",
+    "חברה": "חבר", "חברים": "חבר", "חברות": "חבר",
+    "מורות": "מורה", "מורים": "מורה",
+    "סבתות": "סבתא", "משפחות": "משפחה",
+    "לומד": "ללמוד", "לומדת": "ללמוד", "לומדים": "ללמוד", "למד": "ללמוד",
+    "שואל": "לשאול", "שואלת": "לשאול", "שאלה": "לשאול", "שאלות": "לשאול",
+    "כותב": "לכתוב", "כותבת": "לכתוב", "כתב": "לכתוב",
+    "קורא": "לקרוא", "קוראת": "לקרוא", "קרא": "לקרוא",
+    "מסמן": "לסמן", "מסמנת": "לסמן", "סימן": "לסמן", "סימנים": "לסמן",
+    "שמחה": "שמח", "שמחים": "שמח",
+    "כועסת": "כועס", "כועסים": "כועס", "כעס": "כועס",
+    "אוהב": "לאהוב", "אוהבת": "לאהוב", "אוהבים": "לאהוב", "אהבה": "לאהוב",
+    "טובה": "טוב", "טובים": "טוב", "טובות": "טוב",
+    "יפהפייה": "יפה", "יפים": "יפה",
+    "בתים": "בית", "כיתות": "כיתה",
+    "hi": "hello", "hey": "hello", "thanks": "thank you",
+    "mom": "mother", "mum": "mother", "dad": "father",
+    "grandma": "grandmother",
+    "study": "learn", "studying": "learn", "learning": "learn",
+    "eating": "eat", "drinking": "drink", "helping": "help",
+    "asking": "ask", "writing": "write", "reading": "read",
+    "signing": "sign", "loves": "love", "loving": "love",
+    "house": "home", "right": "true", "correct": "true"
+  };
+
+  function normalizeToken(word) {
+    return String(word || "")
+      .replace(/[.,!?;:"'()\[\]{}<>|/\\@#$%^&*_+=~`־–—-]/g, " ")
+      .replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
+  /* Build lookup: normalised word/phrase -> sign. Hebrew dictionary
+     form, English gloss parts ("Sorry / excuse me" -> sorry, excuse me),
+     plus aliases resolved to the sign they point at. */
+  function avatarVocabulary(signs) {
+    var list = Array.isArray(signs) ? signs.filter(function (s) { return s && s.id && s.he && s.en; }) : [];
+    var byWord = {};
+    list.forEach(function (s) {
+      byWord[normalizeToken(s.he)] = s;
+      String(s.en).split("/").forEach(function (part) {
+        var w = normalizeToken(part);
+        if (w && !byWord[w]) byWord[w] = s;
+      });
+    });
+    Object.keys(AVATAR_ALIASES).forEach(function (alias) {
+      var target = byWord[normalizeToken(AVATAR_ALIASES[alias])];
+      if (target && !byWord[normalizeToken(alias)]) byWord[normalizeToken(alias)] = target;
+    });
+    return byWord;
+  }
+
+  /* Parse a sentence into sign tokens. Longest phrase wins first
+     ("thank you", "excuse me", "i love you" via love after skipping i),
+     then single words, then skip-words, else unknown. Returns tokens
+     in order plus coverage over the words that needed a sign. */
+  function parseAvatarSentence(text, signs) {
+    var clean = cleanText(text, 300);
+    var byWord = avatarVocabulary(signs);
+    var words = clean ? clean.split(/\s+/) : [];
+    var tokens = [];
+    var i = 0;
+    while (i < words.length) {
+      var matched = null, used = 0;
+      for (var len = Math.min(3, words.length - i); len >= 1; len--) {
+        var phrase = normalizeToken(words.slice(i, i + len).join(" "));
+        if (phrase && byWord[phrase]) { matched = byWord[phrase]; used = len; break; }
+      }
+      if (matched) {
+        tokens.push({ word: words.slice(i, i + used).join(" "), status: "sign", signId: matched.id, sign: matched });
+        i += used;
+        continue;
+      }
+      var raw = words[i];
+      var norm = normalizeToken(raw);
+      if (!norm || AVATAR_SKIP[norm]) tokens.push({ word: raw, status: "skip", signId: null, sign: null });
+      else tokens.push({ word: raw, status: "unknown", signId: null, sign: null });
+      i += 1;
+    }
+    var needed = tokens.filter(function (t) { return t.status !== "skip"; }).length;
+    var matchedCount = tokens.filter(function (t) { return t.status === "sign"; }).length;
+    return {
+      text: clean,
+      tokens: tokens,
+      sequence: tokens.filter(function (t) { return t.status !== "skip"; }),
+      matched: matchedCount,
+      total: needed,
+      coverage: needed ? matchedCount / needed : 0
+    };
+  }
+
+  /* Avatar pose from a sign's phonology summary (descEn). Coordinates
+     are in a 300x340 stage: head centre (150,80), shoulders y=152.
+     The dominant hand is on the viewer's left, as when facing a signer.
+     Unknown/thin data falls back to a neutral pose — no fake precision. */
+  var AVATAR_LOCATIONS = {
+    forehead: { x: 116, y: 54 }, face: { x: 102, y: 80 },
+    cheek: { x: 104, y: 90 }, mouth: { x: 122, y: 102 },
+    chin: { x: 122, y: 114 }, neck: { x: 124, y: 134 },
+    chest: { x: 120, y: 186 }, stomach: { x: 120, y: 228 },
+    wrist: { x: 150, y: 208 }, palm: { x: 150, y: 202 },
+    neutral: { x: 110, y: 206 }
+  };
+  var AVATAR_IDLE = { left: { x: 88, y: 252 }, right: { x: 212, y: 252 }, handshape: "relaxed" };
+
+  function poseForSign(sign) {
+    var desc = sign && typeof sign.descEn === "string" ? sign.descEn.toLowerCase() : "";
+    var twoHands = desc.indexOf("two hands") === 0 || desc.indexOf("two hands") >= 0;
+    var location = "neutral";
+    if (/forehead/.test(desc)) location = "forehead";
+    else if (/cheek/.test(desc)) location = "cheek";
+    else if (/side of the face/.test(desc)) location = "face";
+    else if (/mouth/.test(desc)) location = "mouth";
+    else if (/\bchin\b|under the mouth/.test(desc)) location = "chin";
+    else if (/neck/.test(desc)) location = "neck";
+    else if (/face/.test(desc)) location = "face";
+    else if (/chest/.test(desc)) location = "chest";
+    else if (/stomach/.test(desc)) location = "stomach";
+    else if (/wrist/.test(desc)) location = "wrist";
+    else if (/palm of the other hand|back of the other hand|grasp/.test(desc)) location = "palm";
+
+    var handshape = "open";
+    if (/fingertips touching/.test(desc)) handshape = "pinch";
+    else if (/thumb and index touching/.test(desc)) handshape = "ok";
+    else if (/thumb and pinky/.test(desc)) handshape = "thumb-pinky";
+    else if (/two fingers up in a v/.test(desc)) handshape = "v";
+    else if (/c-shaped/.test(desc)) handshape = "c";
+    else if (/claw|bent fingers/.test(desc)) handshape = "claw";
+    else if (/fist with thumb out/.test(desc)) handshape = "thumb-fist";
+    else if (/fist/.test(desc)) handshape = "fist";
+    else if (/index finger pointing/.test(desc)) handshape = "index";
+    else if (/fingers spread/.test(desc)) handshape = "spread";
+    else if (/fingers together/.test(desc)) handshape = "flat";
+
+    var movement = "hold";
+    if (/circular|in a circle/.test(desc)) movement = "circle";
+    else if (/arc movement/.test(desc)) movement = "arc";
+    else if (/wiggle/.test(desc)) movement = "wiggle";
+    else if (/grasp/.test(desc)) movement = "grasp";
+    else if (/hand closes/.test(desc)) movement = "close";
+    else if (/moves forward|away from the body/.test(desc)) movement = "forward";
+    else if (/towards the body/.test(desc)) movement = "toward";
+    else if (/moves upwards|moves up/.test(desc)) movement = "up";
+    else if (/moves downwards|moves down/.test(desc)) movement = "down";
+    else if (/across to the other side|moves to the side/.test(desc)) movement = "side";
+
+    var base = AVATAR_LOCATIONS[location];
+    var left, right;
+    if (twoHands) {
+      var spread = (location === "chest" || location === "stomach") ? 36 : 32;
+      left = { x: 150 - spread, y: base.y };
+      right = { x: 150 + spread, y: base.y };
+      if (location === "palm" || location === "wrist") {
+        left = { x: 128, y: base.y + 14 };
+        right = { x: 168, y: base.y - 12 };
+      }
+    } else {
+      left = { x: base.x, y: base.y };
+      right = { x: AVATAR_IDLE.right.x, y: AVATAR_IDLE.right.y };
+    }
+    return {
+      hands: twoHands ? 2 : 1,
+      location: location,
+      handshape: handshape,
+      movement: movement,
+      repeat: /repeat/.test(desc),
+      left: left, right: right
+    };
+  }
+
+  /* Keyframes for one sign: start at the pose, move per movement type,
+     settle back. Pure coordinates so tests can verify the motion. */
+  function avatarKeyframes(sign) {
+    var pose = poseForSign(sign);
+    function shift(p, dx, dy) { return { x: p.x + dx, y: p.y + dy }; }
+    function frame(l, r) { return { left: l, right: r, handshape: pose.handshape }; }
+    var L = pose.left, R = pose.right;
+    var frames;
+    switch (pose.movement) {
+      case "forward": /* toward the viewer: hands drop slightly + grow via scale hint */
+        frames = [frame(L, R), frame(shift(L, -4, 16), pose.hands === 2 ? shift(R, 4, 16) : R), frame(L, R)];
+        break;
+      case "toward":
+        frames = [frame(shift(L, -4, 16), pose.hands === 2 ? shift(R, 4, 16) : R), frame(L, R), frame(L, R)];
+        break;
+      case "up":
+        frames = [frame(shift(L, 0, 22), pose.hands === 2 ? shift(R, 0, 22) : R), frame(shift(L, 0, -10), pose.hands === 2 ? shift(R, 0, -10) : R), frame(L, R)];
+        break;
+      case "down":
+        frames = [frame(shift(L, 0, -18), pose.hands === 2 ? shift(R, 0, -18) : R), frame(shift(L, 0, 14), pose.hands === 2 ? shift(R, 0, 14) : R), frame(L, R)];
+        break;
+      case "side":
+        frames = [frame(shift(L, -20, 0), pose.hands === 2 ? shift(R, -20, 0) : R),
+                  frame(shift(L, 22, 0), pose.hands === 2 ? shift(R, 22, 0) : R),
+                  frame(shift(L, -20, 0), pose.hands === 2 ? shift(R, -20, 0) : R)];
+        break;
+      case "circle":
+        frames = [frame(shift(L, 0, -14), pose.hands === 2 ? shift(R, 0, -14) : R),
+                  frame(shift(L, 16, 4), pose.hands === 2 ? shift(R, -16, 4) : R),
+                  frame(shift(L, 0, 16), pose.hands === 2 ? shift(R, 0, 16) : R),
+                  frame(shift(L, -16, 4), pose.hands === 2 ? shift(R, 16, 4) : R),
+                  frame(shift(L, 0, -14), pose.hands === 2 ? shift(R, 0, -14) : R)];
+        break;
+      case "arc":
+        frames = [frame(shift(L, -18, 12), pose.hands === 2 ? shift(R, 18, 12) : R),
+                  frame(shift(L, 0, -16), pose.hands === 2 ? shift(R, 0, -16) : R),
+                  frame(shift(L, 18, 12), pose.hands === 2 ? shift(R, -18, 12) : R)];
+        break;
+      case "wiggle":
+        frames = [frame(shift(L, -8, 0), pose.hands === 2 ? shift(R, 8, 0) : R),
+                  frame(shift(L, 8, 0), pose.hands === 2 ? shift(R, -8, 0) : R),
+                  frame(shift(L, -8, 0), pose.hands === 2 ? shift(R, 8, 0) : R),
+                  frame(L, R)];
+        break;
+      case "grasp":
+        frames = [frame(shift(L, -14, 0), shift(R, 14, 0)), frame(L, R),
+                  frame(shift(L, -14, 0), shift(R, 14, 0)), frame(L, R)];
+        break;
+      case "close":
+        frames = [frame(L, R), frame(shift(L, 0, 10), R), frame(shift(L, 0, 18), R)];
+        break;
+      default: /* hold: small settle so the sign reads as performed */
+        frames = [frame(shift(L, 0, 8), pose.hands === 2 ? shift(R, 0, 8) : R), frame(L, R), frame(L, R)];
+    }
+    if (pose.repeat) frames = frames.concat(frames.slice(1));
+    return { pose: pose, frames: frames };
+  }
+
+  /* Sequence stepping for the player controls. */
+  function avatarStep(index, delta, length) {
+    var n = typeof length === "number" && length > 0 ? Math.floor(length) : 0;
+    if (!n) return -1;
+    var i = typeof index === "number" && isFinite(index) ? Math.floor(index) : 0;
+    var d = typeof delta === "number" && isFinite(delta) ? Math.floor(delta) : 0;
+    return Math.max(0, Math.min(n - 1, i + d));
+  }
+
   var core = {
     VERSION: VERSION,
     MAX_TEXT: MAX_TEXT,
@@ -444,7 +713,13 @@
     pickGesture: pickGesture,
     nextGestureState: nextGestureState,
     addGestureMessage: addGestureMessage,
-    gestureConfidencePercent: gestureConfidencePercent
+    gestureConfidencePercent: gestureConfidencePercent,
+    parseAvatarSentence: parseAvatarSentence,
+    avatarVocabulary: avatarVocabulary,
+    poseForSign: poseForSign,
+    avatarKeyframes: avatarKeyframes,
+    avatarStep: avatarStep,
+    AVATAR_IDLE: AVATAR_IDLE
   };
   root.SignBridgeCore = core;
   if (typeof module !== "undefined" && module.exports) module.exports = core;

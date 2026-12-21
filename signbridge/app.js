@@ -1,5 +1,5 @@
 "use strict";
-/* SignBridge v1.3.0 — text/speech/captions bridge, camera with real
+/* SignBridge v1.4.0 — text/speech/captions bridge, camera with real
    on-device recognition of 7 basic hand gestures (MediaPipe
    GestureRecognizer), sign photos/clips, and real ISL signs from
    ISL-LEX with source videos. Full ISL sentences are not recognised. */
@@ -27,7 +27,7 @@ var STR = {
     contactPhone: "טלפון של איש הקשר", note: "הערה חשובה (למשל אלרגיה)",
     save: "שמור", storedLocally: "הפרטים נשמרים רק במכשיר הזה.",
     honestTitle: "בכנות, מה האפליקציה עושה",
-    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 7 מחוות יד בסיסיות במכשיר עצמו; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.",
+    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 7 מחוות יד בסיסיות במכשיר עצמו, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 40 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
     cameraIntro: "הפעילו זיהוי סימנים, הראו יד למצלמה, והמילה תופיע ותיאמר בקול.",
     guideLabel: "פנים וידיים בתוך המסגרת",
     cameraOff: "המצלמה כבויה",
@@ -102,7 +102,28 @@ var STR = {
     practiceNext: "הסימן הבא", practiceReveal: "גלו את התשובה",
     practiceFlash: "כרטיס תרגול: נסו לסמן את המילה, ואז גלו את התיאור.",
     practiceModeQuiz: "חידון", practiceModeFlash: "כרטיסים",
-    practiseSignNow: "מתרגלים את הסימן:"
+    practiseSignNow: "מתרגלים את הסימן:",
+    navAvatar: "אווטאר",
+    goAvatar: "אווטאר שמסמן: דברו והוא יתרגם לשפת סימנים",
+    avatarTitle: "אווטאר מסמן",
+    avatarIntro: "דברו או הקלידו משפט — האווטאר יסמן אותו בשפת הסימנים הישראלית, סימן אחרי סימן.",
+    avatarPlaceholder: "כתבו משפט, למשל: שלום תודה",
+    avatarTranslate: "תרגם וסמן",
+    avatarTalk: "דברו אל האווטאר", avatarStopTalk: "עצור",
+    avatarPlay: "נגן", avatarPause: "השהה", avatarReplay: "נגן שוב",
+    avatarSlow: "איטי", avatarNormal: "רגיל",
+    avatarPrev: "הקודם", avatarNext: "הבא",
+    avatarQuick: "נסו משפט",
+    avatarNoSign: "אין סימן עדיין",
+    avatarCoverage: "מילים עם סימן:",
+    avatarUnknownNote: "למילים באדום אין עדיין סימן במאגר של 40 הסימנים. האווטאר מדלג עליהן.",
+    avatarEmpty: "כתבו או אמרו משפט, והאווטאר יסמן אותו.",
+    avatarListening: "מקשיב... דברו עכשיו",
+    avatarMicUnsupported: "הדפדפן הזה לא תומך בהקשבה למיקרופון. הקלידו את המשפט במקום.",
+    avatarMicDenied: "אין הרשאה למיקרופון. הקלידו את המשפט במקום.",
+    avatarMicError: "ההקשבה נכשלה. נסו שוב או הקלידו.",
+    watchRealSign: "צפו בסימן האמיתי",
+    avatarHonest: "אווטאר מסוגנן לתרגול ולמידה, לפי 40 סימנים מ-ISL-LEX. הסימון האמיתי הוא הסרטון, או אדם חירש."
   },
   en: {
     tagline: "A bridge between deaf and hearing people",
@@ -123,7 +144,7 @@ var STR = {
     contactPhone: "Contact phone", note: "Important note (e.g. allergy)",
     save: "Save", storedLocally: "Details are stored only on this device.",
     honestTitle: "Honestly, what this app does",
-    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera recognises 7 basic hand gestures on the device itself; full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs or illustrations.",
+    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera recognises 7 basic hand gestures on the device itself, and the avatar translates speech and text into signs from the 40-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
     cameraIntro: "Turn on sign recognition, show a hand to the camera, and the word appears and speaks aloud.",
     guideLabel: "Face and hands inside the frame",
     cameraOff: "Camera is off",
@@ -198,7 +219,28 @@ var STR = {
     practiceNext: "Next sign", practiceReveal: "Reveal the answer",
     practiceFlash: "Flashcard: try to sign the word, then reveal the description.",
     practiceModeQuiz: "Quiz", practiceModeFlash: "Flashcards",
-    practiseSignNow: "Practising the sign:"
+    practiseSignNow: "Practising the sign:",
+    navAvatar: "Avatar",
+    goAvatar: "Signing avatar: talk and it translates to sign language",
+    avatarTitle: "Signing avatar",
+    avatarIntro: "Speak or type a sentence — the avatar signs it in Israeli Sign Language, sign by sign.",
+    avatarPlaceholder: "Type a sentence, e.g. hello thank you",
+    avatarTranslate: "Translate & sign",
+    avatarTalk: "Talk to the avatar", avatarStopTalk: "Stop",
+    avatarPlay: "Play", avatarPause: "Pause", avatarReplay: "Play again",
+    avatarSlow: "Slow", avatarNormal: "Normal",
+    avatarPrev: "Prev", avatarNext: "Next",
+    avatarQuick: "Try a sentence",
+    avatarNoSign: "No sign yet",
+    avatarCoverage: "Words with a sign:",
+    avatarUnknownNote: "Red words have no sign yet in the 40-sign vocabulary. The avatar skips them.",
+    avatarEmpty: "Type or say a sentence and the avatar will sign it.",
+    avatarListening: "Listening... speak now",
+    avatarMicUnsupported: "This browser cannot listen to the microphone. Type the sentence instead.",
+    avatarMicDenied: "Microphone permission denied. Type the sentence instead.",
+    avatarMicError: "Listening failed. Try again or type.",
+    watchRealSign: "Watch the real sign",
+    avatarHonest: "A stylised avatar for practice and learning, from 40 ISL-LEX signs. Real signing is the video, or a deaf person."
   }
 };
 
@@ -220,6 +262,7 @@ var ICONS = {
   photo: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5" fill="currentColor" stroke="none"/></svg>',
   record: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/></svg>',
   hand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 12V5.5a1.5 1.5 0 0 1 3 0V11V4a1.5 1.5 0 0 1 3 0v7V5.5a1.5 1.5 0 0 1 3 0V13c0 4.5-2.5 8-6.5 8S5 18.5 4 14.5L2.8 10c-.3-1.2 1.2-2 2.2-1.2L7 10.5V7a1.5 1.5 0 0 1 1-1.4z" transform="translate(1.5 .5) scale(.92)"/></svg>',
+  avatar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.8-3.8 3.6-5.5 7-5.5s6.2 1.7 7 5.5"/><path d="M18.5 3.5v3M17 5h3"/></svg>',
   stop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/></svg>'
 };
 
@@ -247,6 +290,10 @@ var state = {
   practice: CORE.sanitizePractice(store.get("signPractice", {})),
   practiceMode: "quiz",
   quiz: null, quizAnswered: false, flashSign: null, flashRevealed: false,
+  avatar: {
+    result: null, index: -1, playing: false, speed: 1, slow: false,
+    raf: null, startedAt: 0, elapsed: 0, lastAddedText: "", listening: false
+  },
   camera: {
     stream: null, facing: "user", starting: false,
     recorder: null, chunks: [], recording: false, recordTimer: null, recordStartedAt: 0,
@@ -314,7 +361,7 @@ function renderStatic() {
     el.placeholder = t(el.getAttribute("data-i18n-ph"));
   });
   $("langToggle").textContent = state.lang === "he" ? "EN" : "עברית";
-  var nav = { speak: ["speak", "navSpeak"], listen: ["captions", "navListen"], chat: ["chat", "navChat"], camera: ["camera", "navCamera"], emergency: ["alert", "navEmergency"], learn: ["learn", "navLearn"] };
+  var nav = { speak: ["speak", "navSpeak"], listen: ["captions", "navListen"], chat: ["chat", "navChat"], camera: ["camera", "navCamera"], emergency: ["alert", "navEmergency"], avatar: ["avatar", "navAvatar"] };
   document.querySelectorAll(".nav-btn").forEach(function (btn) {
     var cfg = nav[btn.getAttribute("data-view")];
     btn.innerHTML = ICONS[cfg[0]] + "<span>" + esc(t(cfg[1])) + "</span>";
@@ -605,7 +652,7 @@ function renderPractice() {
 function renderAll() {
   renderStatic(); renderCategories(); renderPhrases();
   renderChat(); renderCaptions(); renderEmergency(); renderLearn();
-  renderSignCategories(); renderSigns(); renderPractice();
+  renderSignCategories(); renderSigns(); renderPractice(); renderAvatarStatic();
 }
 
 /* ---------- captions / mic ---------- */
@@ -1146,6 +1193,350 @@ function shareFile(blob, filename, fallbackKey) {
   }
 }
 
+/* ---------- signing avatar (v1.4): speech/text -> ISL signs ----------
+   The opposite direction: talk or type, the avatar performs the
+   sentence sign by sign from the 40 verified ISL signs. Poses come
+   from each sign's ISL-LEX phonology summary via CORE.avatarKeyframes.
+   Stylised approximation for learning; the reference video is real. */
+var AVATAR_QUICK = {
+  he: ["שלום, תודה רבה", "אני אוהב אותך", "בבקשה תעזור לי", "אני רעב", "אמא, איפה המים", "ללמוד לסמן"],
+  en: ["Hello, thank you", "I love you", "Please help me", "I am hungry", "Mother, where is water", "Learn to sign"]
+};
+var avatarRecognition = null;
+
+function avatarHandSvg(p, shape, side) {
+  var skin = "#f2c49b", line = "#d99a63";
+  var fingers = "";
+  function finger(dx, dy, len) {
+    return '<line x1="' + (p.x + dx) + '" y1="' + (p.y + dy) + '" x2="' + (p.x + dx * 1.7) +
+      '" y2="' + (p.y + dy - len) + '" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>';
+  }
+  if (shape === "spread") fingers = finger(-9, -6, 15) + finger(-3, -9, 18) + finger(3, -9, 17) + finger(9, -6, 14);
+  else if (shape === "flat" || shape === "open") fingers = finger(-6, -8, 15) + finger(-2, -9, 17) + finger(2, -9, 16) + finger(6, -8, 13);
+  else if (shape === "index") fingers = finger(0, -9, 20);
+  else if (shape === "v") fingers = finger(-5, -8, 19) + finger(5, -8, 19);
+  else if (shape === "thumb-pinky") {
+    fingers = '<line x1="' + p.x + '" y1="' + p.y + '" x2="' + (p.x + (side === "left" ? -17 : 17)) +
+      '" y2="' + (p.y - 8) + '" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>' + finger(side === "left" ? 6 : -6, -8, 17);
+  } else if (shape === "pinch" || shape === "ok") fingers = finger(-4, -9, 15) + finger(4, -9, 15);
+  else if (shape === "claw") {
+    fingers = [-8, -3, 3, 8].map(function (dx) {
+      return '<path d="M' + (p.x + dx) + " " + (p.y - 7) + " q" + dx + " -12 " + (dx * 1.8) + ' -8" fill="none" stroke="' +
+        skin + '" stroke-width="6.5" stroke-linecap="round"/>';
+    }).join("");
+  } else if (shape === "c") {
+    fingers = '<path d="M' + (p.x + 9) + " " + (p.y - 13) + " a14 14 0 1 0 0 24" +
+      '" fill="none" stroke="' + skin + '" stroke-width="7" stroke-linecap="round"/>';
+  } else if (shape === "thumb-fist") fingers = finger(side === "left" ? -7 : 7, -6, 16);
+  else if (shape === "relaxed") fingers = finger(-5, 4, -8) + finger(0, 6, -9) + finger(5, 4, -8);
+  var palmR = (shape === "fist" || shape === "thumb-fist") ? 14 : 12.5;
+  return fingers +
+    '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + palmR + '" fill="' + skin + '" stroke="' + line + '" stroke-width="1.6"/>';
+}
+
+function avatarArmSvg(shoulder, hand, side) {
+  var out = side === "left" ? -30 : 30;
+  var elbow = {
+    x: (shoulder.x + hand.x) / 2 + out,
+    y: Math.max(shoulder.y, hand.y) + 26
+  };
+  if (hand.y < shoulder.y - 40) elbow.y = (shoulder.y + hand.y) / 2 + 30;
+  return '<path d="M' + shoulder.x + " " + shoulder.y + " L" + elbow.x + " " + elbow.y +
+    '" stroke="#0e3a5d" stroke-width="27" stroke-linecap="round" fill="none"/>' +
+    '<path d="M' + elbow.x + " " + elbow.y + " L" + hand.x + " " + hand.y +
+    '" stroke="#f2c49b" stroke-width="17" stroke-linecap="round" fill="none"/>';
+}
+
+function drawAvatar(frame) {
+  var svg = $("avatarSvg");
+  if (!svg) return;
+  var f = frame || { left: CORE.AVATAR_IDLE.left, right: CORE.AVATAR_IDLE.right, handshape: "flat" };
+  var shapeL = f.handshape || "open";
+  var shapeR = f.rightShape || shapeL;
+  svg.innerHTML =
+    '<circle cx="150" cy="158" r="128" fill="rgba(255,209,102,.16)"/>' +
+    /* torso */
+    '<path d="M62 340 C66 252 92 214 118 196 L182 196 C208 214 234 252 238 340 Z" fill="#0b7a6e"/>' +
+    '<path d="M118 196 L150 228 L182 196 L168 188 L132 188 Z" fill="#0e3a5d"/>' +
+    /* neck + head */
+    '<rect x="136" y="112" width="28" height="34" rx="10" fill="#eab086"/>' +
+    '<circle cx="106" cy="82" r="9" fill="#f2c49b"/><circle cx="194" cy="82" r="9" fill="#f2c49b"/>' +
+    '<circle cx="150" cy="80" r="46" fill="#f2c49b"/>' +
+    '<path d="M104 78 C102 38 126 30 150 30 C176 30 198 40 196 78 C188 56 172 50 150 50 C128 50 112 56 104 78 Z" fill="#263238"/>' +
+    '<circle cx="133" cy="82" r="4.4" fill="#263238"/><circle cx="167" cy="82" r="4.4" fill="#263238"/>' +
+    '<path d="M124 70 q9 -6 18 0 M158 70 q9 -6 18 0" stroke="#263238" stroke-width="3.4" fill="none" stroke-linecap="round"/>' +
+    '<path d="M150 84 q4 10 -2 14" stroke="#d99a63" stroke-width="3" fill="none" stroke-linecap="round"/>' +
+    '<path d="M134 106 q16 12 32 0" stroke="#a85b3f" stroke-width="4" fill="none" stroke-linecap="round"/>' +
+    '<circle cx="118" cy="98" r="7" fill="rgba(228,87,46,.28)"/><circle cx="182" cy="98" r="7" fill="rgba(228,87,46,.28)"/>' +
+    /* arms + hands on top so signs read clearly */
+    avatarArmSvg({ x: 104, y: 212 }, f.left, "left") +
+    avatarArmSvg({ x: 196, y: 212 }, f.right, "right") +
+    avatarHandSvg(f.left, shapeL, "left") +
+    avatarHandSvg(f.right, shapeR, "right");
+}
+
+function avatarSegments() {
+  var av = state.avatar;
+  if (!av.result) return [];
+  return av.result.sequence.map(function (tok) {
+    return { token: tok, duration: (tok.status === "sign" ? 1600 : 1100) / av.speed };
+  });
+}
+function avatarTotalMs() {
+  return avatarSegments().reduce(function (sum, s) { return sum + s.duration; }, 0);
+}
+
+function lerp(a, b, t) { return a + (b - a) * t; }
+function smooth(t) { return t * t * (3 - 2 * t); }
+function lerpFrame(a, b, t) {
+  return {
+    left: { x: lerp(a.left.x, b.left.x, t), y: lerp(a.left.y, b.left.y, t) },
+    right: { x: lerp(a.right.x, b.right.x, t), y: lerp(a.right.y, b.right.y, t) },
+    handshape: t < 0.5 ? a.handshape : b.handshape,
+    rightShape: t < 0.5 ? (a.rightShape || a.handshape) : (b.rightShape || b.handshape)
+  };
+}
+var avatarLastFrame = null;
+
+function avatarFrameAt(elapsed) {
+  var segs = avatarSegments();
+  if (!segs.length) return null;
+  var at = Math.max(0, Math.min(elapsed, avatarTotalMs() - 1));
+  var acc = 0, idx = 0, local = 0;
+  for (var i = 0; i < segs.length; i++) {
+    if (at < acc + segs[i].duration) { idx = i; local = (at - acc) / segs[i].duration; break; }
+    acc += segs[i].duration;
+    idx = i; local = 1;
+  }
+  var tok = segs[idx].token;
+  var frame;
+  if (tok.status === "sign") {
+    var data = CORE.avatarKeyframes(tok.sign);
+    var frames = data.frames;
+    var pos = local * (frames.length - 1);
+    var fi = Math.min(frames.length - 2, Math.floor(pos));
+    frame = lerpFrame(frames[fi], frames[fi + 1], smooth(pos - fi));
+    if (data.pose.hands === 1) frame.rightShape = "flat";
+  } else {
+    /* unknown word: gentle shrug, hands up, palms open */
+    var lift = Math.sin(Math.min(1, local) * Math.PI) * 26;
+    frame = {
+      left: { x: 84, y: 216 - lift }, right: { x: 216, y: 216 - lift },
+      handshape: "spread", rightShape: "spread"
+    };
+  }
+  return { index: idx, token: tok, frame: frame, local: local };
+}
+
+function renderAvatarChips() {
+  var av = state.avatar;
+  var box = $("avatarChips");
+  if (!av.result) { box.innerHTML = ""; $("avatarCoverage").textContent = ""; return; }
+  var seqPos = -1;
+  box.innerHTML = av.result.tokens.map(function (tok) {
+    var cls = "avatar-chip " + tok.status;
+    if (tok.status !== "skip") {
+      seqPos++;
+      if (seqPos === av.index) cls += " current";
+    }
+    var label = tok.status === "sign"
+      ? (state.lang === "he" ? tok.sign.he : tok.sign.en)
+      : tok.word;
+    return '<span class="' + cls + '">' + esc(label) + "</span>";
+  }).join("");
+  var cov = t("avatarCoverage") + " " + av.result.matched + " / " + av.result.total;
+  if (av.result.matched < av.result.total) cov += " — " + t("avatarUnknownNote");
+  $("avatarCoverage").textContent = av.result.total ? cov : "";
+}
+
+function renderAvatarCaption(info) {
+  var cap = $("avatarCaption"), prog = $("avatarProgress"), link = $("avatarVideo");
+  if (!info) {
+    cap.textContent = ""; cap.className = "avatar-caption";
+    prog.textContent = ""; link.hidden = true;
+    return;
+  }
+  var segs = avatarSegments();
+  prog.textContent = (info.index + 1) + " / " + segs.length;
+  if (info.token.status === "sign") {
+    cap.className = "avatar-caption";
+    cap.textContent = state.lang === "he" ? info.token.sign.he : info.token.sign.en;
+    link.href = info.token.sign.video;
+    link.hidden = false;
+  } else {
+    cap.className = "avatar-caption unknown";
+    cap.textContent = t("avatarNoSign") + ": " + info.token.word;
+    link.hidden = true;
+  }
+}
+
+function renderAvatarButtons() {
+  var av = state.avatar;
+  var has = !!(av.result && av.result.sequence.length);
+  var done = has && av.elapsed >= avatarTotalMs() - 5 && !av.playing;
+  $("avatarPlay").textContent = av.playing ? t("avatarPause") : (done ? t("avatarReplay") : t("avatarPlay"));
+  $("avatarSpeed").textContent = av.slow ? t("avatarSlow") : t("avatarNormal");
+  $("avatarPrev").textContent = t("avatarPrev");
+  $("avatarNext").textContent = t("avatarNext");
+  $("avatarMic").innerHTML = ICONS.mic + "<span>" + esc(av.listening ? t("avatarStopTalk") : t("avatarTalk")) + "</span>";
+}
+
+function renderAvatarStatic() {
+  renderAvatarButtons();
+  $("avatarQuick").innerHTML = AVATAR_QUICK[state.lang].map(function (q) {
+    return '<button type="button" class="cat-btn" data-quick="' + esc(q) + '">' + esc(q) + "</button>";
+  }).join("");
+  document.querySelectorAll("[data-quick]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      $("avatarText").value = btn.getAttribute("data-quick");
+      translateAvatar(btn.getAttribute("data-quick"), true);
+    });
+  });
+  renderAvatarChips();
+  if (!state.avatar.result) {
+    drawAvatar(null);
+    renderAvatarCaption(null);
+    if (!$("avatarStatus").textContent) $("avatarStatus").textContent = t("avatarEmpty");
+  } else if (!state.avatar.playing) {
+    var info = avatarFrameAt(state.avatar.elapsed);
+    if (info) { drawAvatar(info.frame); renderAvatarCaption(info); }
+  }
+}
+
+function avatarTick(now) {
+  var av = state.avatar;
+  if (!av.playing) return;
+  av.elapsed = now - av.startedAt;
+  var total = avatarTotalMs();
+  if (av.elapsed >= total) {
+    av.elapsed = total;
+    av.playing = false;
+    var endInfo = avatarFrameAt(total - 1);
+    if (endInfo) {
+      av.index = endInfo.index;
+      drawAvatar(endInfo.frame);
+      renderAvatarCaption(endInfo);
+      renderAvatarChips();
+    }
+    renderAvatarButtons();
+    return;
+  }
+  var info = avatarFrameAt(av.elapsed);
+  if (info) {
+    var changed = info.index !== av.index;
+    av.index = info.index;
+    avatarLastFrame = info.frame;
+    drawAvatar(info.frame);
+    if (changed) { renderAvatarCaption(info); renderAvatarChips(); }
+  }
+  av.raf = requestAnimationFrame(avatarTick);
+}
+
+function playAvatar(fromElapsed) {
+  var av = state.avatar;
+  if (!av.result || !av.result.sequence.length) return;
+  if (typeof fromElapsed === "number") av.elapsed = fromElapsed;
+  if (av.elapsed >= avatarTotalMs() - 5) av.elapsed = 0;
+  av.playing = true;
+  av.startedAt = performance.now() - av.elapsed;
+  cancelAnimationFrame(av.raf);
+  av.raf = requestAnimationFrame(avatarTick);
+  renderAvatarButtons();
+}
+function pauseAvatar() {
+  var av = state.avatar;
+  if (av.playing) {
+    av.elapsed = Math.min(avatarTotalMs(), performance.now() - av.startedAt);
+    av.playing = false;
+    cancelAnimationFrame(av.raf);
+    renderAvatarButtons();
+  }
+}
+function stepAvatar(delta) {
+  var av = state.avatar;
+  var segs = avatarSegments();
+  if (!segs.length) return;
+  pauseAvatar();
+  var next = CORE.avatarStep(av.index < 0 ? 0 : av.index, delta, segs.length);
+  var acc = 0;
+  for (var i = 0; i < next; i++) acc += segs[i].duration;
+  av.index = next;
+  av.elapsed = acc + segs[next].duration * 0.45;
+  var info = avatarFrameAt(av.elapsed);
+  if (info) { drawAvatar(info.frame); renderAvatarCaption(info); renderAvatarChips(); }
+  renderAvatarButtons();
+}
+
+function translateAvatar(text, addChat) {
+  var clean = CORE.cleanText(text, 300);
+  var av = state.avatar;
+  if (!clean) { $("avatarStatus").textContent = t("avatarEmpty"); return; }
+  av.result = CORE.parseAvatarSentence(clean, SIGNS.SIGNS);
+  av.index = -1;
+  av.elapsed = 0;
+  $("avatarStatus").textContent = "";
+  renderAvatarChips();
+  if (!av.result.sequence.length) {
+    drawAvatar(null);
+    renderAvatarCaption(null);
+    $("avatarStatus").textContent = t("avatarEmpty");
+    renderAvatarButtons();
+    return;
+  }
+  if (addChat && clean !== av.lastAddedText) {
+    av.lastAddedText = clean;
+    addToConversation("hearing", clean);
+  }
+  playAvatar(0);
+}
+
+function stopAvatarMic(message) {
+  state.avatar.listening = false;
+  renderAvatarButtons();
+  if (message) $("avatarStatus").textContent = message;
+  if (avatarRecognition) { try { avatarRecognition.stop(); } catch (e) {} avatarRecognition = null; }
+}
+function toggleAvatarMic() {
+  var av = state.avatar;
+  if (av.listening) { stopAvatarMic(""); return; }
+  var Ctor = recognitionCtor();
+  if (!Ctor) { $("avatarStatus").textContent = t("avatarMicUnsupported"); return; }
+  avatarRecognition = new Ctor();
+  avatarRecognition.lang = CORE.speechLangFor(state.lang);
+  avatarRecognition.interimResults = true;
+  avatarRecognition.continuous = false;
+  avatarRecognition.onresult = function (event) {
+    var interim = "", finalText = "";
+    for (var i = event.resultIndex; i < event.results.length; i++) {
+      var r = event.results[i];
+      if (r.isFinal) finalText += r[0].transcript;
+      else interim += r[0].transcript;
+    }
+    if (interim) $("avatarText").value = interim;
+    if (finalText) {
+      $("avatarText").value = finalText;
+      stopAvatarMic("");
+      translateAvatar(finalText, true);
+    }
+  };
+  avatarRecognition.onerror = function (event) {
+    if (event.error === "not-allowed" || event.error === "service-not-allowed") stopAvatarMic(t("avatarMicDenied"));
+    else if (event.error === "no-speech" || event.error === "aborted") stopAvatarMic("");
+    else stopAvatarMic(t("avatarMicError"));
+  };
+  avatarRecognition.onend = function () {
+    if (state.avatar.listening) stopAvatarMic("");
+  };
+  try {
+    avatarRecognition.start();
+    av.listening = true;
+    renderAvatarButtons();
+    $("avatarStatus").textContent = t("avatarListening");
+  } catch (e) {
+    stopAvatarMic(t("avatarMicError"));
+  }
+}
+
 /* ---------- events ---------- */
 document.querySelectorAll(".nav-btn").forEach(function (btn) {
   btn.addEventListener("click", function () {
@@ -1153,6 +1544,7 @@ document.querySelectorAll(".nav-btn").forEach(function (btn) {
     document.querySelectorAll(".nav-btn").forEach(function (b) { b.classList.toggle("active", b === btn); });
     document.querySelectorAll(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + view); });
     if (view !== "camera" && state.camera.stream) stopCamera("cameraStopped");
+    if (view !== "avatar") pauseAvatar();
     window.scrollTo(0, 0);
   });
 });
@@ -1277,11 +1669,60 @@ window.addEventListener("pagehide", function () {
   if (state.camera.stream) stopCamera("");
 });
 
-/* Deep link: #camera (or another view name) opens that tab. */
+
+$("goAvatar").addEventListener("click", function () {
+  document.querySelector('.nav-btn[data-view="avatar"]').click();
+});
+$("avatarTranslate").addEventListener("click", function () {
+  translateAvatar($("avatarText").value, true);
+});
+$("avatarText").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") $("avatarTranslate").click();
+});
+$("avatarMic").addEventListener("click", toggleAvatarMic);
+$("avatarPlay").addEventListener("click", function () {
+  if (state.avatar.playing) pauseAvatar();
+  else playAvatar();
+});
+$("avatarPrev").addEventListener("click", function () { stepAvatar(-1); });
+$("avatarNext").addEventListener("click", function () { stepAvatar(1); });
+$("avatarSpeed").addEventListener("click", function () {
+  var av = state.avatar;
+  var wasPlaying = av.playing;
+  var frac = avatarTotalMs() ? av.elapsed / avatarTotalMs() : 0;
+  pauseAvatar();
+  av.slow = !av.slow;
+  av.speed = av.slow ? 0.55 : 1;
+  av.elapsed = frac * avatarTotalMs();
+  if (wasPlaying) playAvatar(av.elapsed);
+  else {
+    var info = avatarFrameAt(av.elapsed);
+    if (info) { drawAvatar(info.frame); renderAvatarCaption(info); }
+    renderAvatarButtons();
+  }
+});
+document.addEventListener("visibilitychange", function () {
+  if (document.hidden) pauseAvatar();
+});
+
+/* Deep link: #camera / #avatar (or another view name) opens that tab.
+   #avatar/<sentence> also translates that sentence. #learn is the old
+   name of the avatar tab and still works. */
 (function () {
-  var view = (location.hash || "").replace("#", "");
+  var raw = (location.hash || "").replace("#", "");
+  var slash = raw.indexOf("/");
+  var view = slash >= 0 ? raw.slice(0, slash) : raw;
+  if (view === "learn") view = "avatar";
   var btn = document.querySelector('.nav-btn[data-view="' + view + '"]');
   if (btn && view !== "speak") btn.click();
+  if (view === "avatar" && slash >= 0) {
+    var sentence = "";
+    try { sentence = decodeURIComponent(raw.slice(slash + 1)); } catch (e) {}
+    if (sentence) {
+      $("avatarText").value = sentence;
+      setTimeout(function () { translateAvatar(sentence, false); }, 350);
+    }
+  }
 })();
 
 renderAll();
