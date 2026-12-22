@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>RC Plane Wind Tunnel · 3S Trainer</title>
+<meta name="description" content="Noam's 3S RC plane in a wind tunnel: see the drag, all the pieces, and inside the fuselage.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div>
+    <div class="brand">RC Plane Wind Tunnel</div>
+    <div class="sub">100 cm foam trainer · 3S battery</div>
+  </div>
+  <span class="ver" id="verBadge">v1.0.0</span>
+</header>
+
+<main>
+  <section class="stage-card">
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="scene"></canvas>
+      <div id="labels"></div>
+      <div class="stage-hint">Drag to spin · pinch to zoom</div>
+    </div>
+    <div class="big-row">
+      <button id="btnDrag" class="big-btn red" type="button">See the drag</button>
+      <button id="btnPieces" class="big-btn" type="button">See all pieces</button>
+    </div>
+    <div class="big-row">
+      <button id="btnXray" class="big-btn ghost" type="button">X-ray inside</button>
+      <button id="btnSpin" class="big-btn ghost" type="button">Spin</button>
+    </div>
+    <div class="views" role="group" aria-label="Views">
+      <button data-view="side" type="button">Side</button>
+      <button data-view="top" type="button">Top</button>
+      <button data-view="front" type="button">Front</button>
+      <button data-view="iso" type="button" class="on">3/4</button>
+    </div>
+  </section>
+
+  <section class="card controls">
+    <label class="slider-row"><span>Wind <b id="windVal">35 km/h</b></span>
+      <input id="wind" type="range" min="0" max="60" value="35" step="1"></label>
+    <label class="slider-row"><span>Throttle <b id="thrVal">40%</b></span>
+      <input id="throttle" type="range" min="0" max="100" value="40" step="1"></label>
+    <label class="slider-row"><span>Exploded <b id="expVal">0%</b></span>
+      <input id="exploded" type="range" min="0" max="100" value="0" step="1"></label>
+    <div class="bat-row" id="batRow" role="group" aria-label="Battery"></div>
+  </section>
+
+  <section class="card forces">
+    <h2>Forces</h2>
+    <div class="force-grid">
+      <div class="force lift"><span>Lift up</span><b id="fLift">-</b></div>
+      <div class="force weight"><span>Weight down</span><b id="fWeight">-</b></div>
+      <div class="force thrust"><span>Thrust forward</span><b id="fThrust">-</b></div>
+      <div class="force drag"><span>Drag back</span><b id="fDrag">-</b></div>
+    </div>
+    <p class="verdict" id="verdict"></p>
+    <p class="muted" id="takeoffLine"></p>
+  </section>
+
+  <section class="card">
+    <h2>All the pieces</h2>
+    <p class="muted">Tap a piece to zoom to it in 3D.</p>
+    <div id="partsList" class="parts"></div>
+    <div class="part-info" id="partInfo"></div>
+  </section>
+
+  <section class="card">
+    <h2>Inside: battery and servos</h2>
+    <ul class="plain">
+      <li><b>Battery bay</b> 22 x 7 x 5 cm under the wing. Top hatch 20 x 8 cm, velcro strap, foam blocks. Slide the battery forward or back until it balances at the CG.</li>
+      <li><b>Wing servos</b> 2x 9g in pockets 23 x 12 mm, one in each wing half, short pushrods to the ailerons.</li>
+      <li><b>Fuselage servos</b> 2x 9g on a tray behind the battery bay, long pushrods to elevator and rudder. Rudder servo also steers the nose wheel.</li>
+      <li><b>ESC + receiver tray</b> 8 x 6 cm in the nose, airflow holes in front, receiver antennas away from the ESC.</li>
+    </ul>
+    <button id="btnInside" class="big-btn" type="button">Show me inside</button>
+  </section>
+
+  <section class="card">
+    <h2>Key numbers</h2>
+    <div class="nums" id="keyNums"></div>
+  </section>
+
+  <section class="card"><h2>Shopping list</h2><div id="shopping"></div></section>
+  <section class="card"><h2>Foam cutting plan</h2><div id="cutting"></div></section>
+  <section class="card"><h2>Build order</h2><ol class="steps" id="buildSteps"></ol></section>
+  <section class="card"><h2>First flight checklist</h2><ul class="plain" id="checklist"></ul></section>
+
+  <footer>Built by Noam Rozenberg · rcplane-v1.0.0</footer>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
