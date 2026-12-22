@@ -1,6 +1,6 @@
 "use strict";
-/* SignBridge v2.0.0 — text/speech/captions bridge, two-hand camera
-   recognition: 23 built-in gestures (11 static + 12 two-hand motion) plus teachable template matching
+/* SignBridge v2.1.0 — text/speech/captions bridge, two-hand camera
+   recognition: 39 built-in gestures (19 static + 20 motion) plus teachable template matching
    for any of the 962 ISL signs (user records samples on-device).
    Full automatic ISL recognition still needs a trained model. */
 var DATA = window.SignBridgeData;
@@ -27,7 +27,7 @@ var STR = {
     contactPhone: "טלפון של איש הקשר", note: "הערה חשובה (למשל אלרגיה)",
     save: "שמור", storedLocally: "הפרטים נשמרים רק במכשיר הזה.",
     honestTitle: "בכנות, מה האפליקציה עושה",
-    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה עוקבת אחרי שתי הידיים, מזהה 23 מחוות מובנות (11 קבועות ו-12 בתנועה עם שתי ידיים) ועוד כל סימן שמלמדים אותה, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 962 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
+    honestBody: "זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה עוקבת אחרי שתי הידיים, מזהה 39 מחוות מובנות (19 קבועות ו-20 בתנועה) ועוד כל סימן שמלמדים אותה, והאווטאר מתרגם דיבור וטקסט לסימנים מתוך מאגר 962 הסימנים, בצורה מסוגננת לתרגול. משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים.",
     cameraIntro: "הפעילו זיהוי סימנים, הראו יד אחת או שתי ידיים למצלמה, והמילה תופיע ותיאמר בקול.",
     guideLabel: "פנים וידיים בתוך המסגרת",
     cameraOff: "המצלמה כבויה",
@@ -44,7 +44,7 @@ var STR = {
     tipStill: "החזיקו את הטלפון יציב, או הניחו אותו על שולחן.",
     tipSlow: "סמנו לאט וברור. סרטון של עד 10 שניות מספיק למשפט.",
     gestureTitle: "זיהוי סימנים",
-    gestureIntro: "המצלמה עוקבת אחרי שתי הידיים בתנועה ומזהה 23 מחוות מובנות: 11 קבועות ועוד 12 בתנועה עם שתי ידיים, ועוד כל סימן שתלמדו אותה למטה. המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
+    gestureIntro: "המצלמה עוקבת אחרי שתי הידיים בתנועה ומזהה 39 מחוות מובנות: 19 קבועות ועוד 20 בתנועה, ועוד כל סימן שתלמדו אותה למטה. המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.",
     gestureOn: "הפעל זיהוי סימנים", gestureOff: "עצור זיהוי",
     gestureMute: "בלי קול (רק להציג)",
     gestureLoading: "טוען את מודל הזיהוי... בפעם הראשונה זה יכול לקחת כמה שניות.",
@@ -53,10 +53,15 @@ var STR = {
     gestureHold: "מחזיקים...",
     gestureConfirmed: "זוהה ונוסף לשיחה:",
     gestureLoadFailed: "מודל הזיהוי לא נטען. בדקו חיבור לאינטרנט ונסו שוב. שאר האפליקציה עובדת כרגיל.",
-    gestureGuideTitle: "נסו את 23 המחוות",
-    staticGuideTitle: "מחוות קבועות (11)", dynamicGuideTitle: "מחוות בתנועה עם שתי ידיים (12)",
+    gestureGuideTitle: "נסו את 39 המחוות",
+    staticGuideTitle: "מחוות קבועות (19)", dynamicGuideTitle: "מחוות בתנועה (20)",
     motionSeeing: "רואה תנועה...",
-    gestureHonest: "המצלמה מכירה 23 מחוות מובנות (11 קבועות ו-12 בתנועה) ועוד כל אחד מ-962 הסימנים שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן. הווידאו והדוגמאות נשארים במכשיר.",
+    frameDark: "חשוך מדי — הוסיפו אור על הידיים", frameNoHands: "לא רואה ידיים — הרימו ידיים למסגרת",
+    frameTooClose: "קרוב מדי — התרחקו קצת", frameTooFar: "רחוק מדי — קרבו את הידיים",
+    frameEdge: "ידיים מחוץ למסגרת — מרכזו אותן", frameGood: "מסגור טוב",
+    sensitivityTitle: "רגישות זיהוי", sensitivityNormal: "רגיל", sensitivityHigh: "רגיש (תנועות קטנות)",
+    testModeTitle: "מצב בדיקה — ציונים חיים", testModeHint: "הפעילו וסמנו: תראו מה המצלמה רואה ולמה סימן לא נתפס. צלמו מסך אם משהו לא עובד.",
+    gestureHonest: "המצלמה מכירה 39 מחוות מובנות (19 קבועות ו-20 בתנועה) ועוד כל אחד מ-962 הסימנים שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן. הווידאו והדוגמאות נשארים במכשיר.",
     gestureConfidence: "ביטחון",
     handsNone: "לא נראות ידיים", handsOne: "יד אחת", handsTwo: "שתי ידיים",
     gestureUnsure: "לא בטוח — נסו שוב לאט וברור",
@@ -65,8 +70,8 @@ var STR = {
     teachIntro: "בחרו כל סימן מתוך 962 הסימנים, צפו בסרטון, וסמנו אותו למצלמה 2–3 פעמים. אחר כך המצלמה תזהה את הסימן שלכם, עם יד אחת או שתי ידיים. הדוגמאות נשמרות רק במכשיר הזה.",
     teachSeedTitle: "התחילו עם אלה", teachSearchLabel: "חפשו סימן ללמד",
     teachTrainedTitle: "סימנים שהמצלמה מכירה", teachClearAll: "מחקו את כל הדוגמאות",
-    teachHonest: "המצלמה מכירה 23 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.",
-    teachCountPrefix: "המצלמה מכירה: 23 מחוות מובנות +",
+    teachHonest: "המצלמה מכירה 39 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.",
+    teachCountPrefix: "המצלמה מכירה: 39 מחוות מובנות +",
     teachCountSuffix: "סימנים שלימדתם",
     teachRecord: "הקליטו דוגמה", teachCancel: "בטל", teachDelete: "מחק", teachRerecord: "למדו שוב",
     teachSamples: "דוגמאות", teachNeedMore: "עוד דוגמה אחת לפחות וזה יעבוד טוב יותר.",
@@ -171,7 +176,7 @@ var STR = {
     contactPhone: "Contact phone", note: "Important note (e.g. allergy)",
     save: "Save", storedLocally: "Details are stored only on this device.",
     honestTitle: "Honestly, what this app does",
-    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera tracks both hands, recognises 23 built-in gestures (11 static, 12 two-hand motion) plus any sign you teach it, and the avatar translates speech and text into signs from the 962-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
+    honestBody: "This is a bridge of text, speech and captions, with a camera for sign photos and clips, and real Israeli Sign Language signs from the University of Haifa ISL-LEX database, each linked to its source video. The camera tracks both hands, recognises 39 built-in gestures (19 static, 20 motion) plus any sign you teach it, and the avatar translates speech and text into signs from the 962-sign vocabulary as a stylised practice approximation. Full Israeli Sign Language sentences still need a trained ISL model. We did not invent signs.",
     cameraIntro: "Turn on sign recognition, show one or two hands to the camera, and the word appears and speaks aloud.",
     guideLabel: "Face and hands inside the frame",
     cameraOff: "Camera is off",
@@ -188,7 +193,7 @@ var STR = {
     tipStill: "Hold the phone steady, or rest it on a table.",
     tipSlow: "Sign slowly and clearly. A clip of up to 10 seconds fits a sentence.",
     gestureTitle: "Sign recognition",
-    gestureIntro: "The camera tracks both hands in motion and recognises 23 built-in gestures: 11 static plus 12 two-hand motion gestures, plus any sign you teach it below. The word shows huge, speaks aloud and joins the conversation.",
+    gestureIntro: "The camera tracks both hands in motion and recognises 39 built-in gestures: 19 static plus 20 motion gestures, plus any sign you teach it below. The word shows huge, speaks aloud and joins the conversation.",
     gestureOn: "Turn on sign recognition", gestureOff: "Stop recognition",
     gestureMute: "No voice (show only)",
     gestureLoading: "Loading the recognition model... first time can take a few seconds.",
@@ -197,10 +202,15 @@ var STR = {
     gestureHold: "Hold it...",
     gestureConfirmed: "Recognised and added to the conversation:",
     gestureLoadFailed: "The recognition model did not load. Check your internet connection and try again. The rest of the app works as usual.",
-    gestureGuideTitle: "Try the 23 gestures",
-    staticGuideTitle: "Static gestures (11)", dynamicGuideTitle: "Two-hand motion gestures (12)",
+    gestureGuideTitle: "Try the 39 gestures",
+    staticGuideTitle: "Static gestures (19)", dynamicGuideTitle: "Motion gestures (20)",
     motionSeeing: "Seeing movement...",
-    gestureHonest: "The camera knows 23 built-in gestures (11 static, 12 motion) plus any of the 962 signs you teach it. Automatic recognition of all Israeli Sign Language still needs a trained model. Video and samples stay on this device.",
+    frameDark: "Too dark — add light on your hands", frameNoHands: "No hands seen — raise your hands into frame",
+    frameTooClose: "Too close — move back a little", frameTooFar: "Too far — bring your hands closer",
+    frameEdge: "Hands leaving the frame — centre them", frameGood: "Good framing",
+    sensitivityTitle: "Recognition sensitivity", sensitivityNormal: "Normal", sensitivityHigh: "Sensitive (small movements)",
+    testModeTitle: "Test mode — live scores", testModeHint: "Turn on and sign: see what the camera sees and why a sign did not trigger. Screenshot it if something fails.",
+    gestureHonest: "The camera knows 39 built-in gestures (19 static, 20 motion) plus any of the 962 signs you teach it. Automatic recognition of all Israeli Sign Language still needs a trained model. Video and samples stay on this device.",
     gestureConfidence: "confidence",
     handsNone: "No hands seen", handsOne: "One hand", handsTwo: "Two hands",
     gestureUnsure: "Not sure — try again, slow and clear",
@@ -209,8 +219,8 @@ var STR = {
     teachIntro: "Pick any of the 962 signs, watch the video, and sign it to the camera 2-3 times. Then the camera recognises your sign, one hand or two. Samples are stored only on this device.",
     teachSeedTitle: "Start with these", teachSearchLabel: "Search a sign to teach",
     teachTrainedTitle: "Signs the camera knows", teachClearAll: "Delete all samples",
-    teachHonest: "The camera knows 23 built-in gestures plus any sign you teach it. Automatic recognition of all Israeli Sign Language still needs a trained model.",
-    teachCountPrefix: "The camera knows: 23 built-in gestures +",
+    teachHonest: "The camera knows 39 built-in gestures plus any sign you teach it. Automatic recognition of all Israeli Sign Language still needs a trained model.",
+    teachCountPrefix: "The camera knows: 39 built-in gestures +",
     teachCountSuffix: "signs you taught it",
     teachRecord: "Record a sample", teachCancel: "Cancel", teachDelete: "Delete", teachRerecord: "Teach again",
     teachSamples: "samples", teachNeedMore: "One more sample at least and it will work better.",
@@ -362,7 +372,10 @@ var state = {
       handCount: 0, candidates: [], unsure: false,
       currentWord: "", currentMeaning: "", buffer: [], lastMatchAt: 0,
       motionBuffer: [], motionState: { lockedId: null, lockedAt: 0 },
-      motionConfirmedId: null, moving: false
+      motionConfirmedId: null, moving: false,
+      sensitivity: store.get("gestureSensitivity", "normal") === "high" ? "high" : "normal",
+      testMode: false, debug: [], framing: "", brightness: null, lastBrightnessAt: 0,
+      prevCentres: [], prevLandmarks: []
     },
     teach: {
       templates: [], selectedSignId: "", phase: "idle",
@@ -806,7 +819,7 @@ function toggleMic() {
 
 /* ---------- camera ----------
    Framing, sign photos, short sign clips, movement flash, and real
-   on-device recognition of 23 built-in gestures, static and two-hand motion (below).
+   on-device recognition of 39 built-in gestures, static and motion (below).
    Video never leaves the device. */
 function setCamStatus(key) {
   state.camera.statusKey = key || "";
@@ -885,7 +898,7 @@ function startMotionWatch() {
 }
 
 /* ---------- gesture recognition (v1.3) ----------
-   Real on-device recognition of 23 built-in gestures (11 static via Google's
+   Real on-device recognition of 39 built-in gestures (19 static via Google's
    MediaPipe GestureRecognizer (WASM + model loaded from CDN on first
    use; inference runs on this device, video never leaves it).
    This is NOT full Israeli Sign Language recognition. */
@@ -937,6 +950,28 @@ function renderGestureResult() {
     badge.classList.toggle("two", g.handCount >= 2);
   }
   $("gestureHands").textContent = g.enabled ? handCountText(g.handCount) : "";
+  var frameBadge = $("framingBadge");
+  if (frameBadge) {
+    var frameKeys = { dark: "frameDark", "no-hands": "frameNoHands", "too-close": "frameTooClose",
+      "too-far": "frameTooFar", edge: "frameEdge", good: "frameGood" };
+    frameBadge.hidden = !g.enabled || !g.framing;
+    frameBadge.textContent = g.framing ? t(frameKeys[g.framing] || "frameGood") : "";
+    frameBadge.classList.toggle("good", g.framing === "good");
+  }
+  var testPanel = $("gestureTestPanel");
+  if (testPanel) {
+    testPanel.hidden = !g.testMode;
+    if (g.testMode) {
+      testPanel.innerHTML =
+        '<div class="test-row"><span>' + esc(handCountText(g.handCount)) + "</span><span>" +
+        esc(g.framing ? t({ dark: "frameDark", "no-hands": "frameNoHands", "too-close": "frameTooClose",
+          "too-far": "frameTooFar", edge: "frameEdge", good: "frameGood" }[g.framing]) : "") + "</span></div>" +
+        (g.debug.length ? g.debug.map(function (d) {
+          return '<div class="test-row"><span>' + esc(d.label) + "</span><span>" +
+            CORE.gestureConfidencePercent(d.score) + "%</span></div>";
+        }).join("") : '<div class="test-row"><span>—</span><span>0%</span></div>');
+    }
+  }
   var motionBadge = $("motionLiveBadge");
   if (motionBadge) {
     motionBadge.hidden = !(g.enabled && g.moving);
@@ -998,7 +1033,7 @@ function drawLandmarks(hands) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   var ctx = canvas.getContext("2d");
   if (!ctx) return;
-  var scale = Math.max(w / video.videoWidth, h / video.videoHeight);
+  var scale = Math.min(w / video.videoWidth, h / video.videoHeight); /* contain: whole frame visible */
   var dispW = video.videoWidth * scale, dispH = video.videoHeight * scale;
   var offX = (w - dispW) / 2, offY = (h - dispH) / 2;
   var mirrored = state.camera.facing === "user";
@@ -1037,6 +1072,23 @@ function drawLandmarks(hands) {
   canvas.hidden = false;
 }
 
+var brightnessCanvas = null;
+function sampleBrightness(video) {
+  try {
+    if (!brightnessCanvas) brightnessCanvas = document.createElement("canvas");
+    brightnessCanvas.width = 32; brightnessCanvas.height = 24;
+    var ctx = brightnessCanvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx || video.readyState < 2) return null;
+    ctx.drawImage(video, 0, 0, 32, 24);
+    var data = ctx.getImageData(0, 0, 32, 24).data;
+    var total = 0, n = 0;
+    for (var i = 0; i < data.length; i += 4) {
+      total += (data[i] + data[i + 1] + data[i + 2]) / 3; n++;
+    }
+    return n ? total / n / 255 : null;
+  } catch (e) { return null; }
+}
+
 function loadGestureRecognizer() {
   var g = state.camera.gesture;
   if (g.recognizer) return Promise.resolve(g.recognizer);
@@ -1048,7 +1100,10 @@ function loadGestureRecognizer() {
           baseOptions: { modelAssetPath: GESTURE_MODEL, delegate: delegate },
           runningMode: "VIDEO",
           numHands: 2,
-          cannedGesturesClassifierOptions: { scoreThreshold: CORE.GESTURE_SCORE_THRESHOLD }
+          minHandDetectionConfidence: 0.4,
+          minHandPresenceConfidence: 0.4,
+          minTrackingConfidence: 0.4,
+          cannedGesturesClassifierOptions: { scoreThreshold: 0.3 }
         });
       }
       /* GPU first (fast), CPU fallback where WebGL/GPU delegate fails,
@@ -1086,9 +1141,9 @@ function gestureLoop() {
   if (!g.enabled || !g.recognizer || !cam.stream) return;
   g.raf = requestAnimationFrame(gestureLoop);
   var now = performance.now();
-  /* Throttle inference to about 10 fps: plenty for held gestures and
-     sign sequences, far kinder to an iPhone battery and heat. */
-  if (now - g.lastInferAt < 100) return;
+  /* About 15 fps: motion signs need denser trajectories than the old
+     10 fps (a 0.8s sign was only 8 frames and often missed). */
+  if (now - g.lastInferAt < 66) return;
   var video = $("camVideo");
   if (video.readyState < 2 || video.currentTime === g.lastVideoTime) return;
   g.lastInferAt = now;
@@ -1104,30 +1159,61 @@ function gestureLoop() {
     renderGesture();
     return;
   }
-  var hands = (result && result.landmarks) || [];
-  g.handCount = Math.min(2, hands.filter(function (h) { return Array.isArray(h) && h.length >= 21; }).length);
+  var rawHands = (result && result.landmarks) || [];
+  /* Stable hand identity (MediaPipe order swaps corrupt trajectories)
+     + landmark smoothing to kill jitter. */
+  var hands = CORE.assignHandSlots(g.prevCentres, rawHands).map(function (lm, i) {
+    return CORE.smoothHandLandmarks(g.prevLandmarks[i], lm, 0.65);
+  });
+  g.prevLandmarks = hands;
+  g.prevCentres = hands.map(function (lm) {
+    return { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 };
+  });
+  g.handCount = Math.min(2, hands.length);
   drawLandmarks(hands);
+  /* Framing feedback + brightness sample (about 2x/sec). */
+  if (Date.now() - g.lastBrightnessAt > 500) {
+    g.lastBrightnessAt = Date.now();
+    g.brightness = sampleBrightness(video);
+  }
+  g.framing = CORE.framingFeedback(hands, g.brightness);
   /* Normalised two-hand frame for teachable matching + recording. */
   var teach = state.camera.teach;
   var frame = CORE.normalizeHandFrame(hands, { mirrored: cam.facing === "user" });
   g.buffer.push({ vector: frame.vector, hands: frame.hands, at: Date.now() });
-  if (g.buffer.length > 36) g.buffer = g.buffer.slice(g.buffer.length - 36);
+  if (g.buffer.length > 54) g.buffer = g.buffer.slice(g.buffer.length - 54);
   /* Raw hand trajectories for dynamic two-hand motion gestures. */
   g.motionBuffer.push(CORE.motionFrame(hands, { mirrored: cam.facing === "user", at: Date.now() }));
-  if (g.motionBuffer.length > 28) g.motionBuffer = g.motionBuffer.slice(g.motionBuffer.length - 28);
+  if (g.motionBuffer.length > 42) g.motionBuffer = g.motionBuffer.slice(g.motionBuffer.length - 42);
   var motionLevel = CORE.handMotionLevel(g.motionBuffer);
-  g.moving = motionLevel >= 0.025;
+  g.moving = motionLevel >= (g.sensitivity === "high" ? 0.06 : 0.045);
   var dynamic = teach.phase === "capturing" || teach.phase === "countdown"
-    ? null : CORE.detectMotionGesture(g.motionBuffer);
+    ? null : CORE.detectMotionGesture(g.motionBuffer, { sensitivity: g.sensitivity });
   teachOnFrame(frame);
 
   /* Built-in gestures: canned model across BOTH hands, plus the 4
      experimental landmark handshapes checked on each hand. */
-  var picked = CORE.pickGesture(result && result.gestures);
+  var pickThreshold = g.sensitivity === "high" ? 0.45 : CORE.GESTURE_SCORE_THRESHOLD;
+  var picked = CORE.pickGesture(result && result.gestures, pickThreshold);
   hands.slice(0, 2).forEach(function (lm) {
     var experimental = CORE.classifyHandshape(lm);
     if (experimental && (!picked || experimental.score > picked.score)) picked = experimental;
   });
+  var twoHandStatic = CORE.classifyTwoHandStatic(hands);
+  if (twoHandStatic && (!picked || twoHandStatic.score > picked.score)) picked = twoHandStatic;
+  /* Live debug scores for test mode: nearest candidates, always. */
+  g.debug = [];
+  (result && result.gestures || []).forEach(function (handCats, hi) {
+    (handCats || []).slice(0, 2).forEach(function (cat) {
+      if (cat && cat.categoryName && cat.categoryName !== "None") {
+        g.debug.push({ label: cat.categoryName + " ·" + (hi + 1), score: cat.score || 0 });
+      }
+    });
+  });
+  if (picked) g.debug.push({ label: picked.id, score: picked.score });
+  if (dynamic) g.debug.push({ label: dynamic.id, score: dynamic.score });
+  g.debug.sort(function (a, b) { return b.score - a.score; });
+  g.debug = g.debug.slice(0, 5);
 
   /* Taught signs: match rolling windows (about 1.2s / 1.8s / 2.4s at
      10fps) against stored templates, evaluated about 4x per second. */
@@ -1135,8 +1221,8 @@ function gestureLoop() {
   if (teach.templates.length && teach.phase !== "capturing" && teach.phase !== "countdown" &&
       Date.now() - g.lastMatchAt >= 240 && g.buffer.length >= 10) {
     g.lastMatchAt = Date.now();
-    [12, 18, 24].forEach(function (len) {
-      if (g.buffer.length < Math.min(len, 12)) return;
+    [18, 27, 36].forEach(function (len) {
+      if (g.buffer.length < Math.min(len, 18)) return;
       var windowFrames = g.buffer.slice(-len);
       var withHands = windowFrames.filter(function (f) { return f.hands > 0; }).length;
       if (withHands / windowFrames.length < 0.7) return;
@@ -1162,6 +1248,7 @@ function gestureLoop() {
     trainedUnsure: !!(trainedMatch && trainedMatch.unsure),
     dynamic: !!dynamic,
     staticGesture: !!picked,
+    staticScore: picked ? picked.score : 0,
     moving: g.moving
   });
   var current = null;
@@ -1210,7 +1297,8 @@ function gestureLoop() {
   var confirmable = current && current.id.indexOf("unsure:") !== 0 ? current : null;
   var isDynamic = !!(confirmable && CORE.dynamicGestureInfo(confirmable.id));
   var step = CORE.nextGestureState(g.stabilizer,
-    confirmable && !isDynamic ? confirmable.id : null, Date.now());
+    confirmable && !isDynamic ? confirmable.id : null, Date.now(),
+    g.sensitivity === "high" ? 450 : CORE.GESTURE_HOLD_MS);
   g.stabilizer = step.state;
   var motionStep = CORE.nextMotionState(g.motionState,
     isDynamic ? confirmable.id : null, Date.now());
@@ -1256,6 +1344,7 @@ function stopGestureRecognition() {
   g.motionState = { lockedId: null, lockedAt: 0 };
   g.motionConfirmedId = null;
   g.moving = false;
+  g.framing = ""; g.debug = []; g.prevCentres = []; g.prevLandmarks = [];
   cancelTeachCapture(true);
   clearGestureOverlay();
   renderGesture();
@@ -1616,8 +1705,10 @@ function startCamera() {
   navigator.mediaDevices.getUserMedia({
     video: {
       facingMode: { ideal: cam.facing },
-      width: { ideal: 1280 },
-      height: { ideal: 720 }
+      width: { ideal: 1080 },
+      height: { ideal: 1440 },
+      aspectRatio: { ideal: 0.75 },
+      frameRate: { ideal: 30 }
     },
     audio: false
   }).then(function (stream) {
@@ -2383,6 +2474,15 @@ $("camRecord").addEventListener("click", function () {
 });
 $("camMotionToggle").addEventListener("change", startMotionWatch);
 $("gestureToggle").addEventListener("click", enableGestureRecognition);
+$("gestureSensitivity").value = state.camera.gesture.sensitivity;
+$("gestureSensitivity").addEventListener("change", function () {
+  state.camera.gesture.sensitivity = this.value === "high" ? "high" : "normal";
+  store.set("gestureSensitivity", state.camera.gesture.sensitivity);
+});
+$("gestureTestMode").addEventListener("change", function () {
+  state.camera.gesture.testMode = this.checked;
+  renderGestureResult();
+});
 $("teachSearch").addEventListener("input", renderTeach);
 $("teachRecord").addEventListener("click", startTeachRecord);
 $("teachDuration").addEventListener("change", function () {

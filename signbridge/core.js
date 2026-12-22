@@ -2,7 +2,7 @@
 (function (root) {
   "use strict";
 
-  var VERSION = "signbridge-v2.0.0";
+  var VERSION = "signbridge-v2.1.0";
   var MAX_TEXT = 300;
   var MAX_CONVERSATION = 200;
   var MAX_CUSTOM = 60;
@@ -341,7 +341,23 @@
     { id: "OK_Sign", he: "בסדר", en: "OK", meaningHe: "בסדר / אוקיי", meaningEn: "OK / fine", experimental: true,
       howHe: "אגודל ומורה נוגעים בעיגול, שאר האצבעות למעלה (ניסיוני)", howEn: "Thumb and index touching in a circle, other fingers up (experimental)" },
     { id: "Call_Me", he: "טלפון", en: "Phone", meaningHe: "טלפון / להתקשר", meaningEn: "Phone / call me", experimental: true,
-      howHe: "אגודל וזרת פרושים, שאר האצבעות סגורות (ניסיוני)", howEn: "Thumb and pinky out, other fingers closed (experimental)" }
+      howHe: "אגודל וזרת פרושים, שאר האצבעות סגורות (ניסיוני)", howEn: "Thumb and pinky out, other fingers closed (experimental)" },
+    { id: "Point_Left", he: "שמאלה", en: "Left", meaningHe: "שמאלה / שם", meaningEn: "Left / over there", experimental: true,
+      howHe: "רק האצבע המורה מצביעה שמאלה (ניסיוני)", howEn: "Only the index finger pointing left (experimental)" },
+    { id: "Point_Right", he: "ימינה", en: "Right", meaningHe: "ימינה / שם", meaningEn: "Right / over there", experimental: true,
+      howHe: "רק האצבע המורה מצביעה ימינה (ניסיוני)", howEn: "Only the index finger pointing right (experimental)" },
+    { id: "Point_Down", he: "למטה", en: "Down", meaningHe: "למטה / כאן", meaningEn: "Down / here", experimental: true,
+      howHe: "רק האצבע המורה מצביעה למטה (ניסיוני)", howEn: "Only the index finger pointing down (experimental)" },
+    { id: "Letter_L", he: "אות L", en: "Letter L", meaningHe: "צורת L", meaningEn: "L shape", experimental: true,
+      howHe: "אגודל ומורה פרושים בזווית, שאר האצבעות סגורות (ניסיוני)", howEn: "Thumb and index out at an angle, other fingers closed (experimental)" },
+    { id: "Rock_On", he: "רוק", en: "Rock on", meaningHe: "רוק / מגניב", meaningEn: "Rock on / cool", experimental: true,
+      howHe: "מורה וזרת למעלה, אגודל סגור (ניסיוני)", howEn: "Index and pinky up, thumb closed (experimental)" },
+    { id: "Letter_C", he: "אות C", en: "Letter C", meaningHe: "צורת C / כוס", meaningEn: "C shape / cup", experimental: true,
+      howHe: "האצבעות מעוגלות כמו C, כאילו מחזיקים כוס (ניסיוני)", howEn: "Fingers curved like a C, as if holding a cup (experimental)" },
+    { id: "Prayer", he: "בבקשה", en: "Please", meaningHe: "בבקשה / תפילה", meaningEn: "Please / prayer", experimental: true, twoHands: true,
+      howHe: "שתי כפות הידיים צמודות, אצבעות למעלה (ניסיוני)", howEn: "Both palms together, fingers up (experimental)" },
+    { id: "Heart_Hands", he: "לב", en: "Heart", meaningHe: "לב / אהבה", meaningEn: "Heart / love", experimental: true, twoHands: true,
+      howHe: "קצות המורות והאגודלים נוגעים ויוצרים לב (ניסיוני)", howEn: "Index tips and thumb tips touch making a heart (experimental)" }
   ];
   var GESTURE_SCORE_THRESHOLD = 0.55;
   var GESTURE_HOLD_MS = 600;
@@ -380,7 +396,15 @@
     var hold = typeof holdMs === "number" && holdMs >= 0 ? holdMs : GESTURE_HOLD_MS;
     var at = typeof now === "number" && isFinite(now) ? now : 0;
     if (!gestureId || typeof gestureId !== "string" || gestureId === "None") {
-      return { state: { candidate: null, since: 0, confirmedId: null }, confirmed: false };
+      /* Grace period: one dropped frame (hand briefly lost) must not
+         reset the hold, or real gestures never confirm. Only a loss
+         longer than 400ms resets. */
+      var lastSeen = typeof prev.lastSeen === "number" ? prev.lastSeen : 0;
+      if (prev.candidate && at - lastSeen <= 400) {
+        return { state: { candidate: prev.candidate, since: prev.since || at,
+          confirmedId: prev.confirmedId || null, lastSeen: lastSeen }, confirmed: false };
+      }
+      return { state: { candidate: null, since: 0, confirmedId: null, lastSeen: 0 }, confirmed: false };
     }
     var candidate = prev.candidate === gestureId ? gestureId : gestureId;
     var since = prev.candidate === gestureId && typeof prev.since === "number" ? prev.since : at;
@@ -391,7 +415,7 @@
       confirmedId = gestureId;
     }
     return {
-      state: { candidate: candidate, since: since, confirmedId: confirmedId },
+      state: { candidate: candidate, since: since, confirmedId: confirmedId, lastSeen: at },
       confirmed: confirmed
     };
   }
@@ -441,22 +465,129 @@
   function classifyHandshape(landmarks) {
     var f = fingerStates(landmarks);
     if (!f) return null;
-    /* OK: thumb tip touches index tip, other three fingers up. */
     var pinch = landmarkDist(landmarks[4], landmarks[8]);
     var handSize = landmarkDist(landmarks[0], landmarks[9]) || 1;
+    /* OK: thumb tip touches index tip, other three fingers up. */
     if (pinch < handSize * 0.35 && f.middle && f.ring && f.pinky) {
-      return { id: "OK_Sign", score: 0.8, experimental: true };
+      return { id: "OK_Sign", score: 0.72, experimental: true };
     }
     if (!f.thumb && f.index && f.middle && f.ring && !f.pinky) {
-      return { id: "Number_3", score: 0.8, experimental: true };
+      return { id: "Number_3", score: 0.72, experimental: true };
     }
     if (!f.thumb && f.index && f.middle && f.ring && f.pinky) {
-      return { id: "Number_4", score: 0.8, experimental: true };
+      return { id: "Number_4", score: 0.72, experimental: true };
     }
     if (f.thumb && !f.index && !f.middle && !f.ring && f.pinky) {
-      return { id: "Call_Me", score: 0.8, experimental: true };
+      return { id: "Call_Me", score: 0.72, experimental: true };
+    }
+    /* Rock on: index + pinky up, thumb closed (ILoveYou has thumb out). */
+    if (!f.thumb && f.index && !f.middle && !f.ring && f.pinky) {
+      return { id: "Rock_On", score: 0.72, experimental: true };
+    }
+    /* L shape: thumb + index out and far apart, rest closed. */
+    if (f.thumb && f.index && !f.middle && !f.ring && !f.pinky &&
+        pinch > handSize * 0.9) {
+      return { id: "Letter_L", score: 0.72, experimental: true };
+    }
+    /* Pointing sideways/down: only index extended, direction from
+       wrist to index tip. Pointing up is the canned model. */
+    if (!f.thumb && f.index && !f.middle && !f.ring && !f.pinky) {
+      var dx = landmarks[8].x - landmarks[0].x;
+      var dy = landmarks[8].y - landmarks[0].y;
+      if (dy > Math.abs(dx) * 1.4) return { id: "Point_Down", score: 0.72, experimental: true };
+      if (Math.abs(dx) > Math.abs(dy) * 1.4) {
+        return { id: dx < 0 ? "Point_Left" : "Point_Right", score: 0.72, experimental: true };
+      }
+      return null;
+    }
+    /* C shape: every finger half-curved (tip neither clearly extended
+       nor folded to the palm) and thumb-index gap open like a cup. */
+    var curlPairs = [[8,6],[12,10],[16,14],[20,18]];
+    var halfCurved = curlPairs.every(function (pr) {
+      var ratio = landmarkDist(landmarks[pr[0]], landmarks[0]) /
+        Math.max(0.001, landmarkDist(landmarks[pr[1]], landmarks[0]));
+      return ratio > 0.82 && ratio < 1.14;
+    });
+    if (halfCurved && pinch > handSize * 0.55 && pinch < handSize * 1.7) {
+      return { id: "Letter_C", score: 0.68, experimental: true };
     }
     return null;
+  }
+
+  /* Two-hand static handshapes: prayer palms and heart hands. */
+  function classifyTwoHandStatic(hands) {
+    if (!Array.isArray(hands) || hands.length < 2) return null;
+    var a = hands[0], b = hands[1];
+    if (!Array.isArray(a) || a.length < 21 || !Array.isArray(b) || b.length < 21) return null;
+    function centre(lm) { return { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 }; }
+    var ca = centre(a), cb = centre(b);
+    var d = landmarkDist(ca, cb);
+    var fa = fingerStates(a), fb = fingerStates(b);
+    var openA = fa ? [fa.index, fa.middle, fa.ring, fa.pinky].filter(Boolean).length : 0;
+    var openB = fb ? [fb.index, fb.middle, fb.ring, fb.pinky].filter(Boolean).length : 0;
+    /* Heart: index tips touch and thumb tips touch, hands apart. */
+    if (d > 0.1 && d < 0.42 &&
+        landmarkDist(a[8], b[8]) < 0.09 && landmarkDist(a[4], b[4]) < 0.09) {
+      return { id: "Heart_Hands", score: 0.72, experimental: true };
+    }
+    /* Prayer: palms together (centres close), fingers up, hands open. */
+    var tipsUp = a[12].y < a[0].y - 0.08 && b[12].y < b[0].y - 0.08;
+    if (d <= 0.17 && openA >= 3 && openB >= 3 && tipsUp) {
+      return { id: "Prayer", score: 0.72, experimental: true };
+    }
+    return null;
+  }
+
+  /* Framing feedback from landmarks + sampled frame brightness
+     (0..1, or null when unknown). Returns a stable key the UI maps
+     to Hebrew/English text, so failures are explained, not silent. */
+  function framingFeedback(hands, brightness) {
+    var list = (Array.isArray(hands) ? hands : []).filter(function (h) {
+      return Array.isArray(h) && h.length >= 21;
+    });
+    if (typeof brightness === "number" && isFinite(brightness) && brightness < 0.16) return "dark";
+    if (!list.length) return "no-hands";
+    var sizes = list.map(function (lm) { return landmarkDist(lm[0], lm[9]); });
+    var maxSize = Math.max.apply(null, sizes);
+    if (maxSize > 0.3) return "too-close";
+    var edge = list.some(function (lm) {
+      return lm.some(function (pt) {
+        return pt && (pt.x < 0.02 || pt.x > 0.98 || pt.y < 0.02 || pt.y > 0.98);
+      });
+    });
+    if (edge) return "edge";
+    if (maxSize < 0.065) return "too-far";
+    return "good";
+  }
+
+  /* Keep hand identity stable between frames: MediaPipe order can
+     swap, which used to corrupt motion trajectories. Match each new
+     hand to the nearest previous slot centre. */
+  function assignHandSlots(prevCentres, hands) {
+    var list = (Array.isArray(hands) ? hands : []).filter(function (h) {
+      return Array.isArray(h) && h.length >= 21;
+    }).slice(0, 2);
+    if (list.length < 2 || !Array.isArray(prevCentres) || prevCentres.length < 2 ||
+        !prevCentres[0] || !prevCentres[1]) return list;
+    function centre(lm) { return { x: (lm[0].x + lm[9].x) / 2, y: (lm[0].y + lm[9].y) / 2 }; }
+    var c0 = centre(list[0]), c1 = centre(list[1]);
+    var straight = landmarkDist(c0, prevCentres[0]) + landmarkDist(c1, prevCentres[1]);
+    var swapped = landmarkDist(c1, prevCentres[0]) + landmarkDist(c0, prevCentres[1]);
+    return swapped < straight ? [list[1], list[0]] : list;
+  }
+
+  /* Exponential landmark smoothing: kills jitter without lagging
+     real movement much (alpha = weight of the new frame). */
+  function smoothHandLandmarks(prev, curr, alpha) {
+    if (!Array.isArray(curr)) return curr;
+    if (!Array.isArray(prev) || prev.length !== curr.length) return curr;
+    var a = typeof alpha === "number" && alpha > 0 && alpha <= 1 ? alpha : 0.6;
+    return curr.map(function (pt, i) {
+      var p = prev[i];
+      if (!p || !pt || !isFinite(p.x) || !isFinite(pt.x)) return pt;
+      return { x: p.x + (pt.x - p.x) * a, y: p.y + (pt.y - p.y) * a,
+               z: isFinite(pt.z) ? pt.z : 0 };
+    });
   }
 
   function gestureConfidencePercent(score) {
@@ -502,7 +633,23 @@
     { id: "Motion_Small", he: "קטן", en: "Small", meaningHe: "קטן", meaningEn: "Small", dynamic: true, twoHands: true,
       howHe: "הידיים מתקרבות זו לזו, קרוב", howEn: "Hands move close together" },
     { id: "Motion_Circle", he: "סיבוב", en: "Circle", meaningHe: "סיבוב / עוד פעם", meaningEn: "Circle / again", dynamic: true, twoHands: true,
-      howHe: "הידיים מסתובבות זו סביב זו", howEn: "Hands circle around each other" }
+      howHe: "הידיים מסתובבות זו סביב זו", howEn: "Hands circle around each other" },
+    { id: "Motion_ThankYou", he: "תודה", en: "Thank you", meaningHe: "תודה", meaningEn: "Thank you", dynamic: true, twoHands: false,
+      howHe: "יד פתוחה מהסנטר קדימה ולמטה, כמו שולחים נשיקה", howEn: "Open hand from the chin forward and down" },
+    { id: "Motion_Eat", he: "לאכול", en: "Eat", meaningHe: "לאכול / רעב", meaningEn: "Eat / hungry", dynamic: true, twoHands: false,
+      howHe: "קצות האצבעות צמודות ונוגעות בפה שוב ושוב", howEn: "Fingertips together tapping the mouth repeatedly" },
+    { id: "Motion_Drink", he: "לשתות", en: "Drink", meaningHe: "לשתות / צמא", meaningEn: "Drink / thirsty", dynamic: true, twoHands: false,
+      howHe: "אגרוף עם אגודל למעלה מתרומם לפה ומטה כמו כוס", howEn: "Fist with thumb up lifts to the mouth and tilts like a cup" },
+    { id: "Motion_Sleep", he: "לישון", en: "Sleep", meaningHe: "לישון / עייף", meaningEn: "Sleep / tired", dynamic: true, twoHands: true,
+      howHe: "כפות הידיים צמודות ועוברות לצד הראש", howEn: "Palms together moving to the side of the head" },
+    { id: "Motion_Book", he: "ספר", en: "Book", meaningHe: "ספר / לקרוא", meaningEn: "Book / read", dynamic: true, twoHands: true,
+      howHe: "הידיים צמודות ונפתחות כמו ספר", howEn: "Hands together then open like a book" },
+    { id: "Motion_Help", he: "לעזור", en: "Help", meaningHe: "לעזור / עזרה", meaningEn: "Help", dynamic: true, twoHands: true,
+      howHe: "אגרוף על כף היד השנייה, ושתי הידיים עולות יחד", howEn: "Fist resting on the other palm, both hands rise together" },
+    { id: "Motion_Please", he: "בבקשה", en: "Please", meaningHe: "בבקשה", meaningEn: "Please", dynamic: true, twoHands: false,
+      howHe: "יד פתוחה מסתובבת בעיגול על החזה", howEn: "Open hand circling on the chest" },
+    { id: "Motion_Go", he: "לך", en: "Go", meaningHe: "לך / ללכת", meaningEn: "Go / go away", dynamic: true, twoHands: false,
+      howHe: "יד אחת פתוחה דוחפת קדימה, הרחק מהגוף", howEn: "One open hand pushes forward, away from the body" }
   ];
   var BUILTIN_GESTURE_COUNT = GESTURES.length + DYNAMIC_GESTURES.length;
 
@@ -530,12 +677,15 @@
         var cx = (wrist.x + mid.x) / 2, cy = (wrist.y + mid.y) / 2;
         var f = fingerStates(lm);
         var fingers = f ? [f.thumb, f.index, f.middle, f.ring, f.pinky].filter(Boolean).length : 0;
+        var size = Math.max(0.01, landmarkDist(wrist, mid));
         out.push({
           x: mirrored ? 1 - cx : cx,
           y: cy,
           open: fingers >= 3,
           fingers: fingers,
-          size: Math.max(0.01, landmarkDist(wrist, mid))
+          thumb: !!(f && f.thumb),
+          pinch: landmarkDist(lm[4], lm[8]) / size,
+          size: size
         });
       });
     }
@@ -612,7 +762,7 @@
   /* Detect a dynamic motion gesture from a trajectory window.
      Returns {id, score, hands} or null. All thresholds are in frame
      units (0..1 across the image), so they scale with distance. */
-  function detectMotionGesture(frames) {
+  function detectMotionGestureWindow(frames) {
     var list = motionSeries(frames);
     if (list.length < 7) return null;
     var span = list[list.length - 1].t - list[0].t;
@@ -661,7 +811,7 @@
       return f.hands[0].open && f.hands[1].open;
     }).length / two.length : 0;
 
-    if (twoFrac >= 0.7 && d && spread && midX && meanY) {
+    if (twoFrac >= 0.6 && d && spread && midX && meanY) {
       /* Clap: hands repeatedly meet (d small) and part (d large). */
       var approaches = 0, wasApart = false;
       dSeries.forEach(function (v) {
@@ -747,9 +897,127 @@
         !(twoFrac >= 0.7 && bothOpenFrac >= 0.55 && size.tail / size.head >= 1.32)) {
       add("Motion_Come", 0.66 + Math.min(0.2, (size.max / size.min - 1.42) * 0.4), twoFrac >= 0.7 ? 2 : 1);
     }
+    /* ---- v2.1 motion signs ---- */
+    function slotPath(slot) {
+      return list.filter(function (f) { return f.hands[slot]; })
+        .map(function (f) { return f.hands[slot]; });
+    }
+    [0, 1].forEach(function (slot) {
+      if (slotFrac[slot] < 0.6) return;
+      var path = slotPath(slot);
+      var ys2 = seriesStats(smoothSeries(path.map(function (h) { return h.y; })));
+      var xs2 = seriesStats(smoothSeries(path.map(function (h) { return h.x; })));
+      var sz2 = seriesStats(smoothSeries(path.map(function (h) { return h.size; })));
+      var pinchFrac = path.filter(function (h) {
+        return typeof h.pinch === "number" && h.pinch < 0.55;
+      }).length / path.length;
+      var fistFrac = path.filter(function (h) { return !h.open; }).length / path.length;
+      if (!ys2 || !xs2 || !sz2) return;
+      /* Thank you: open hand starts high (chin), moves down + grows
+         (toward camera), once, mostly vertical. */
+      if (slotOpenFrac[slot] >= 0.5 && ys2.head <= 0.48 && ys2.tail - ys2.head >= 0.16 &&
+          sz2.tail >= sz2.head * 1.12 && xs2.range <= 0.22 &&
+          countReversals(smoothSeries(path.map(function (h) { return h.y; })), 0.05) <= 1) {
+        add("Motion_ThankYou", 0.7 + Math.min(0.18, (ys2.tail - ys2.head - 0.16) * 0.7), 1);
+      }
+      /* Eat: pinched fingertips bobbing near mouth height. */
+      if (pinchFrac >= 0.5 && ys2.mean >= 0.18 && ys2.mean <= 0.55 &&
+          ys2.range >= 0.07 && ys2.range <= 0.3 &&
+          countReversals(smoothSeries(path.map(function (h) { return h.y; })), 0.03) >= 2 &&
+          xs2.range <= 0.18) {
+        add("Motion_Eat", 0.68 + Math.min(0.18, ys2.range * 0.5), 1);
+      }
+      /* Drink: closed hand (cup) rises to mouth height and tilts back
+         down, thumb out. */
+      var thumbFrac = path.filter(function (h) { return h.thumb; }).length / path.length;
+      if (fistFrac >= 0.5 && thumbFrac >= 0.4 && ys2.min <= 0.45 &&
+          ys2.head - ys2.min >= 0.12 && ys2.tail - ys2.min >= 0.08 &&
+          xs2.range <= 0.2) {
+        add("Motion_Drink", 0.68 + Math.min(0.18, (ys2.head - ys2.min) * 0.6), 1);
+      }
+      /* Please: open hand circling on the chest (path angle turns). */
+      if (slotOpenFrac[slot] >= 0.5 && ys2.mean >= 0.35 && ys2.mean <= 0.75 &&
+          xs2.range >= 0.1 && xs2.range <= 0.34 && ys2.range >= 0.08 && ys2.range <= 0.3) {
+        var cxm = xs2.mean, cym = ys2.mean, angTot = 0, prevAng = null;
+        path.forEach(function (h) {
+          var ang = Math.atan2(h.y - cym, h.x - cxm);
+          if (prevAng !== null) {
+            var diff = ang - prevAng;
+            while (diff > Math.PI) diff -= 2 * Math.PI;
+            while (diff < -Math.PI) diff += 2 * Math.PI;
+            if (Math.abs(diff) < 1.2) angTot += diff;
+          }
+          prevAng = ang;
+        });
+        if (Math.abs(angTot) >= 3.6) {
+          add("Motion_Please", 0.68 + Math.min(0.18, (Math.abs(angTot) - 3.6) * 0.05), 1);
+        }
+      }
+      /* Go: one open hand pushes toward camera (grows a lot), other
+         hand absent or quiet; two open palms growing is stop-push. */
+      if (slotOpenFrac[slot] >= 0.55 && sz2.head > 0 && sz2.tail / sz2.head >= 1.45 &&
+          ys2.range <= 0.3 && !(twoFrac >= 0.6 && bothOpenFrac >= 0.5)) {
+        add("Motion_Go", 0.68 + Math.min(0.18, (sz2.tail / sz2.head - 1.45) * 0.4), 1);
+      }
+    });
+    if (twoFrac >= 0.6 && d && spread && midX && meanY) {
+      /* Sleep: palms together travel to the side of the head, high. */
+      if (d.tail <= 0.2 && Math.abs(midX.tail - 0.5) >= 0.16 &&
+          Math.abs(midX.tail - midX.head) >= 0.14 && meanY.tail <= 0.45) {
+        add("Motion_Sleep", 0.7 + Math.min(0.18, Math.abs(midX.tail - midX.head) * 0.6), 2);
+      }
+      /* Book: hands start together low, open apart like a book,
+         staying at reading height (not rising like hands-up). */
+      if (spread.head <= 0.2 && spread.tail >= 0.36 &&
+          spread.tail - spread.head >= 0.2 && meanY.mean >= 0.42 &&
+          Math.abs(meanY.tail - meanY.head) <= 0.16 && approaches < 2) {
+        add("Motion_Book", 0.7 + Math.min(0.18, (spread.tail - spread.head - 0.2) * 0.6), 2);
+      }
+      /* Help: hands stay together (fist on palm) and rise together. */
+      if (d.mean <= 0.24 && d.range <= 0.16 &&
+          meanY.head - meanY.tail >= 0.18 && meanY.head >= 0.5) {
+        add("Motion_Help", 0.7 + Math.min(0.18, (meanY.head - meanY.tail - 0.18) * 0.7), 2);
+      }
+    }
     if (!candidates.length) return null;
     candidates.sort(function (a, b) { return b.score - a.score; });
     return candidates[0];
+  }
+
+  /* Public detector: tries the full window AND shorter suffix
+     windows, because a pause before/after the sign used to dilute
+     the head/tail statistics and the gesture "did not work".
+     Sensitivity "high" scales trajectories up so smaller movements
+     still cross the amplitude thresholds. */
+  function detectMotionGesture(frames, options) {
+    var list = motionSeries(frames);
+    if (list.length < 7) return null;
+    var sensitive = options && options.sensitivity === "high";
+    function scaled(framesIn) {
+      if (!sensitive) return framesIn;
+      var k = 1.3;
+      return framesIn.map(function (f) {
+        return { t: f.t, hands: f.hands.map(function (h) {
+          var copy = {};
+          for (var key in h) copy[key] = h[key];
+          copy.x = 0.5 + (h.x - 0.5) * k;
+          copy.y = 0.5 + (h.y - 0.5) * k;
+          copy.size = h.size * k;
+          return copy;
+        }) };
+      });
+    }
+    var end = list[list.length - 1].t;
+    var windows = [list,
+      list.filter(function (f) { return f.t >= end - 1700; }),
+      list.filter(function (f) { return f.t >= end - 1200; })];
+    var best = null;
+    windows.forEach(function (w) {
+      if (w.length < 7) return;
+      var r = detectMotionGestureWindow(scaled(w));
+      if (r && (!best || r.score > best.score)) best = r;
+    });
+    return best;
   }
 
   /* Motion confirm guard: a detected motion gesture confirms once,
@@ -776,7 +1044,7 @@
     var o = input && typeof input === "object" ? input : {};
     if (o.trainedAccepted) return "trained";
     if (o.dynamic) return "dynamic";
-    if (o.staticGesture && !o.moving) return "static";
+    if (o.staticGesture && (!o.moving || (typeof o.staticScore === "number" && o.staticScore >= 0.82))) return "static";
     if (o.trainedUnsure) return "unsure";
     if (o.staticGesture && o.moving) return "moving";
     return null;
@@ -784,7 +1052,7 @@
 
   /* Teach capture: longer window for motion signs, and two-hand signs
      must actually show two hands for most of the capture. */
-  var TEACH_CAPTURE_CHOICES = [2200, 3500];
+  var TEACH_CAPTURE_CHOICES = [2200, 3500, 4500];
   function teachCaptureMs(choice) {
     var n = typeof choice === "number" ? choice : parseInt(choice, 10);
     return TEACH_CAPTURE_CHOICES.indexOf(n) >= 0 ? n : 2200;
@@ -1454,6 +1722,10 @@
     teachQualityOk: teachQualityOk,
     fingerStates: fingerStates,
     classifyHandshape: classifyHandshape,
+    classifyTwoHandStatic: classifyTwoHandStatic,
+    framingFeedback: framingFeedback,
+    assignHandSlots: assignHandSlots,
+    smoothHandLandmarks: smoothHandLandmarks,
     TEACH_FRAME_COUNT: TEACH_FRAME_COUNT,
     TEACH_VECTOR_SIZE: TEACH_VECTOR_SIZE,
     TEACH_MATCH_THRESHOLD: TEACH_MATCH_THRESHOLD,

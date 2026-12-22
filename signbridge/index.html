@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<!-- signbridge-v2.0.0 -->
+<!-- signbridge-v2.1.0 -->
 <header class="topbar">
   <div class="brand">
     <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 34 Q24 6 44 34" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M12 34 V24 M24 34 V17 M36 34 V24" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><path d="M4 40 H44" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -144,6 +144,7 @@
       <div id="camMotionBadge" class="cam-motion-badge" hidden data-i18n="motionDetected">זוהתה תנועה</div>
       <div id="handCountBadge" class="hand-count-badge" hidden></div>
       <div id="motionLiveBadge" class="motion-live-badge" hidden></div>
+      <div id="framingBadge" class="framing-badge" hidden></div>
       <canvas id="gestureCanvas" class="gesture-canvas" hidden aria-hidden="true"></canvas>
       <div id="gestureBanner" class="gesture-banner" hidden aria-live="polite">
         <span id="gestureBannerWord"></span>
@@ -175,7 +176,7 @@
 
     <div class="card gesture-card" id="gestureCard">
       <h2 data-i18n="gestureTitle">זיהוי סימנים</h2>
-      <p class="muted" data-i18n="gestureIntro">המצלמה עוקבת אחרי שתי הידיים בתנועה ומזהה 23 מחוות מובנות: 11 קבועות ועוד 12 בתנועה עם שתי ידיים, ועוד כל סימן שתלמדו אותה למטה. המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.</p>
+      <p class="muted" data-i18n="gestureIntro">המצלמה עוקבת אחרי שתי הידיים בתנועה ומזהה 39 מחוות מובנות: 19 קבועות ועוד 20 בתנועה, ועוד כל סימן שתלמדו אותה למטה. המילה תופיע בגדול, תיאמר בקול ותיכנס לשיחה.</p>
       <label class="flash-toggle"><input type="checkbox" id="gestureMute"> <span data-i18n="gestureMute">בלי קול (רק להציג)</span></label>
       <div id="gestureResult" class="gesture-result" aria-live="polite">
         <div id="gestureWord" class="gesture-word"></div>
@@ -186,8 +187,17 @@
       </div>
       <p id="gestureStatus" class="status" role="status"></p>
       <button id="gestureRetry" class="btn big" type="button" hidden data-i18n="tryAgain">נסו שוב</button>
-      <details class="fold"><summary data-i18n="gestureGuideTitle">נסו את 23 המחוות</summary><div id="gestureGuide" class="gesture-guide"></div></details>
-      <p class="muted gesture-honest" data-i18n="gestureHonest">המצלמה מכירה 23 מחוות מובנות (11 קבועות ו-12 בתנועה) ועוד כל אחד מ-962 הסימנים שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן. הווידאו והדוגמאות נשארים במכשיר.</p>
+      <details class="fold"><summary data-i18n="sensitivityTitle">רגישות זיהוי</summary>
+      <label class="field"><span data-i18n="sensitivityTitle">רגישות זיהוי</span>
+        <select id="gestureSensitivity">
+          <option value="normal" data-i18n="sensitivityNormal">רגיל</option>
+          <option value="high" data-i18n="sensitivityHigh">רגיש (תנועות קטנות)</option>
+        </select></label>
+      <label class="flash-toggle"><input type="checkbox" id="gestureTestMode"> <span data-i18n="testModeTitle">מצב בדיקה — ציונים חיים</span></label>
+      <p class="muted" data-i18n="testModeHint">הפעילו וסמנו: תראו מה המצלמה רואה ולמה סימן לא נתפס. צלמו מסך אם משהו לא עובד.</p>
+      <div id="gestureTestPanel" class="gesture-test-panel" hidden></div></details>
+      <details class="fold"><summary data-i18n="gestureGuideTitle">נסו את 39 המחוות</summary><div id="gestureGuide" class="gesture-guide"></div></details>
+      <p class="muted gesture-honest" data-i18n="gestureHonest">המצלמה מכירה 39 מחוות מובנות (19 קבועות ו-20 בתנועה) ועוד כל אחד מ-962 הסימנים שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן. הווידאו והדוגמאות נשארים במכשיר.</p>
     </div>
 
     <details class="card teach-card fold" id="teachCard"><summary data-i18n="teachTitle">למדו את המצלמה</summary>
@@ -210,6 +220,7 @@
           <select id="teachDuration">
             <option value="2200">רגיל (2.2 שניות)</option>
             <option value="3500">סימן בתנועה (3.5 שניות)</option>
+            <option value="4500">סימן ארוך (4.5 שניות)</option>
           </select>
         </label>
         <div class="row">
@@ -222,7 +233,7 @@
       <h3 class="gesture-guide-title" data-i18n="teachTrainedTitle">סימנים שהמצלמה מכירה</h3>
       <div id="teachTrained" class="teach-trained"></div>
       <button id="teachClearAll" class="btn danger" type="button" hidden data-i18n="teachClearAll">מחקו את כל הדוגמאות</button>
-      <p class="muted gesture-honest" data-i18n="teachHonest">המצלמה מכירה 23 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.</p></details>
+      <p class="muted gesture-honest" data-i18n="teachHonest">המצלמה מכירה 39 מחוות מובנות ועוד כל סימן שתלמדו אותה. זיהוי אוטומטי של כל שפת הסימנים הישראלית עדיין צריך מודל מאומן.</p></details>
 
     <div class="card" id="photoCard" hidden>
       <h2 data-i18n="yourPhoto">התמונה שלכם</h2>
@@ -305,7 +316,7 @@
       <div id="practiceBox"></div>
     </details>
     <details class="card fold honest"><summary data-i18n="honestTitle">בכנות, מה האפליקציה עושה</summary>
-      <p data-i18n="honestBody">זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 23 מחוות מובנות במכשיר עצמו, קבועות ובתנועה עם שתי ידיים, ועוד כל סימן שמלמדים אותה; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.</p></details>
+      <p data-i18n="honestBody">זו גשר של טקסט, קול וכתוביות, עם מצלמה לצילום והקלטת סימנים, וסימנים אמיתיים בשפת הסימנים הישראלית ממאגר ISL-LEX של אוניברסיטת חיפה, עם קישור לסרטון של כל סימן. המצלמה מזהה 39 מחוות מובנות במכשיר עצמו, קבועות ובתנועה, ועוד כל סימן שמלמדים אותה; משפטים מלאים בשפת הסימנים הישראלית עדיין צריכים מודל מאומן בשס״י. לא המצאנו סימנים או איורים.</p></details>
     <details class="card fold"><summary data-i18n="commonPhrases">משפטים נפוצים</summary>
       <input id="learnSearch" type="search" data-i18n-ph="searchPhrases" placeholder="חפשו משפט...">
       <div id="learnList"></div>

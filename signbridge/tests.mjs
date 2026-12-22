@@ -77,7 +77,7 @@ eq("speech lang en", CORE.speechLangFor("en"), "en-US");
 eq("speech lang ar", CORE.speechLangFor("ar"), "ar-SA");
 
 // camera logic (v1.1)
-eq("version marker", CORE.VERSION, "signbridge-v2.0.0");
+eq("version marker", CORE.VERSION, "signbridge-v2.1.0");
 eq("clip cap is 10s", CORE.MAX_CLIP_SECONDS, 10);
 eq("clampClipSeconds caps high", CORE.clampClipSeconds(60), 10);
 eq("clampClipSeconds floors low", CORE.clampClipSeconds(0), 1);
@@ -185,8 +185,8 @@ eq("practice junk sanitised", CORE.sanitizePractice({ score: -5, streak: "x" }),
 
 
 // gesture recognition logic (v1.3)
-eq("11 gestures", CORE.GESTURES.length, 11);
-check("experimental gestures labelled", CORE.GESTURES.filter(g => g.experimental).length === 4);
+eq("19 gestures", CORE.GESTURES.length, 19);
+check("experimental gestures labelled", CORE.GESTURES.filter(g => g.experimental).length === 12);
 check("gesture ids include the MediaPipe canned set",
   ["Closed_Fist","Open_Palm","Pointing_Up","Thumb_Down","Thumb_Up","Victory","ILoveYou"]
     .every(id => CORE.gestureInfo(id)));
@@ -217,11 +217,15 @@ step = CORE.nextGestureState(gs, "Open_Palm", 5100); gs = step.state;
 check("switch: not confirmed instantly", !step.confirmed);
 step = CORE.nextGestureState(gs, "Open_Palm", 5700); gs = step.state;
 check("switch: confirmed after hold", step.confirmed);
-// losing the hand resets, same gesture can confirm again
+// brief dropout keeps the hold (grace), long loss resets
 step = CORE.nextGestureState(gs, null, 5800); gs = step.state;
-check("hand lost resets candidate", gs.candidate === null && gs.confirmedId === null);
+check("brief dropout keeps candidate", gs.candidate === "Open_Palm");
 step = CORE.nextGestureState(gs, "Open_Palm", 5900); gs = step.state;
-step = CORE.nextGestureState(gs, "Open_Palm", 6500); gs = step.state;
+check("hold survives dropout, no double confirm", !step.confirmed);
+step = CORE.nextGestureState(gs, null, 7000); gs = step.state;
+check("long hand loss resets candidate", gs.candidate === null && gs.confirmedId === null);
+step = CORE.nextGestureState(gs, "Open_Palm", 7100); gs = step.state;
+step = CORE.nextGestureState(gs, "Open_Palm", 7700); gs = step.state;
 check("same gesture confirms again after reset", step.confirmed);
 check("unknown gesture never confirms", !CORE.nextGestureState(gs, "None", 99999).confirmed);
 // conversation dedupe
@@ -332,7 +336,7 @@ eq("step forward", CORE.avatarStep(0, 1, 3), 1);
 eq("step clamps end", CORE.avatarStep(2, 1, 3), 2);
 eq("step clamps start", CORE.avatarStep(0, -1, 3), 0);
 eq("step empty", CORE.avatarStep(0, 1, 0), -1);
-eq("version is v2.0.0", CORE.VERSION, "signbridge-v2.0.0");
+eq("version is v2.0.0", CORE.VERSION, "signbridge-v2.1.0");
 
 // v1.6: library tab, robot avatar, modern black design (static checks)
 const indexHtml = readFileSync(new URL("./index.html", import.meta.url), "utf8");
@@ -462,19 +466,19 @@ check("hand count badge exists", indexHtml.includes('id="handCountBadge"'));
 check("teach templates stored in IndexedDB", appJs.includes("indexedDB.open") && appJs.includes("signbridge-teach"));
 check("library card can teach sign", appJs.includes("data-teach-sign"));
 check("both hands drawn", appJs.includes("list.slice(0, 2).forEach"));
-check("version v2 in index (a)", indexHtml.includes("signbridge-v2.0.0"));
+check("version v2 in index (a)", indexHtml.includes("signbridge-v2.1.0"));
 
 
 // dynamic two-hand motion gestures (v1.8): trajectory detectors with
 // synthetic landmark-path fixtures, positives and near-miss negatives.
-eq("12 dynamic gestures", CORE.DYNAMIC_GESTURES.length, 12);
-eq("23 built-in gestures total", CORE.BUILTIN_GESTURE_COUNT, 23);
+eq("20 dynamic gestures", CORE.DYNAMIC_GESTURES.length, 20);
+eq("39 built-in gestures total", CORE.BUILTIN_GESTURE_COUNT, 39);
 check("dynamic gestures labelled", CORE.DYNAMIC_GESTURES.every(g =>
   g.dynamic && g.he && g.en && g.meaningHe && g.meaningEn && g.howHe && g.howEn));
 check("most dynamic gestures need two hands",
   CORE.DYNAMIC_GESTURES.filter(g => g.twoHands).length >= 10);
 check("dynamic ids unique and distinct from static",
-  new Set([...CORE.GESTURES, ...CORE.DYNAMIC_GESTURES].map(g => g.id)).size === 23);
+  new Set([...CORE.GESTURES, ...CORE.DYNAMIC_GESTURES].map(g => g.id)).size === 39);
 eq("gestureInfo resolves dynamic", CORE.gestureInfo("Motion_Clap").he, "מחיאת כפיים");
 eq("dynamicGestureInfo rejects static", CORE.dynamicGestureInfo("Thumb_Up"), null);
 
@@ -616,10 +620,10 @@ check("teach duration selector exists", indexHtml.includes('id="teachDuration"')
   indexHtml.includes('value="3500"'));
 check("dynamic guide group wired", appJs.includes("dynamicGuideTitle") &&
   appJs.includes("CORE.DYNAMIC_GESTURES"));
-check("motion detector wired in loop", appJs.includes("CORE.detectMotionGesture(g.motionBuffer)"));
+check("motion detector wired in loop", appJs.includes("CORE.detectMotionGesture(g.motionBuffer, { sensitivity: g.sensitivity })"));
 check("priority wired in loop", appJs.includes("CORE.recognitionPriority"));
-check("version v2 in index (b)", indexHtml.includes("signbridge-v2.0.0"));
-check("23 gestures in copy", appJs.includes("23 מחוות") && appJs.includes("23 built-in"));
+check("version v2 in index (b)", indexHtml.includes("signbridge-v2.1.0"));
+check("39 gestures in copy", appJs.includes("39 מחוות") && appJs.includes("39 built-in"));
 
 
 /* v2 simplification + new features */
@@ -632,5 +636,114 @@ check("export text", CORE.conversationExportText([{side:"deaf",text:"שלום"},
 eq("sound rms silence", CORE.soundRms(new Float32Array([0,0,0])), 0);
 check("loud detection", CORE.isLoudSound(0.3) && !CORE.isLoudSound(0.05));
 check("secondary folds exist", (indexHtml.match(/<details/g)||[]).length>=8);
+
+/* v2.1 camera: more signs, framing, sensitivity, fixes */
+const shiftHand = (lm, dx, dy) => lm.map(pt => ({ x: pt.x + dx, y: pt.y + dy }));
+const pointHand = (tipX, tipY) => {
+  const lm = handFixture({ index: 1, middle: 0, ring: 0, pinky: 0 }, false);
+  lm[6] = { x: 0.5 + (tipX - 0.5) * 0.45, y: 0.9 + (tipY - 0.9) * 0.45 };
+  lm[8] = { x: tipX, y: tipY };
+  return lm;
+};
+eq("point left", CORE.classifyHandshape(pointHand(0.05, 0.78)).id, "Point_Left");
+eq("point right", CORE.classifyHandshape(pointHand(0.95, 0.78)).id, "Point_Right");
+eq("point down", CORE.classifyHandshape(pointHand(0.5, 1.25)).id, "Point_Down");
+eq("letter L", CORE.classifyHandshape(handFixture({ index: 1, middle: 0, ring: 0, pinky: 0 }, true)).id, "Letter_L");
+eq("rock on", CORE.classifyHandshape(handFixture({ index: 1, middle: 0, ring: 0, pinky: 1 }, false)).id, "Rock_On");
+const cHand = handFixture({ index: 0, middle: 0, ring: 0, pinky: 0 }, true);
+[8, 12, 16, 20].forEach(i => { cHand[i] = { x: cHand[i].x, y: 0.46 }; });
+cHand[4] = { x: 0.18, y: 0.52 };
+eq("letter C cup", CORE.classifyHandshape(cHand).id, "Letter_C");
+const openHand = () => handFixture({ index: 1, middle: 1, ring: 1, pinky: 1 }, true);
+eq("prayer two hands", CORE.classifyTwoHandStatic(
+  [shiftHand(openHand(), -0.04, 0), shiftHand(openHand(), 0.04, 0)]).id, "Prayer");
+const heartA = openHand(), heartB = openHand();
+heartA[8] = { x: 0.62, y: 0.3 }; heartB[8] = { x: 0.4, y: 0.3 };
+heartA[4] = { x: 0.62, y: 0.55 }; heartB[4] = { x: 0.4, y: 0.55 };
+eq("heart hands", CORE.classifyTwoHandStatic(
+  [shiftHand(heartA, -0.12, 0), shiftHand(heartB, 0.12, 0)]).id, "Heart_Hands");
+eq("two-hand static junk", CORE.classifyTwoHandStatic([openHand()]), null);
+eq("two-hand far apart is null", CORE.classifyTwoHandStatic(
+  [shiftHand(openHand(), -0.3, 0), shiftHand(openHand(), 0.3, 0)]), null);
+
+// framing feedback
+eq("framing dark", CORE.framingFeedback([openHand()], 0.05), "dark");
+eq("framing no hands", CORE.framingFeedback([], 0.6), "no-hands");
+eq("framing good", CORE.framingFeedback([shiftHand(openHand(), 0, -0.1)], 0.6), "good");
+eq("framing edge", CORE.framingFeedback([shiftHand(openHand(), -0.45, 0)], 0.6), "edge");
+const tinyHand = openHand().map(pt => ({ x: 0.5 + (pt.x - 0.5) * 0.15, y: 0.5 + (pt.y - 0.5) * 0.15 }));
+eq("framing too far", CORE.framingFeedback([tinyHand], 0.6), "too-far");
+const hugeHand = openHand().map(pt => ({ x: 0.5 + (pt.x - 0.5) * 1.6, y: 0.5 + (pt.y - 0.5) * 1.6 }));
+eq("framing too close", CORE.framingFeedback([hugeHand], 0.6), "too-close");
+
+// hand slot stability + smoothing
+const slotPrev = [{ x: 0.3, y: 0.5 }, { x: 0.7, y: 0.5 }];
+const swapped = CORE.assignHandSlots(slotPrev,
+  [shiftHand(lmHand(0.68, 0.6), 0, 0), shiftHand(lmHand(0.28, 0.6), 0, 0)]);
+check("hand slots un-swap", swapped[0][0].x < swapped[1][0].x);
+const smoothed = CORE.smoothHandLandmarks([{ x: 0, y: 0 }], [{ x: 1, y: 1 }], 0.5);
+eq("landmark smoothing midpoint", [smoothed[0].x, smoothed[0].y], [0.5, 0.5]);
+
+// new motion signs
+const mHand2 = (x, y, open = true, size = 0.12, extra = {}) =>
+  Object.assign({ x, y, open, size, fingers: open ? 5 : 1, pinch: 1.2, thumb: false }, extra);
+eq("thank you detected", dynId(mSeq(16, t =>
+  [mHand2(0.5, 0.35 + 0.27 * t, true, 0.1 + 0.045 * t)])), "Motion_ThankYou");
+eq("thank you closed fist is not thank-you", dynId(mSeq(16, t =>
+  [mHand2(0.5, 0.35 + 0.27 * t, false, 0.1 + 0.045 * t)])), null);
+eq("eat detected", dynId(mSeq(21, t =>
+  [mHand2(0.5, 0.38 + 0.06 * Math.sin(t * Math.PI * 4), false, 0.11, { pinch: 0.3 })])), "Motion_Eat");
+eq("eat without pinch is not eat", dynId(mSeq(21, t =>
+  [mHand2(0.5, 0.38 + 0.06 * Math.sin(t * Math.PI * 4), false, 0.11, { pinch: 1.4 })])) !== "Motion_Eat", true);
+eq("drink detected", dynId(mSeq(21, t => {
+  const y = 0.68 - 0.3 * Math.sin(t * Math.PI);
+  return [mHand2(0.5, y, false, 0.11, { thumb: true })];
+})), "Motion_Drink");
+eq("sleep detected", dynId(mSeq(16, t => {
+  const mid = 0.5 + 0.26 * t;
+  return [mHand2(mid - 0.06, 0.38), mHand2(mid + 0.06, 0.38)];
+})), "Motion_Sleep");
+eq("book detected", dynId(mSeq(16, t =>
+  [mHand2(0.44 - 0.2 * t, 0.62), mHand2(0.56 + 0.2 * t, 0.62)])), "Motion_Book");
+eq("help detected", dynId(mSeq(16, t =>
+  [mHand2(0.44, 0.72 - 0.27 * t, false), mHand2(0.56, 0.74 - 0.27 * t)])), "Motion_Help");
+eq("please circle detected", dynId(mSeq(25, t => {
+  const a = t * Math.PI * 2;
+  return [mHand2(0.5 + 0.09 * Math.cos(a), 0.55 + 0.09 * Math.sin(a))];
+})), "Motion_Please");
+eq("go push detected", dynId(mSeq(16, t =>
+  [mHand2(0.5, 0.5, true, 0.08 + 0.07 * t)])), "Motion_Go");
+
+// sensitivity: small wave needs high sensitivity
+const smallWave = mSeq(21, t => [mHand2(0.5 + 0.095 * Math.sin(t * Math.PI * 4), 0.35)]);
+eq("small wave missed at normal sensitivity", dynId(smallWave), null);
+eq("small wave caught at high sensitivity",
+  (CORE.detectMotionGesture(smallWave, { sensitivity: "high" }) || {}).id, "Motion_Wave");
+// pause before the sign no longer dilutes detection (sub-windows)
+const pauseThenClap = [
+  ...mSeq(14, () => [mHand2(0.31, 0.5), mHand2(0.69, 0.5)]),
+  ...mSeq(16, t => {
+    const d = 0.38 - 0.26 * Math.abs(Math.sin(t * Math.PI * 2));
+    return [mHand2(0.5 - d / 2, 0.5), mHand2(0.5 + d / 2, 0.5)];
+  }).map(f => ({ t: f.t + 1400, hands: f.hands }))
+];
+eq("clap after pause detected", dynId(pauseThenClap), "Motion_Clap");
+// strong static confirms even while moving a little
+eq("priority strong static while moving", CORE.recognitionPriority(
+  { staticGesture: true, staticScore: 0.9, moving: true }), "static");
+eq("teach capture extra long", CORE.teachCaptureMs(4500), 4500);
+// v2.1 UI wiring
+check("framing badge exists", indexHtml.includes('id="framingBadge"'));
+check("sensitivity control exists", indexHtml.includes('id="gestureSensitivity"'));
+check("test mode exists", indexHtml.includes('id="gestureTestMode"') &&
+  indexHtml.includes('id="gestureTestPanel"'));
+check("sensitivity wired", appJs.includes("gestureSensitivity") &&
+  appJs.includes("sensitivity: g.sensitivity"));
+check("framing wired", appJs.includes("CORE.framingFeedback"));
+check("two-hand static wired", appJs.includes("CORE.classifyTwoHandStatic"));
+check("hand slots wired", appJs.includes("CORE.assignHandSlots"));
+check("portrait camera constraints", appJs.includes("aspectRatio: { ideal: 0.75 }"));
+check("version v2.1 in index", indexHtml.includes("signbridge-v2.1.0"));
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
