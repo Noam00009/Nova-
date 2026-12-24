@@ -78,7 +78,45 @@ float wave=sin(430.*p.y+time+sin(51.*p.x))*0.002+sin(190.*p.y-time*.8+cos(44.*p.
 uv.y+=uv.w*wave;uv.x+=uv.w*wave*.45;
 vec4 base=mix(texture2DProj(tDiffuse,uv),vec4(.07,.21,.16,1.),.32);`);
 const rock=mat(0xffffff,{flatShading:true}),bark=mat(0x453527,{map:grainMap}),leaf=mat(0xffffff,{side:T.DoubleSide,roughness:.67}),vine=mat(0x304523);
-function boulder(x,y,z,a,b,c){put(stone,rock,V(x,y,z),[a,b,c],[R(-.2,.2),R(0,6),0],[0x425239,0x425043,0x65644d,0x374237][Math.floor(rand()*4)])}
+// Sample a continuous 3D height field on a sphere so the longitude seam stays closed.
+function rockHeightMap(){
+ const w=256,h=129,data=new Uint8Array(w*h);
+ const hash=(x,y,z)=>{
+   let v=Math.imul(x,73856093)^Math.imul(y,19349663)^Math.imul(z,83492791);
+   v=Math.imul(v^(v>>>16),0x45d9f3b);
+   return ((v^(v>>>16))>>>0)/4294967295;
+ };
+ function noise(x,y,z){
+   const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),smooth=t=>t*t*(3-2*t);
+   const a=smooth(x-i),b=smooth(y-j),c=smooth(z-k);
+   let sum=0;
+   for(let u=0;u<2;u++)for(let v=0;v<2;v++)for(let q=0;q<2;q++)
+     sum+=hash(i+u,j+v,k+q)*(u?a:1-a)*(v?b:1-b)*(q?c:1-c);
+   return sum;
+ }
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const lon=2*PI*(i+.5)/w,lat=PI*(j/(h-1)-.5);
+   const x=Math.cos(lat)*Math.cos(lon),y=Math.sin(lat),z=Math.cos(lat)*Math.sin(lon);
+   let height=0;
+   for(let f=2,amp=.55;f<=64;f*=2,amp*=.48)
+     height+=amp*noise(x*f+5,y*f*1.45+4,z*f+8);
+   const crack=Math.max(0,1-16*Math.abs(noise(x*3,y*4,z*3)-.5));
+   data[j*w+i]=T.MathUtils.clamp(255*(height-.14*crack),0,255);
+ }
+ const tex=new T.DataTexture(data,w,h,T.RedFormat);
+ tex.wrapS=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+ tex.generateMipmaps=true;tex.needsUpdate=true;
+ return tex;
+}
+const relief=rockHeightMap(),shore=new T.SphereGeometry(1,32,20);
+const reliefOn=!new URLSearchParams(location.search).has('flat');
+const shoreRock=mat(0xffffff,{roughness:.94,flatShading:true,
+ displacementMap:relief,displacementScale:reliefOn?.65:0,displacementBias:reliefOn?-.29:0,
+ bumpMap:relief,bumpScale:.065});
+function boulder(x,y,z,a,b,c){
+ const near=Math.abs(x)<13&&z>-8&&z<16;
+ put(near?shore:stone,near?shoreRock:rock,V(x,y,z),[a,b,c],[R(-.2,.2),R(0,6),0],[0x425239,0x425043,0x65644d,0x374237][Math.floor(rand()*4)])
+}
 for(let i=0;i<520;i++){
  const x=R(-34,34),z=R(-36,25);
  if(z< -3.8||Math.abs(x)>7+.22*z)boulder(x,-.6,z,R(2,5),R(1,2.3),R(2,4))
