@@ -1,0 +1,2 @@
+# Wasteland Nitro
+Desert race browser game built with the 12 graphics techniques from Noam's reel: procedural noise, normal mapping, roughness map, ambient occlusion, soft shadows, subsurface scattering, planar reflection, water caustics, Fresnel rim light, volumetric fog, emissive bloom, ACES tone mapping. Toggle each in the 12 FX panel. Version wasteland-nitro-v1.0.0. Three.js vendored locally (MIT).
