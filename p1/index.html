@@ -1,5 +1,117 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>2014 McLaren P1 | 3D Studio</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#101014;color:#f6f5fa;font:14px Arial,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4vw}h1{font:bold italic clamp(24px,3vw,42px) Arial;letter-spacing:-.055em;margin:0}small{color:#c5addf;letter-spacing:2px;font-size:11px}iframe{width:100%;flex:1;min-height:0;border:none}footer{font-size:12px;color:#b8b7c0;line-height:1.6;flex-wrap:wrap}a{color:white;text-underline-offset:3px}header a{text-decoration:none;border:1px solid #55545b;border-radius:24px;padding:9px 14px;font-size:12px}@media(max-height:480px){header,footer{padding:5px 2vw}small{display:none}}</style></head>
-<body><header><div><small>2014 / ROAD CAR</small><h1>McLaren P1</h1></div><a href="https://sketchfab.com/3d-models/2014-mclaren-p1-bdf89a13ec0b48beb698f7b658073d2a" target="_blank" rel="noopener">Open on Sketchfab ↗</a></header>
-<iframe title="2014 McLaren P1 by Ddiaz Design" src="https://sketchfab.com/models/bdf89a13ec0b48beb698f7b658073d2a/embed?autostart=1&amp;preload=1" allow="autoplay; fullscreen; xr-spatial-tracking" allowfullscreen></iframe>
-<footer><span>Drag to rotate · Pinch or scroll to zoom</span><span>3D model by <a href="https://sketchfab.com/ddiaz-design">Ddiaz Design</a> · CSR2 / ZD 3D Modelling and Design · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span></footer></body></html>
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Cape Run • P1</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none;-webkit-touch-callout:none}body{margin:0;background:#232337;color:white;font:bold 13px Arial;overflow:hidden}canvas{display:block}#hud,#menu{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 7px #12132177}#menu{background:linear-gradient(90deg,#110d22cc,transparent 66%);padding:8vh 6vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}h1{font:1000 italic clamp(46px,8vw,122px)/.85 Arial;letter-spacing:-.08em;margin:20px 0}small{letter-spacing:.18em;font-size:11px}em{color:#dbff56}button{border:0;background:#151427a8;color:white;border-radius:9px;font:bold 15px Arial;padding:14px 20px;pointer-events:auto;cursor:pointer}#go{background:#dbff56;color:#151428;margin:20px 10px 12px 0;padding:17px 34px;transform:skew(-7deg)}button:active,.held{background:#b19aec}#bar{position:absolute;top:5%;left:4%;font-size:18px}#speed{position:absolute;right:4%;bottom:7%;font:900 italic 48px Arial}#map{position:absolute;right:2%;top:3%;width:min(26vw,160px)}#msg{position:absolute;top:23%;width:100%;text-align:center;font:bold italic 34px Arial}#pad{position:absolute;bottom:max(16px,5%);left:4%;right:4%;display:flex;gap:9px}#pad button{height:66px;min-width:62px;padding:12px;font-size:19px}#pause{position:absolute;left:50%;top:4%;transform:translateX(-50%)}[hidden]{display:none!important}#keys{line-height:1.7;color:#fff}a{color:white} @media(pointer:fine){#pad{display:none}}@media(pointer:coarse){#speed{bottom:100px;font-size:32px}#keys{display:none}}@media(max-width:600px){#menu{justify-content:flex-start;padding-top:9vh;background:linear-gradient(#151327b8,transparent 65%)}#bar{font-size:14px}#pad button{min-width:55px}#pause{left:56%}}</style>
+<div id="hud" hidden><div id="bar"></div><canvas id="map" width="300" height="250"></canvas><button id="pause">Ⅱ</button><div id="msg"></div><div id="speed"></div><div id="pad"><button data-k="ArrowLeft">◀</button><button data-k="ArrowRight">▶</button><button style="margin-left:auto" data-k="ArrowDown">BRK</button><button data-k="ArrowUp" style="color:#dbff56">GAS</button></div></div>
+<div id="menu"><small id="tag">01 &nbsp; / &nbsp; COASTAL CIRCUIT</small><h1 id="title">CAPE<br><em>RUN</em></h1><div id="info">McLaren P1 &nbsp; / &nbsp; 2 laps &nbsp; / &nbsp; 4 drivers</div><div><button id="go">RACE &nbsp; →</button><button id="cam">Chase</button></div><div id="keys">WASD or arrows to drive · C camera · P pause · R restart</div><p id="record"></p><a href="?garage">View the original P1 in 3D ↗</a></div>
+<script src="./three.min.js"></script><script>
+if(location.search.includes('garage')){document.open();document.write("<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>2014 McLaren P1 | 3D Studio</title>\n<style>*{box-sizing:border-box}body{margin:0;background:#101014;color:#f6f5fa;font:14px Arial,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}header,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:16px 4vw}h1{font:bold italic clamp(24px,3vw,42px) Arial;letter-spacing:-.055em;margin:0}small{color:#c5addf;letter-spacing:2px;font-size:11px}iframe{width:100%;flex:1;min-height:0;border:none}footer{font-size:12px;color:#b8b7c0;line-height:1.6;flex-wrap:wrap}a{color:white;text-underline-offset:3px}header a{text-decoration:none;border:1px solid #55545b;border-radius:24px;padding:9px 14px;font-size:12px}@media(max-height:480px){header,footer{padding:5px 2vw}small{display:none}}</style></head>\n<body><header><div><small>2014 / ROAD CAR</small><h1>McLaren P1</h1></div><a href=\"https://sketchfab.com/3d-models/2014-mclaren-p1-bdf89a13ec0b48beb698f7b658073d2a\" target=\"_blank\" rel=\"noopener\">Open on Sketchfab ↗</a><a href=\"./\">Race →</a></header>\n<iframe title=\"2014 McLaren P1 by Ddiaz Design\" src=\"https://sketchfab.com/models/bdf89a13ec0b48beb698f7b658073d2a/embed?autostart=1&amp;preload=1\" allow=\"autoplay; fullscreen; xr-spatial-tracking\" allowfullscreen></iframe>\n<footer><span>Drag to rotate · Pinch or scroll to zoom</span><span>3D model by <a href=\"https://sketchfab.com/ddiaz-design\">Ddiaz Design</a> · CSR2 / ZD 3D Modelling and Design · <a href=\"https://creativecommons.org/licenses/by/4.0/\">CC BY 4.0</a></span></footer></body></html>");document.close()}else{
+const T=THREE,$=id=>document.getElementById(id),V=(...a)=>new T.Vector3(...a),scene=new T.Scene,camera=new T.PerspectiveCamera(58,1,.1,900),renderer=new T.WebGLRenderer({antialias:true}),{sin,cos,PI,abs,min,max}=Math,clamp=(x,a,b)=>max(a,min(x,b)),tau=PI*2
+renderer.setPixelRatio(min(devicePixelRatio,1.6));document.body.append(renderer.domElement)
+let seed=18,rand=()=>((seed=seed*16807%2147483647)/2147483647)
+scene.fog=new T.FogExp2(0xffdeb9,.0038)
+scene.add(new T.HemisphereLight(0xfff4ee,0xb6b3cf,1.65))
+let sun=new T.DirectionalLight(0xffdcaa,2.4);sun.position.set(-50,70,30);scene.add(sun)
+const mats={},mat=c=>typeof c=='object'?c:mats[c]??=new T.MeshStandardMaterial({color:c,side:T.DoubleSide})
+function add(g,geo,c,x=0,y=0,z=0){let o=new T.Mesh(geo,mat(c));o.position.set(x,y,z);g.add(o);return o}
+let cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(1,24,14)
+function box(g,c,x,y,z,w,h,l){let o=add(g,cube,c,x,y,z);o.scale.set(w,h,l);return o}
+function oval(g,c,x,y,z,w,h,l){let o=add(g,sphere,c,x,y,z);o.scale.set(w,h,l);return o}
+function tube(g,c,r,pts){return add(g,new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>V(...p))),32,r,6),c)}
+let sky=add(scene,new T.SphereGeometry(740,48,36),new T.ShaderMaterial({side:T.BackSide,vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying vec3 v;void main(){vec3 d=normalize(v);float a=distance(d,normalize(vec3(-.4,.16,-1.)));vec3 c=mix(vec3(1.,.81,.67),vec3(.17,.56,.87),smoothstep(.0,.52,d.y));gl_FragColor=vec4(c+vec3(1.,.68,.28)*(.09/(a+.035)+1.-smoothstep(.043,.046,a)),1.);}' }))
+let track=new T.CatmullRomCurve3([[0,0,110],[0,0,-90],[54,0,-190],[225,0,-228],[310,0,-160],[282,0,-64],[163,0,-7],[170,0,64],[290,0,115],[315,0,211],[246,0,290],[94,0,275],[9,0,216]].map(p=>V(...p)),true)
+track.arcLengthDivisions=3000
+const L=track.getLength(),wrap=s=>((s/L)%1+1)%1,pos=s=>track.getPointAt(wrap(s)),dir=s=>pos(s+1).sub(pos(s-1)).normalize(),pt=(s,x=0,y=0)=>{let d=dir(s);return pos(s).add(V(-d.z*x,y,d.x*x))},yaw=s=>{let d=dir(s);return Math.atan2(-d.x,-d.z)}
+function strip(a,b,h,c,step=3,gap=0){let arr=[],co=[],idx=[],n=Math.ceil(L/step)
+for(let i=0;i<n;i++){let p=i*L/n,q=(i+1)*L/n-gap,j=i*4,color=new T.Color(typeof c=='function'?c(i):c);for(let v of [pt(p,a,h),pt(p,b,h),pt(q,a,h),pt(q,b,h)]){arr.push(...v.toArray());co.push(...color.toArray())}idx.push(j,j+1,j+2,j+2,j+1,j+3)}
+let geo=new T.BufferGeometry;geo.setAttribute('position',new T.Float32BufferAttribute(arr,3));geo.setAttribute('color',new T.Float32BufferAttribute(co,3));geo.setIndex(idx);geo.computeVertexNormals();add(scene,geo,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide}))}
+box(scene,0x2687a0,150,-2,0,1800,1,1800)
+strip(-26,26,-.12,0xb09b62);strip(-8,8,0,i=>i%4?0x424352:0x434453)
+for(let s of [-1,1]){strip(s*7.4,s*7.58,.025,0xffffff);strip(s*7.6,s*8.5,.02,i=>i%2?0xff552a:0xfff4ec);strip(s*2.6,s*2.71,.023,0xe5dfce,10,6)}
+let dummy=new T.Object3D
+function batch(geo,c,rows){let o=new T.InstancedMesh(geo,mat(c),rows.length);rows.forEach(([p,x,y,z,a=0,b=0],i)=>{dummy.position.copy(p);dummy.scale.set(x,y,z);dummy.rotation.set(0,a,b,'YXZ');dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix)});scene.add(o)}
+let rails=[],posts=[],trunks=[],leaves=[],rocks=[],hills=[]
+for(let i=0;i<95;i++){let a=i*tau/95;hills.push([V(150+465*cos(a),-9,450*sin(a)),50+rand()*85,30+rand()*144,100,a])}
+for(let s of [-1,1])for(let i=0;i<L;i+=5){rails.push([pt(i,s*9,.56),.21,.39,5.18,yaw(i)]);posts.push([pt(i,s*9,.33),.25,.76,.25]);if(rand()<.19){let p=pt(i,s*(12+rand()*9)),h=5+rand()*8;trunks.push([p.clone().setY(h/2),.25,h,.25]);for(let j=0;j<9;j++){let a=j*2.4;leaves.push([p.clone().add(V(1.45*cos(a),h+.22*sin(j),-1.45*sin(a))),2.3,.27,.66,a,.32*sin(j)])}}else if(s>0||i>500&&i<780)rocks.push([pt(i,s*21),5+rand()*6,2+rand()*16,7,rand()*6])}
+batch(cube,0xc4c7cd,rails);batch(cube,0x373643,posts);batch(new T.CylinderGeometry(.55,1,1,7),0x714737,trunks);batch(new T.OctahedronGeometry(),0x346640,leaves);batch(new T.DodecahedronGeometry(),0x996958,rocks);batch(new T.ConeGeometry(1,1,7),0x926474,hills)
+for(let j=0;j<32;j++)for(let k=0;k<2;k++){let p=pt(0,j*.5-7.75,.04);box(scene,(j+k)%2?0x171720:0xffffff,p.x,p.y,p.z+k*.5,.51,.015,.51)}
+let gate=new T.Group;scene.add(gate);gate.position.copy(pos(0));gate.rotation.y=yaw(0)
+for(let s of [-1,1])box(gate,0x181824,s*8.7,3,0,.45,6,.45)
+box(gate,0x181824,0,6,0,18,1.4,.6);box(gate,0xdaff45,0,5.32,0,18,.1,.65)
+let banner=document.createElement('canvas');banner.width=1024;banner.height=128;let bx=banner.getContext('2d');bx.fillStyle='white';bx.font='italic 900 86px Arial';bx.textAlign='center';bx.fillText('C A P E    /    R U N',512,95)
+add(gate,new T.PlaneGeometry(11,1.3),new T.MeshBasicMaterial({map:new T.CanvasTexture(banner),transparent:true}),0,6,.32)
+
+let dark=0x10101a,glass=new T.MeshPhongMaterial({color:0x151b2e,shininess:70}),light=new T.MeshBasicMaterial({color:0xff1932})
+function car(color){
+let g=new T.Group;scene.add(g);let paint=new T.MeshPhongMaterial({color,shininess:40,specular:0xc3b7cf})
+oval(g,paint,0,.48,0,.966,.357,2.24);box(g,dark,0,.26,0,1.74,.24,3.94)
+oval(g,glass,0,.724,.1,.745,.49,1.39);oval(g,paint,0,1.14,.17,.49,.09,.59)
+oval(g,dark,0,.72,1.41,.51,.13,.73)
+let rear=1.99
+oval(g,paint,0,.53,1.75,.978,.357,.46)
+oval(g,dark,0,.51,1.971,.951,.301,.274)
+box(g,dark,0,.235,2.018,1.61,.25,.255)
+for(let j=-3;j<=3;j++)box(g,dark,j*.199,.181,2.102,.032,.24,.29)
+for(let s of [-1,1]){
+oval(g,paint,s*.739,.568,1.305,.274,.342,.86)
+oval(g,paint,s*.752,.535,-1.32,.233,.298,.827)
+oval(g,dark,s*.932,.456,0,.063,.229,.79)
+tube(g,paint,.044,[[s*.68,.755,-.85],[s*.514,1.119,-.15],[s*.52,1.092,.614],[s*.665,.84,1.6],[s*.799,.801,1.92]])
+tube(g,light,.016,[[0,.707,2.194],[s*.48,.713,2.146],[s*.824,.778,2.061],[s*.928,.678,2.026],[s*.904,.518,2.067],[s*.78,.378,2.133]])
+tube(g,dark,.032,[[s*.37,.81,1.58],[s*.39,1.03,1.81],[s*.4,1.09,1.86]])
+oval(g,paint,s*1.022,.85,-.561,.139,.06,.086)
+tube(g,dark,.021,[[s*.72,.74,-.49],[s*.88,.81,-.51],[s*1,.85,-.561]])
+for(let z of [-1.34,1.34]){for(let [c,r,w,x] of [[0x15151a,.356,.31,.842],[0x343442,.278,.022,.996],[0x16161b,.237,.023,1.004]])add(g,new T.CylinderGeometry(r,r,w,32),c,s*x,.36,z).rotation.z=PI/2
+for(let j=0;j<5;j++)box(g,0x686673,s*1.02,.36,z,.018,.5,.024).rotation.x=j*PI/5}}
+oval(g,dark,0,1.096,1.863,.946,.038,.178)
+oval(g,0xaea79e,0,.547,2.237,.176,.079,.037);oval(g,0x030306,0,.547,2.256,.15,.062,.033)
+oval(g,new T.MeshBasicMaterial({color:0x201421,transparent:true,opacity:.56}),0,.064,0,1.18,.008,2.49)
+return {g,color}}
+let cars=[0x6126bb,0xfc5108,0x38bbee,0xffce0c].map(car),me=cars[0],state='menu',keys={},time=0,view=0,best=0,steer=0
+try{best=+localStorage.capeP1||0}catch{}
+function clock(t){return Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')}
+function reset(){cars.forEach((c,i)=>Object.assign(c,{s:-26+i*7,x:[-2.5,2.5,-2.5,2.5][i],v:0}));time=-2.5;steer=0;$('record').textContent=best?'BEST  '+clock(best):''}
+reset()
+function mode(v){state=v;keys={};$('hud').hidden=v!=='race';$('menu').hidden=v==='race';$('go').textContent=v==='pause'?'RESUME →':v==='done'?'RACE AGAIN →':'RACE →';$('title').innerHTML=v==='pause'?'PAUSED':v==='done'?'P'+rank()+' <em>FINISH</em>':'CAPE<br><em>RUN</em>';$('info').textContent=v==='done'?'Race time   '+clock(time):'McLaren P1  /  2 laps  /  4 drivers'}
+function start(){if(state!=='pause')reset();mode('race')}
+function cycle(){view=(view+1)%3;$('cam').textContent=['Chase','Far','Hood'][view]}
+$('cam').onclick=cycle;$('go').onclick=start;$('pause').onclick=()=>mode('pause')
+document.querySelector('#menu a').style.pointerEvents='auto'
+onkeydown=e=>{keys[e.code]=true;if(e.repeat)return;if(e.code==='KeyC')cycle();if(e.code==='KeyR'){reset();mode('race')}if(e.code==='KeyP'||e.code==='Escape'){if(state==='race')mode('pause');else if(state==='pause')start()}if(state!=='race'&&['Space','Enter','ArrowUp','KeyW'].includes(e.code)){start();keys[e.code]=true}}
+onkeyup=e=>keys[e.code]=false
+onblur=()=>{if(state==='race')mode('pause')}
+for(let b of document.querySelectorAll('[data-k]')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=true;b.classList.add('held')};b.onlostpointercapture=()=>{keys[b.dataset.k]=false;b.classList.remove('held')}}
+const rank=()=>1+cars.slice(1).filter(c=>c.s>me.s).length,curve=s=>dir(s-7).cross(dir(s+7)).y/14
+function step(dt){
+time+=dt;if(time<0)return
+let gas=keys.ArrowUp||keys.KeyW,brake=keys.ArrowDown||keys.KeyS
+steer+=(((keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0))-steer)*min(1,dt*7)
+light.color.set(brake?0xff9999:0xff1932)
+for(let [i,c] of cars.entries()){
+let bend=curve(c.s),limit=Math.sqrt(16/max(.001,abs(bend)))
+if(i){let target=min(49+i*2,Math.sqrt(17/max(.001,abs(curve(c.s+32)),abs(bend))))*(.89+.024*i)
+c.v+=clamp(target-c.v,-14*dt,8*dt);c.x+=(3.9*(i-2)+sin(c.s*.015+i)*1.3-c.x)*dt}
+else{c.v=clamp(c.v+dt*((gas?13:0)-(brake?27:0)-1.6-.00175*c.v*c.v),0,82);c.x+=dt*(steer*min(13,.52*c.v)+bend*c.v*c.v*.14)
+if(c.v>limit)c.v-=dt*5
+if(abs(c.x)>7.67){c.x=Math.sign(c.x)*7.17;c.v*=.83}}
+c.s+=c.v*dt}
+for(let b of cars.slice(1)){if(abs(b.s-me.s)<4.3&&abs(b.x-me.x)<2.03){if(abs(b.s-me.s)>3.7){if(b.s>me.s){me.s=b.s-4.31;me.v=min(me.v,b.v)}else b.s=me.s-4.31}else me.x=clamp(b.x+(me.x>b.x?2.04:-2.04),-7.65,7.65)}}
+if(me.s>=L*2){if(!best||time<best){best=time;try{localStorage.capeP1=best}catch{}}$('record').textContent='BEST  '+clock(best);mode('done')}}
+let map=$('map').getContext('2d'),route=new Path2D
+for(let i=0;i<=500;i++){let p=pos(i*L/500);route.lineTo(73+p.x*.42,112+p.z*.42)}
+function hud(){
+$('bar').innerHTML='P'+rank()+' / 4 &nbsp; LAP '+(me.s>=L?2:1)+'/2<br>'+clock(max(0,time))
+$('speed').innerHTML=Math.round(me.v*3.6)+' <small>KM/H</small>'
+let b=curve(me.s+48)
+$('msg').textContent=time<0?Math.ceil(-time):time<1?'GO!':abs(b)*me.v**2>22?(b>0?'◀ BRAKE':'BRAKE ▶'):''
+map.clearRect(0,0,300,250);map.strokeStyle='#151525aa';map.lineWidth=15;map.stroke(route);map.strokeStyle='white';map.lineWidth=5;map.stroke(route)
+for(let c of [...cars].reverse()){let p=pos(c.s);map.fillStyle=c===me?'#dbff56':'#ff5822';map.beginPath();map.arc(73+p.x*.42,112+p.z*.42,c===me?11:7,0,tau);map.fill()}}
+onresize=()=>{renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()};onresize()
+let last=0
+function frame(t){let dt=min(.08,(t-last)/1000);last=t
+if(state==='race'){while(dt>0){let d=min(dt,.016);step(d);dt-=d;if(state!=='race')break}hud()}
+cars.forEach((c,i)=>{c.g.position.copy(pt(c.s,c.x));c.g.rotation.y=yaw(c.s)-(i?0:steer*.125);c.g.visible=i!==0||state!=='race'||view!==2})
+let {s,x}=me,portrait=camera.aspect<1
+if(state!=='race'){camera.position.copy(pt(s-(portrait?8:5.2),x+3.5,1.68));camera.lookAt(pt(s,x-(portrait?0:1.85),portrait?1.65:.74))}
+else{let back=[portrait?8:6.3,10,.85][view],h=[2.35,4.1,1.24][view];camera.position.copy(pt(s-back,x,h));camera.lookAt(pt(s+(view===2?28:10),x*.84,view===2?.83:-.32))}
+sky.position.copy(camera.position);camera.fov=state==='race'?56+me.v*.16:42;camera.updateProjectionMatrix();renderer.render(scene,camera);requestAnimationFrame(frame)}frame(0)}
+</script>
