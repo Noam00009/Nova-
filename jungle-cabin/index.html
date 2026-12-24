@@ -173,6 +173,46 @@ for(let i=0;i<40;i++){
  const x=R(-6,7),z=R(6,13);if(Math.abs(x)<2.8)continue;
  put(stick,leaf,V(x,.024,z),[R(.1,.33),.018,R(.14,.32)],[0,R(0,6),0],0x537d3c)
 }
+// Fractal hardwoods around the lagoon. Each fork inherits its parent's direction.
+function growBranch(start,axis,length,radius,depth,phase){
+ const end=start.clone().addScaledVector(axis,length);
+ rod(start,end,radius,bark);
+ if(depth===0){
+   plant(end.x,end.y,end.z,R(.65,1.4),5);
+   return;
+ }
+ const tangent=V(0,1,0).cross(axis);
+ if(tangent.lengthSq()<.001)tangent.set(1,0,0);
+ tangent.normalize();
+ const normal=axis.clone().cross(tangent);
+ const count=depth>=3?3:2;
+ for(let i=0;i<count;i++){
+   const angle=phase+i*2*PI/count+R(-.28,.28);
+   const tilt=i===0?R(.14,.42):R(.62,1.15);
+   const dir=axis.clone().multiplyScalar(Math.cos(tilt))
+     .addScaledVector(tangent,Math.sin(tilt)*Math.cos(angle))
+     .addScaledVector(normal,Math.sin(tilt)*Math.sin(angle));
+   dir.y=Math.max(-.22,dir.y+.08);
+   growBranch(end,dir.normalize(),length*R(.63,.81),radius*(i===0?.71:.53),depth-1,angle+2.4);
+ }
+}
+function hardwood(x,z,h,depth){
+ const base=V(x,.12,z),crown=V(x+R(-.65,.65),h,z+R(-.6,.6));
+ const width=h*.078;
+ rod(base,crown,width,bark);
+ for(let i=0;i<6;i++){
+   const angle=i*PI/3+R(-.2,.2);
+   rod(V(x+1.36*Math.cos(angle),.04,z+1.36*Math.sin(angle)),base.clone().lerp(crown,.39),width*.56,bark);
+ }
+ for(let i=0;i<4;i++){
+   const angle=i*2.4+z;
+   const dir=V(Math.cos(angle),R(.45,1.2),Math.sin(angle)).normalize();
+   growBranch(base.clone().lerp(crown,1-i*.105),dir,h*.48,width*.53,depth,angle);
+ }
+}
+for(const [x,z,h] of [[-7,2,5.1],[7.6,1,5.6],[-9,-4,6.1],[5,-7,5.7],[-3,-9,6.8],[10,5,6.2],[-10,8,5.4]])
+ hardwood(x,z,h,3);
+for(let i=0;i<12;i++)hardwood(R(-20,20),R(-24,-12),R(5,10),2);
 const foliage=[];
 for(const [geo,batch] of groups)for(const [m,items] of batch){
  const mesh=new T.InstancedMesh(geo,m,items.length);
