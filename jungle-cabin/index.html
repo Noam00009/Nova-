@@ -123,13 +123,50 @@ for(let i=0;i<520;i++){
 }
 for(let i=0;i<110;i++){const x=R(-7,7);boulder(x,-.15,4.5-Math.abs(x)*.35+R(-1,.7),R(.3,1.2),R(.3,.88),R(.45,.95))}
 // Curved leaves with a raised central vein and tapered, split edges
+// Painted cutout on the curved blades only. Keep the solid lily pads separate.
+function jungleLeaf(){
+ const c=document.createElement('canvas');c.width=256;c.height=512;
+ const g=c.getContext('2d');
+ const wash=g.createLinearGradient(0,0,256,0);
+ for(const [x,col] of [[0,'#b9c488'],[.44,'#f4ffd9'],[.51,'#e0efc2'],[.56,'#bfcda4'],[1,'#eef6ce']])wash.addColorStop(x,col);
+ g.fillStyle=wash;g.fillRect(0,0,256,512);
+ for(const side of [-1,1]){
+   for(let i=0;i<25;i++){
+     const y=35+i*18+5*Math.sin(i*4+side);
+     g.strokeStyle='#f4ffbd75';g.lineWidth=1.8;g.beginPath();g.moveTo(128,y);
+     g.quadraticCurveTo(128+side*74,y-18,128+side*135,y-56);g.stroke();
+   }
+ }
+ g.fillStyle='#f9ffbd';g.fillRect(126,0,4,512);
+ g.globalCompositeOperation='destination-out';
+ for(const side of [-1,1]){
+   const edge=128+side*128;
+   for(let i=0;i<13;i++){
+     const y=54+i*34+12*Math.sin(i*3.7+side),depth=25+78*Math.pow(Math.sin(i*5.4+side),2);
+     g.beginPath();g.moveTo(edge,y-9);
+     g.quadraticCurveTo(edge-side*depth*.52,y+6,edge-side*depth,y+depth*.43);
+     g.quadraticCurveTo(edge-side*depth*.48,y+18,edge,y+7);
+     g.fill();
+   }
+   for(let i=0;i<5;i++){
+     g.beginPath();g.ellipse(128+side*(38+12*Math.cos(i*5)),110+i*68+side*19,15,4,-side*.46,0,PI*2);g.fill();
+   }
+ }
+ const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
+ return tex;
+}
+const cutoutLeaf=leaf.clone();
+cutoutLeaf.map=jungleLeaf();
+cutoutLeaf.alphaTest=.46;
+const uv=[];
 const blade=new T.BufferGeometry(),pts=[],idx=[];
 for(let i=0;i<=9;i++){
  let t=i/9,w=Math.pow(Math.sin(PI*t),.68)*(.94+.06*Math.sin(i*5));
- if(i===5||i===7)w*=.48;
+ uv.push(0,1-t,.5,1-t,1,1-t);
  for(let j=-1;j<=1;j++)pts.push(j*w*.5,.29*Math.sin(t*PI)-.23*t*t-.095*w*Math.abs(j),t);
  if(i)for(let j=0;j<2;j++){let a=3*i+j;idx.push(a-3,a,a-2,a-2,a,a+1)}
 }
+blade.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
 blade.setAttribute('position',new T.Float32BufferAttribute(pts,3));blade.setIndex(idx);blade.computeVertexNormals();
 function plant(x,y,z,size,n=11){
  const base=V(x,y,z);
@@ -137,7 +174,7 @@ function plant(x,y,z,size,n=11){
  const ang=i*2.4,len=size*R(.62,1.25),tilt=R(-1.23,.16);
  const q=new T.Quaternion().setFromEuler(new T.Euler(tilt,ang,R(-.28,.28),'YXZ'));
  const color=new T.Color().setHSL(R(.2,.37),R(.35,.74),R(.12,.32));
- put(blade,leaf,base,[len*R(.16,.4),len,len],q,color)
+ put(blade,cutoutLeaf,base,[len*R(.16,.4),len,len],q,color)
  }}
 for(let i=0;i<135;i++){
  const x=R(-23,23),z=R(-31,23);
@@ -165,7 +202,7 @@ for(let k of [-1,1]){
  for(let j=1;j<=14;j++){
  let t=j/14,pos=crown.clone().addScaledVector(dir,t*4.6);pos.y+=Math.sin(PI*t)*1.3-t*t*(1.4+Math.sin(i)*1.5);
  rod(prev,pos,.034,vine);prev=pos;
- for(let side of [-1,1])put(blade,leaf,pos,[.2,.9,(1.3-t*.75)],new T.Quaternion().setFromEuler(new T.Euler(.23,PI/2-ang+side*1.1,0,'YXZ')),0x457932)
+ for(let side of [-1,1])put(blade,cutoutLeaf,pos,[.2,.9,(1.3-t*.75)],new T.Quaternion().setFromEuler(new T.Euler(.23,PI/2-ang+side*1.1,0,'YXZ')),0x457932)
  }
  }
 }
