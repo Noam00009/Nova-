@@ -369,7 +369,7 @@ $('fxAll').onclick = () => { for (const k in fx) fx[k] = true; applyFx(); toast(
 let toastTimer;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 1800); }
 $('fxBtn').onclick = () => $('fxPanel').classList.toggle('hidden');
-$('menuFxBtn').onclick = () => $('fxPanel').classList.remove('hidden');
+
 $('fxClose').onclick = () => $('fxPanel').classList.add('hidden');
 if (params.get('flat')) for (const k in fx) fx[k] = false;
 for (const k of (params.get('off')||'').split(',')) if (k in fx) fx[k]=false;
@@ -417,6 +417,58 @@ function startRace() {
 }
 $('startBtn').onclick = startRace;
 $('againBtn').onclick = startRace;
+// Guided comparison uses the menu's moving camera and leaves race controls untouched.
+const tour = document.createElement('section');
+tour.style.cssText = 'position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));width:min(94vw,430px);background:#140d08ed;border-top:3px solid #ff9100;padding:12px 16px';
+tour.innerHTML = '<strong aria-live="polite"></strong><div style="font-size:14px;margin:4px 0 10px"></div><nav style="display:flex;gap:5px"><button>Back</button><button>Pause</button><button>Next</button><button>Done</button></nav>';
+tour.hidden = true;
+document.body.append(tour);
+const [back, pause, next, done] = tour.querySelectorAll('button');
+for (const button of [back,pause,next,done]) button.style.cssText = 'flex:1;background:#39291e;color:white;font-weight:700;height:42px;border-radius:5px';
+done.style.background = '#a94200';
+let step = 0, timer;
+function showStep(index, playing) {
+  clearTimeout(timer);
+  step = index;
+  const [,title,caption] = TECHNIQUES[index-1] || ['', 'Flat desert', 'All effects off. Watch the same race change.'];
+  tour.querySelector('strong').textContent = index + ' / ' + TECHNIQUES.length + '   ·   ' + title;
+  tour.querySelector('div').textContent = caption;
+  TECHNIQUES.forEach(([key], i) => { fx[key] = i < index; });
+  applyFx();
+  back.disabled = !index;
+  back.style.opacity = index ? 1 : .4;
+  const end = index === TECHNIQUES.length;
+  next.textContent = end ? 'Replay' : 'Next';
+  pause.disabled = end;
+  pause.style.visibility = end ? 'hidden' : 'visible';
+  pause.textContent = playing ? 'Pause' : 'Play';
+  if (playing && !end) timer = setTimeout(() => showStep(index+1,true), 3000);
+}
+function beginTour() {
+  for (const id of ['menu','fxPanel','fxBtn']) $(id).classList.add('hidden');
+  tour.hidden = false;
+  showStep(0,true);
+}
+back.onclick = () => showStep(step-1,false);
+next.onclick = () => step === TECHNIQUES.length ? beginTour() : showStep(step+1,false);
+pause.onclick = () => showStep(step,pause.textContent === 'Play');
+done.onclick = () => {
+  clearTimeout(timer);
+  tour.hidden = true;
+  for (const id of ['menu','fxBtn']) $(id).classList.remove('hidden');
+};
+$('menuFxBtn').textContent = 'Watch the 12 effects';
+$('menuFxBtn').onclick = beginTour;
+const settings = document.createElement('button');
+settings.className = 'ghost';
+const compactMenu = document.createElement('style');
+compactMenu.textContent = '@media(max-height:540px){#menu{padding-bottom:12px;overflow:auto;justify-content:safe center}#menu h1{font-size:10vh}#menu .tag{margin:6px}#menu .ghost,#menu #startBtn{margin-top:6px;padding:9px 16px}}';
+document.head.append(compactMenu);
+settings.textContent = 'Graphics settings';
+settings.onclick = () => $('fxPanel').classList.remove('hidden');
+$('menu').querySelector('.hint').replaceWith(settings);
+$('menu').querySelector('.tag').innerHTML = '6 cars · 3 laps<br>Touch controls or WASD / arrows · Shift for nitro';
+if (params.has('tour') && !params.get('demo')) beginTour();
 if (params.get('demo')) startRace();
 function banner(text, ms = 1100) {
   const b = $('banner'); b.textContent = text; b.classList.remove('hidden');
