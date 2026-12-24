@@ -1,0 +1,96 @@
+<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>McLaren P1 | Studio 01</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at 52% 44%,#fff,#c2c4c5 85%);font:12px Arial;color:#202123;overflow:hidden}
+canvas{touch-action:none;cursor:grab}header,footer{position:absolute;left:5%;right:5%;display:flex;align-items:center;justify-content:space-between}header{top:6%;pointer-events:none}footer{bottom:6%}strong{font:bold italic clamp(27px,4vw,62px) Arial;letter-spacing:-.065em}small{letter-spacing:2px;font-weight:bold}button{border:none;background:none;padding:11px;cursor:pointer;color:inherit;font:inherit}button:hover{background:#ffffff65}nav{display:flex;align-items:center;gap:6px}i{display:block;border-radius:50%;width:22px;height:22px;background:var(--c);box-shadow:0 0 0 1px #0002}button[aria-pressed=true] i{outline:1px solid;outline-offset:4px}nav button{padding:6px}@media(max-width:600px){footer{flex-direction:column;gap:18px}small{font-size:9px}}
+</style>
+<header><strong>McLaren P1</strong><small>01 &nbsp; / &nbsp; ROAD SERIES</small></header>
+<footer><nav id="colors"></nav><div><button onclick="pose(-1.53)">Front</button><button onclick="pose(0)">Profile</button><button onclick="pose(1.56)">Rear</button><button id="spin">Orbit</button><button onclick="pose(-.86)">Reset</button></div></footer>
+<script src="three.min.js"></script><script>
+const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(29,1,.03,80),R=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true}),V=(...p)=>new T.Vector3(...p),pi=Math.PI
+document.body.append(R.domElement);R.setPixelRatio(Math.min(devicePixelRatio,2))
+let env=document.createElement('canvas');env.width=1024;env.height=512
+let ctx=env.getContext('2d')
+for(let [x,y,w,h,c] of [[0,0,1024,512,'#414148'],[0,0,1024,205,'#aaaab0'],[0,268,1024,244,'#999999'],[0,62,1024,64,'white'],[10,167,420,36,'white'],[540,140,312,63,'white'],[905,130,45,146,'white']]){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+S.environment=new T.CanvasTexture(env);S.environment.mapping=T.EquirectangularReflectionMapping;S.environment.colorSpace=T.SRGBColorSpace
+let sun=new T.DirectionalLight(0xfff6e9,2);sun.position.set(-4,6,2);S.add(sun,new T.HemisphereLight(0xffffff,0x888899,.65))
+const mat=(color,metalness=.3,roughness=.32)=>new T.MeshStandardMaterial({color,metalness,roughness,side:T.DoubleSide}),paint=new T.MeshPhysicalMaterial({color:0xff7400,metalness:.48,roughness:.23,clearcoat:1,clearcoatRoughness:.13,side:T.DoubleSide}),glass=mat(0x101921,.62,.13),black=mat(0x090a0c,.35,.43),rub=mat(0x111113,0,.88),rim=mat(0x34353b,.8,.24),silver=mat(0xbfc1c2,.86),led=new T.MeshBasicMaterial({color:0xf2ffff}),red=new T.MeshBasicMaterial({color:0xff2011})
+function mesh(g,m,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);S.add(o);return o}
+function ball(m,x,y,z,a,b,c){let o=mesh(new T.SphereGeometry(1,40,24),m,x,y,z);o.scale.set(a,b,c);return o}
+function line(m,r,...p){return mesh(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q=>V(...q))),40,r,8),m)}
+function patch(m,f,n=80,k=20){let p=[],idx=[];for(let i=0;i<=n;i++)for(let j=0;j<=k;j++){p.push(...f(i/n,j/k));let a=i*(k+1)+j,b=a+k+1;if(i<n&&j<k)idx.push(a,b,a+1,b,b+1,a+1)}
+let g=new T.BufferGeometry;g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(idx);g.computeVertexNormals();mesh(g,m)}
+const mix=(a,b,t)=>a+(b-a)*t,sq=Math.sqrt,abs=Math.abs,sin=Math.sin,cos=Math.cos
+function curve(rows){let c=new T.CatmullRomCurve3(rows.map(q=>V(...q)),false,'catmullrom',.42);return t=>c.getPoint(t).toArray()}
+let station=curve([[-2.28,.44,.77],[-2.15,.53,.88],[-1.84,.61,.95],[-1.34,.68,.97],[-.89,.72,.935],[-.42,.73,.895],[.2,.733,.888],[.86,.76,.952],[1.36,.8,.985],[1.88,.805,.947],[2.19,.77,.89]])
+for(let s of [-1,1]){
+let section
+patch(paint,(u,v)=>{
+if(!v){let [x,h,w]=station(u),d=Math.min(abs(x+1.34),abs(x-1.34)),arch=d<.406?.35+sq(.406**2-d*d):.145,top=Math.max(arch+.046,h+.155*Math.exp(-5*d*d)+.022),a=Math.max(arch,.15)
+section=curve([[x,h,0],[x+.025,h-.008,w*.48],[x+.064,top-.045,w*.72],[x+.085,top,w*.87],[x+.1,mix(top,a,.15),w*.965],[x+.11,mix(top,a,.46),w],[x+.11,mix(top,a,.8),w*.99],[x+.11,a,w*.965],[x+.11,a-.008,w*.86]])}
+let [x,y,z]=section(v);return [x-.11*Math.min(1,u*4),y,z*s]},300,48)
+for(let x of [-1.34,1.34]){
+let z=s*.835,y=.35
+function disc(m,r,l,o){let a=mesh(new T.CylinderGeometry(r,r,l,64),m,x,y,z+s*o);a.rotation.x=pi/2}
+function ring(m,r,t,o){mesh(new T.TorusGeometry(r,t,12,72),m,x,y,z+s*o)}
+disc(black,.402,.15,-.091);disc(rub,.35,.245,0);ring(rub,.302,.047,.087);disc(black,.267,.016,.12);ring(rim,.255,.012,.137);disc(mat(0x595858),.203,.01,.132);disc(rim,.06,.029,.14);disc(silver,.026,.01,.16)
+ball(paint,x+.142,y,z+s*.143,.043,.101,.013)
+for(let j=0;j<10;j++){let a=j*pi/5,p=(r,b,o)=>[x+r*cos(a+b),y+r*sin(a+b),z+s*o]
+line(rim,.012,p(.036,0,.16),p(.145,.11,.154),p(.255,.17,.144))
+line(rim,.008,p(.118,.09,.154),p(.19,0,.149),p(.25,-.08,.144))
+for(let b of [0,.22,.44])ball(black,...p(.18,b,.139),.005,.005,.003)
+}}
+line(black,.036,[-.96,.133,s*.906],[0,.123,s*.91],[.96,.133,s*.94])
+patch(black,(u,v)=>{let x=-.92+1.84*u,t=sin(pi*u)**.54;return [x,.42+.19*u+t*mix(-.266,.124,v),s*(.909+.064*x*x+.012*sin(pi*v))]})
+line(paint,.022,[-.917,.435,.96*s],[-.45,.61,.942*s],[.28,.69,.936*s],[.93,.61,.973*s])
+line(black,.023,[-.65,.75,s*.704],[-.61,.796,s*.962],[-.64,.85,s*1.01])
+ball(glass,-.66,.855,s*1.022,.109,.055,.089)
+}
+let roof=curve([[-1.18,.674,.69],[-.88,.81,.746],[-.31,1.097,.72],[.09,1.171,.711],[.52,1.149,.69],[1.03,.974,.674],[1.59,.767,.587]])
+for(let s of [-1,1]){
+function canopy(u,v){let [x,h,w]=roof(u);return [x,.68+(h-.68)*Math.pow(1-v**4,.52),s*w*v]}
+patch(glass,canopy,120,42)
+line(paint,.026,...Array.from({length:32},(_,i)=>canopy(.165+i*.024,.99-.25*sin(pi*i/31))))
+line(black,.012,canopy(.63,.748),canopy(.65,.935),canopy(.67,1))
+line(paint,.037,[.76,1.005,.527*s],[1.37,.86,.66*s],[1.98,.8,.747*s])
+}
+ball(black,.4,1.154,0,.37,.046,.128)
+ball(black,-1.94,.116,0,.393,.042,.957)
+ball(black,0,.18,0,2.24,.097,.834)
+for(let s of [-1,1]){
+patch(paint,(u,v)=>[-2.28+.11*u**2+.055*sin(pi*v),mix(.44+.044*u,.132,v),s*.844*u])
+patch(black,(u,v)=>[-2.3+.125*u*u,mix(.377+.06*u**3,.142,v),s*(.76-.165*v)*u])
+ball(black,-2.169,.29,.738*s,.096,.169,.081)
+let lamp=curve([[-2.17,.16,.724],[-2.216,.355,.805],[-2.21,.478,.764],[-2.14,.534,.698],[-2.154,.526,.535]])
+function face(u,v){let [x,y,z]=lamp(u),w=.012+.088*sin(pi*u)**.57;return [x-.041-w*v*.39,y-w*v*sin(pi*u*.72),s*(z-w*v*cos(pi*u*.72))]}
+patch(glass,face,60,12)
+line(led,.009,...Array.from({length:21},(_,i)=>face(.37+.61*i/20,.09)))
+ball(led,-2.233,.467,s*.701,.018,.02,.026)
+patch(black,(u,v)=>[-1.97+.53*u,.602+.091*u-.012*u*u+.013*v*sin(pi*u),s*(.216+.233*u+.092*sin(pi*u)*v)],36,6)
+line(black,.025,[1.59,.78,.44*s],[1.77,.974,.44*s])
+patch(paint,(u,v)=>[2.19-.055*u**2+.009*sin(pi*v),.606+.166*v,s*u*.865])
+for(let j=0;j<9;j++)line(rim,.002,[2.204,.43+.024*j,0],[2.19,.43+.024*j,s*.43],[2.155,.43+.024*j,s*.84])
+patch(black,(u,v)=>[2.2-.055*u**2,.148+v*(.543+.067*u**4),s*u*.88])
+line(red,.012,[2.216,.678,0],[2.196,.683,.51*s],[2.164,.741,.798*s],[2.173,.577,.863*s],[2.192,.39,.815*s])
+for(let i=1;i<=4;i++) mesh(new T.BoxGeometry(.43,.165,.02),black,2.036,.178,i*.172*s)
+}
+ball(black,1.86,.973,0,.203,.028,.898)
+ball(silver,2.212,.551,0,.043,.082,.173);ball(black,2.233,.551,0,.038,.067,.155)
+let shadow=document.createElement('canvas');shadow.width=shadow.height=256;let sc=shadow.getContext('2d'),gr=sc.createRadialGradient(128,128,0,128,128,128);['#000e','#000c','#0008','#0002','#0000'].forEach((c,i)=>gr.addColorStop([0,.51,.68,.84,1][i],c));sc.fillStyle=gr;sc.fillRect(0,0,256,256)
+function shade(x,z,w,h){mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadow),transparent:true,depthWrite:false}),x,0,z).rotation.x=-pi/2}
+shade(0,0,6.4,3.2);for(let x of [-1.34,1.34])for(let z of [-.85,.85])shade(x,z,1.3,.72)
+for(let [name,c] of Object.entries({Papaya:'#ff7400',Silver:'#bec5cc',Onyx:'#252630',Azure:'#0085da',Crimson:'#cf1325'})){
+let b=document.createElement('button');b.title=name;b.setAttribute('aria-label',name);b.innerHTML='<i style="--c:'+c+'"></i>';colors.append(b);b.onclick=()=>{paint.color.set(c);for(let k of colors.children)k.setAttribute('aria-pressed',k===b);draw()}}
+let a=-.86,e=.24,d=1,auto=false,pts=new Map,can=R.domElement
+function draw(){let r=Math.max(7.85,5.85/C.aspect)*d;C.position.set(r*sin(a)*cos(e),.55+r*sin(e),r*cos(a)*cos(e));C.lookAt(0,.55,0);R.render(S,C)}
+function run(v){auto=v;spin.textContent=v?'Ⅱ Pause':'Orbit'}
+function pose(x){a=x;e=x===0?.07:.24;d=1;run(false);draw()}
+onresize=()=>{C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();R.setSize(innerWidth,innerHeight);draw()};onresize();colors.firstChild.click()
+spin.onclick=()=>run(!auto)
+can.onpointerdown=q=>{run(false);can.setPointerCapture(q.pointerId);pts.set(q.pointerId,q)}
+can.onpointerup=can.onpointercancel=q=>pts.delete(q.pointerId)
+function zoom(f){d=Math.max(.48,Math.min(1.8,d*f));draw()}
+can.onwheel=q=>zoom(Math.exp(q.deltaY*.001))
+can.onpointermove=q=>{let p=pts.get(q.pointerId);if(!p)return;pts.set(q.pointerId,q);let other=[...pts.values()].find(o=>o!==q);if(other){let dist=t=>Math.hypot(t.clientX-other.clientX,t.clientY-other.clientY);return zoom(dist(p)/Math.max(1,dist(q)))}a-=(q.clientX-p.clientX)*.009;e=Math.min(1.52,Math.max(.018,e+(q.clientY-p.clientY)*.007));draw()}
+let last=0;function tick(t){if(auto){a+=Math.min(60,t-last)*.00032;draw()}last=t;requestAnimationFrame(tick)}tick(0)
+</script>
+
