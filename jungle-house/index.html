@@ -8,25 +8,25 @@
 html,body{margin:0;height:100%;overflow:hidden;background:#0b2e1f;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#fff}
 #c{position:fixed;inset:0;display:block;touch-action:none}
 .top{position:fixed;top:calc(env(safe-area-inset-top) + 14px);left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.55)}
-h1{margin:0;font-size:30px;line-height:1;letter-spacing:-.02em}
-.sub{margin-top:5px;font-size:14px;opacity:.92}
+h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:44px;line-height:.95;letter-spacing:-.035em}
+.sub{margin-top:8px;font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#f3e5bb}
 .badge{pointer-events:none;background:rgba(6,35,24,.55);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(8px);padding:8px 12px;border-radius:999px;font-size:13px;font-weight:650;white-space:nowrap}
 .bar{position:fixed;left:14px;right:14px;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;align-items:stretch}
-button{border:0;border-radius:999px;font:inherit;font-weight:750;cursor:pointer;min-height:56px;padding:0 18px;background:rgba(255,255,255,.92);color:#123524;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+button{border:1px solid rgba(255,255,255,.28);border-radius:999px;font:inherit;font-weight:650;cursor:pointer;min-height:56px;padding:0 18px;background:rgba(10,32,24,.72);color:#f6efd8;backdrop-filter:blur(10px);box-shadow:0 8px 28px rgba(0,0,0,.35)}
 button:active{transform:scale(.98)}
-#explore{flex:1;background:#ffb627;color:#2a1a00;font-size:17px;white-space:nowrap}
-button.on{background:#123524;color:#fff;outline:2px solid rgba(255,255,255,.7)}
+#explore{flex:1;background:#f6efd8;color:#182920;font-size:16px;white-space:nowrap}
+button.on{background:#2e5a40;color:#fff;outline:2px solid rgba(246,239,216,.8)}
 .card{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);background:rgba(5,30,20,.78);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(12px);border-radius:20px;padding:14px 16px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
 .card.show{opacity:1;transform:none}
 .card b{font-size:18px}.card p{margin:4px 0 0;font-size:14.5px;line-height:1.45;opacity:.94}
-.hint{position:fixed;top:calc(env(safe-area-inset-top) + 86px);left:16px;font-size:13px;background:rgba(6,35,24,.45);padding:7px 11px;border-radius:999px;backdrop-filter:blur(8px)}
+.hint{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 84px);left:50%;transform:translateX(-50%);font-size:12.5px;white-space:nowrap;text-shadow:0 2px 10px #000;opacity:.95}
 @media(max-width:430px){h1{font-size:27px}.badge{display:none}button{padding:0 14px}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/build/three.module.js","three/addons/":"./vendor/examples/jsm/"}}</script>
 </head><body>
 <canvas id="c"></canvas>
-<div class="top"><div><h1>Emerald Canopy</h1><div class="sub">A jungle treehouse by Muse</div></div><div class="badge" id="mode">Golden day</div></div>
-<div class="hint">Drag to look around · pinch to zoom · tap the house</div>
+<div class="top"><div><h1>Emerald Canopy</h1><div class="sub">Rainforest &nbsp;/&nbsp; Emerald Canopy</div></div><div class="badge" id="mode">Golden day</div></div>
+<div class="hint">Drag to orbit &nbsp;·&nbsp; Pinch to zoom &nbsp;·&nbsp; Tap details</div>
 <div class="card" id="card"><b id="ct"></b><p id="cp"></p></div>
 <div class="bar">
 <button id="explore">Explore the treehouse</button>
@@ -36,7 +36,7 @@ button.on{background:#123524;color:#fff;outline:2px solid rgba(255,255,255,.7)}
 <script type="module">
 import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
-const VERSION='jungle-house-v1.0.0'; window.__version=VERSION;
+const VERSION='jungle-house-v1.1.0'; window.__version=VERSION;
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
 renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio,1.25),2));
@@ -44,11 +44,11 @@ renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.12;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
-scene.fog=new THREE.FogExp2(0xbfe3c8,0.011);
+scene.fog=new THREE.FogExp2(0x9dbfa8,0.019);
 const camera=new THREE.PerspectiveCamera(52,1,.1,300);
-camera.position.set(21,13,27);
+camera.position.set(13.5,6.6,21.5);
 const controls=new OrbitControls(camera,canvas);
-controls.target.set(0,7,0); controls.enableDamping=true; controls.maxPolarAngle=1.52; controls.minDistance=7; controls.maxDistance=55; controls.autoRotate=true; controls.autoRotateSpeed=.45;
+controls.target.set(-.5,5.9,1); controls.enableDamping=true; controls.maxPolarAngle=1.52; controls.minDistance=7; controls.maxDistance=55; controls.autoRotate=true; controls.autoRotateSpeed=.45;
 canvas.addEventListener('pointerdown',()=>controls.autoRotate=false,{once:true});
 
 // procedural canvas textures
@@ -120,7 +120,7 @@ function tree(x,z,s=1,big=false){
  const trunk=mesh(new THREE.CylinderGeometry(.42*s,.85*s,7.5*s,9),M.bark,0,3.75*s,0,g); trunk.rotation.z=(rnd()-.5)*.12;
  for(let i=0;i<5;i++){const a=i/5*Math.PI*2+rnd();const root=mesh(new THREE.ConeGeometry(.32*s,2.4*s,6),M.bark,Math.cos(a)*.8*s,.7*s,Math.sin(a)*.8*s,g);root.rotation.z=Math.cos(a)*.8;root.rotation.x=-Math.sin(a)*.8}
  const blobs=big?13:7;
- for(let i=0;i<blobs;i++){const a=rnd()*Math.PI*2,r=(big?1.2+2.4*rnd():1.7*rnd())*s;const b=mesh(new THREE.IcosahedronGeometry((big?1.1+rnd()*1.1:1.5+rnd()*1.5)*s,1),canopyMats[(rnd()*6)|0],Math.cos(a)*r,(big?10.6+rnd()*2.4:7.4+rnd()*2.6)*s,Math.sin(a)*r,g);b.scale.y=.72}
+ for(let i=0;i<blobs;i++){const a=rnd()*Math.PI*2,r=(big?1.2+2.4*rnd():1.7*rnd())*s;const b=mesh(new THREE.IcosahedronGeometry((big?.85+rnd()*.75:1.5+rnd()*1.5)*s,1),canopyMats[(rnd()*6)|0],Math.cos(a)*r,(big?12.2+rnd()*2.2:7.4+rnd()*2.6)*s,Math.sin(a)*r,g);b.scale.y=.72}
  // hanging vines
  for(let i=0;i<(big?9:3);i++){const a=rnd()*Math.PI*2,r=(1.5+rnd()*2)*s;const v=mesh(new THREE.CylinderGeometry(.035*s,.05*s,3.4*s,5),canopyMats[3],Math.cos(a)*r,5.6*s,Math.sin(a)*r,g);v.castShadow=false}
  return g;
@@ -146,10 +146,10 @@ mesh(new THREE.BoxGeometry(5.6,3.4,.25),M.plank,0,1.7,-2.2,hut);
 mesh(new THREE.BoxGeometry(.25,3.4,4.6),M.plank,-2.8,1.7,0,hut);
 mesh(new THREE.BoxGeometry(.25,3.4,4.6),M.plank,2.8,1.7,0,hut);
 // front wall with door gap: two panels + lintel
-mesh(new THREE.BoxGeometry(2,3.4,.25),M.plank,-1.8,1.7,2.2,hut);
-mesh(new THREE.BoxGeometry(2,3.4,.25),M.plank,1.8,1.7,2.2,hut);
-mesh(new THREE.BoxGeometry(1.7,.8,.25),M.plank,0,3,2.2,hut);
-const door=mesh(new THREE.BoxGeometry(1.35,2.55,.12),M.darkWood,.95,1.28,2.38,hut); door.rotation.y=-.55;
+mesh(new THREE.BoxGeometry(1.05,3.4,.25),M.plank,-2.28,1.7,2.2,hut);
+mesh(new THREE.BoxGeometry(1.05,3.4,.25),M.plank,2.28,1.7,2.2,hut);
+mesh(new THREE.BoxGeometry(3.6,.55,.25),M.plank,0,3.12,2.2,hut);
+const door=mesh(new THREE.BoxGeometry(1.35,2.55,.12),M.darkWood,.95,1.28,2.38,hut); door.position.set(2.05,1.28,2.55);door.rotation.y=-1.15;
 // roof: layered thatch cone, slightly squashed
 for(let i=0;i<3;i++){const roof=mesh(new THREE.ConeGeometry(4.9-i*.55,1.7,9),M.thatch,0,4.15+i*.78,0,hut);roof.scale.z=.82;roof.rotation.y=.18}
 mesh(new THREE.SphereGeometry(.34,12,10),M.darkWood,0,6.15,0,hut);
@@ -159,7 +159,7 @@ function window_(x,y,z,ry,parent=hut){const g=new THREE.Group();g.position.set(x
  mesh(new THREE.BoxGeometry(1.15,1.15,.1),winMat,0,0,0,g);
  mesh(new THREE.BoxGeometry(1.3,.12,.16),M.darkWood,0,.62,0,g);mesh(new THREE.BoxGeometry(1.3,.12,.16),M.darkWood,0,-.62,0,g);
  mesh(new THREE.BoxGeometry(.1,1.15,.14),M.darkWood,0,0,.02,g);mesh(new THREE.BoxGeometry(1.15,.1,.14),M.darkWood,0,0,.02,g);return g}
-window_(-1.8,1.95,2.36,0); window_(1.8,1.95,2.36,0); window_(-2.96,1.95,0,-Math.PI/2); window_(2.96,1.95,-.8,Math.PI/2);
+window_(-2.28,1.95,2.36,0); window_(2.28,1.95,2.36,0); window_(-2.96,1.95,0,-Math.PI/2); window_(2.96,1.95,-.8,Math.PI/2);
 tag(hut,'Main treehouse','Sleeping loft, warm windows and a thatch roof in the biggest tree. Tap Night to see it glow.');
 // balcony railing
 for(let i=-4;i<=4;i++){mesh(new THREE.CylinderGeometry(.06,.06,1.05,6),M.darkWood,i*1.08,.65,4.25,house);mesh(new THREE.CylinderGeometry(.06,.06,1.05,6),M.darkWood,4.65,.65,i*.98,house)}
@@ -220,6 +220,109 @@ for(let i=0;i<7;i++){const b=new THREE.Group();const mat=new THREE.MeshBasicMate
 const leaves=points(220,[52,15,52,2],0x7ec850,.17,.75);
 const rainPts=points(1500,[60,30,60,0],0xbfe4ff,.14,0);
 
+
+// ===== v1.1 detail pass: interior, lagoon, dense foliage =====
+const cream=new THREE.MeshStandardMaterial({color:0xf3ead8,roughness:.9});
+const sage=new THREE.MeshStandardMaterial({color:0x7d9b76,roughness:.95});
+const terra=new THREE.MeshStandardMaterial({color:0xb56545,roughness:.9});
+// interior visible through open front
+const interior=new THREE.Group();hut.add(interior);
+mesh(new THREE.BoxGeometry(5.2,3.1,.08),new THREE.MeshStandardMaterial({color:0xe9d3ae,emissive:0x8a5a28,emissiveIntensity:.35,roughness:.95}),0,1.75,-2.05,interior);
+mesh(new THREE.BoxGeometry(4.6,.08,3.6),new THREE.MeshStandardMaterial({color:0x8a4f3a,roughness:1}),0,.22,0,interior); // rug base
+mesh(new THREE.BoxGeometry(3.9,.09,2.9),new THREE.MeshStandardMaterial({color:0xc7a06a,roughness:1}),0,.24,0,interior);
+// bed with headboard, mattress, blanket, pillows
+mesh(new THREE.BoxGeometry(3.1,.45,1.9),M.darkWood,-.9,.55,-.15,interior);
+mesh(new THREE.BoxGeometry(3,.32,1.75),cream,-.9,.92,-.15,interior);
+mesh(new THREE.BoxGeometry(1.9,.16,1.8),sage,-.35,1.12,-.15,interior);
+mesh(new THREE.BoxGeometry(.18,1.5,1.9),M.darkWood,-2.45,1.05,-.15,interior);
+for(const dz of[-.45,.45]){const pil=mesh(new THREE.BoxGeometry(.75,.22,.68),cream,-2.0,1.18,-.15+dz,interior);pil.rotation.z=.12}
+// side table + lamp + books
+mesh(new THREE.CylinderGeometry(.42,.36,.75,10),M.darkWood,1.55,.62,-1.55,interior);
+const lampShade=mesh(new THREE.CylinderGeometry(.3,.42,.5,12,1,true),new THREE.MeshStandardMaterial({color:0xffe2ae,emissive:0xffb85c,emissiveIntensity:1.6,side:THREE.DoubleSide}),1.55,1.35,-1.55,interior);
+const inLight=new THREE.PointLight(0xffbe78,16,11,1.6);inLight.position.set(.4,2.2,.6);interior.add(inLight);
+const bookCols=[0xb5452f,0x2e6f8e,0xd9a441,0x4a7d4f,0x7a4a8e];
+for(let i=0;i<5;i++)mesh(new THREE.BoxGeometry(.09,.52,.38),new THREE.MeshStandardMaterial({color:bookCols[i],roughness:.8}),1.15+i*.13,.55,.95,interior);
+// shelf, hanging lamp, curtains, wall art
+mesh(new THREE.BoxGeometry(2.2,.1,.45),M.darkWood,1.2,2.15,-2.0,interior);
+for(let i=0;i<6;i++)mesh(new THREE.BoxGeometry(.1,.55,.34),new THREE.MeshStandardMaterial({color:bookCols[i%5]}),.45+i*.16,2.48,-2.0,interior);
+mesh(new THREE.CylinderGeometry(.02,.02,.8,6),M.darkWood,0,3.0,.4,interior);
+mesh(new THREE.CylinderGeometry(.34,.5,.45,12,1,true),lampShade.material,0,2.45,.4,interior);
+for(const dx of[-2.45,2.45]){const cur=mesh(new THREE.PlaneGeometry(.45,2.7,6,1),new THREE.MeshStandardMaterial({color:0xe8dcc0,side:THREE.DoubleSide,roughness:1}),dx,1.65,2.32,interior);
+ const pp=cur.geometry.attributes.position;for(let i=0;i<pp.count;i++)pp.setZ(i,Math.sin(pp.getX(i)*14)*.07);cur.geometry.computeVertexNormals()}
+// balcony furniture: chair, small table, plant pots, crates, barrel
+const chair=new THREE.Group();chair.position.set(3.7,.15,1.2);chair.rotation.y=-.6;house.add(chair);
+mesh(new THREE.BoxGeometry(.85,.1,.8),M.plank,0,.55,0,chair);mesh(new THREE.BoxGeometry(.85,1,.1),M.plank,0,1.05,-.38,chair);
+for(const [dx,dz] of[[-.35,-.3],[.35,-.3],[-.35,.3],[.35,.3]])mesh(new THREE.CylinderGeometry(.05,.05,.55,6),M.darkWood,dx,.27,dz,chair);
+mesh(new THREE.CylinderGeometry(.5,.42,.7,10),M.darkWood,2.7,.5,2.2,house);
+function pot(x,y,z,parent){mesh(new THREE.CylinderGeometry(.24,.17,.38,9),terra,x,y,z,parent);
+ for(let i=0;i<6;i++){const l=mesh(new THREE.PlaneGeometry(.55,.75),M.leaf,x,y+.45,z,parent);l.rotation.y=i*1.05;l.rotation.x=-.35}}
+pot(4.25,.35,3.8,house);pot(-4.25,.35,3.8,house);pot(2.7,1.05,2.2,house);
+mesh(new THREE.BoxGeometry(.9,.9,.9),M.plank,-4.0,.6,-3.4,house);
+mesh(new THREE.BoxGeometry(.7,.7,.7),M.plank,-3.9,1.4,-3.35,house);
+const barrel=mesh(new THREE.CylinderGeometry(.48,.48,1.05,12),M.plank,4.15,.68,-3.3,house);
+for(const dy of[-.32,0,.32]){const hoop=mesh(new THREE.TorusGeometry(.49,.035,6,20),M.darkWood,4.15,.68+dy,-3.3,house);hoop.rotation.x=Math.PI/2}
+// thatch fringe strands around roof edge
+for(let i=0;i<70;i++){const a=i/70*Math.PI*2;const st=mesh(new THREE.CylinderGeometry(.018,.028,.85,4),M.thatch,Math.cos(a)*4.55,3.55,Math.sin(a)*3.75,hut);st.rotation.z=Math.cos(a)*.28;st.rotation.x=-Math.sin(a)*.28;st.castShadow=false}
+// hanging plants from balcony edge
+for(let i=0;i<9;i++){const x=-4+i;pot(x,-.15,4.45,house);
+ const v=mesh(new THREE.CylinderGeometry(.025,.04,1.5+rnd(),5),canopyMats[3],x,-1.0,4.5,house);v.castShadow=false}
+// deck steps down toward lagoon pool (front-right)
+const steps=new THREE.Group();scene.add(steps);
+for(let i=0;i<9;i++){const st=mesh(new THREE.BoxGeometry(2.6,.22,.85),M.plank,5.2+i*.62,7.1-i*.78,6.2+i*.55,steps);st.rotation.y=-.72}
+for(const side of[-1.25,1.25])for(let i=0;i<5;i++){const px=5.2+i*1.24+Math.sin(-.72)*side,pz=6.2+i*1.1+Math.cos(-.72)*side;
+ mesh(new THREE.CylinderGeometry(.07,.07,1.15,7),M.darkWood,px,7.4-i*1.56,pz,steps)}
+tag(steps,'Lagoon steps','Wooden steps from the deck down to the water, for morning swims.');
+// lagoon foreground: bigger pool toward camera, lily pads, ripples, reflection streaks
+const lagoon=mesh(new THREE.CircleGeometry(14.5,40),new THREE.MeshPhysicalMaterial({color:0x14586a,roughness:.08,transparent:true,opacity:.88}),6,.05,15);
+lagoon.rotation.x=-Math.PI/2;lagoon.scale.set(1.25,.72,1);lagoon.castShadow=false;
+tag(lagoon,'Lagoon','Still dark water under the treehouse, reflecting the warm windows.');
+const padMat=new THREE.MeshStandardMaterial({color:0x4d8f4a,roughness:.9,side:THREE.DoubleSide});
+const ripples=[];
+for(let i=0;i<26;i++){const a=rnd()*Math.PI*2,r=2+rnd()*9;const px=6+Math.cos(a)*r*1.15,pz=15+Math.sin(a)*r*.62;
+ const pad=mesh(new THREE.CircleGeometry(.32+rnd()*.42,9,0.4,5.4),padMat,px,.12,pz);pad.rotation.x=-Math.PI/2;pad.rotation.z=rnd()*3;pad.castShadow=false;
+ if(i%6===0)mesh(new THREE.SphereGeometry(.13,8,8),new THREE.MeshStandardMaterial({color:0xffb7d5,roughness:.7}),px,.22,pz)}
+for(let i=0;i<7;i++){const ring=mesh(new THREE.RingGeometry(.5,.56,28),new THREE.MeshBasicMaterial({color:0xdff5ee,transparent:true,opacity:.35,side:THREE.DoubleSide,depthWrite:false}),3+rnd()*9,.13,13+rnd()*8);
+ ring.rotation.x=-Math.PI/2;ring.castShadow=false;ripples.push({ring,ph:rnd()*7})}
+for(let i=0;i<12;i++){const streak=mesh(new THREE.PlaneGeometry(.16+rnd()*.2,1.2+rnd()*2.2),new THREE.MeshBasicMaterial({color:0xffc978,transparent:true,opacity:.4,depthWrite:false}),1+rnd()*11,.14,11+rnd()*10);
+ streak.rotation.x=-Math.PI/2;streak.castShadow=false}
+// path stones, mushrooms, ground crates
+for(let i=0;i<14;i++){const t=i/13;const st=mesh(new THREE.CylinderGeometry(.55+rnd()*.3,.65,.16,8),M.rock,2.5+Math.sin(t*4)*1.2+t*4,.09,6+t*8);st.castShadow=false}
+for(let i=0;i<20;i++){const a=rnd()*Math.PI*2,r=5+rnd()*17,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ mesh(new THREE.CylinderGeometry(.07,.1,.32,7),cream,x,.16,z);
+ mesh(new THREE.ConeGeometry(.24,.24,9),new THREE.MeshStandardMaterial({color:i%2?0xc2543a:0xd9a441,roughness:.8}),x,.42,z)}
+// dense leaf-card framing: foreground + mid layers (original placement)
+function leafCluster(x,y,z,s,ry=0){const g=new THREE.Group();g.position.set(x,y,z);g.rotation.y=ry;scene.add(g);
+ for(let i=0;i<7;i++){const l=mesh(new THREE.PlaneGeometry(2.6*s,3.2*s),M.leaf,(rnd()-.5)*1.6*s,(rnd()-.5)*1.2*s,(rnd()-.5)*.8,g);
+  l.rotation.set(-.5+rnd()*.7,rnd()*3.14,-.6+rnd()*1.2);l.castShadow=false}return g}
+leafCluster(-16,3.4,15,1.05,.6);leafCluster(17,3.0,14,1.1,-.6);leafCluster(-14,9,4,1.7,1.1);leafCluster(15,10,2,1.7,-1.1);
+leafCluster(-9,12.5,-6,1.8,.4);leafCluster(11,13,-7,1.8,-.4);leafCluster(0,15.5,-12,2,0);
+for(let i=0;i<26;i++){const a=rnd()*Math.PI*2,r=11+rnd()*24;leafCluster(Math.cos(a)*r,2.2+rnd()*5,Math.sin(a)*r,.9+rnd()*.9,rnd()*3)}
+// god rays + extra mist layers
+const rayMat=new THREE.MeshBasicMaterial({color:0xfff0bd,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide});
+for(let i=0;i<5;i++){const ray=mesh(new THREE.ConeGeometry(2.2+i*.7,26,10,1,true),rayMat,-8+i*5,13,-8-i*2);ray.rotation.z=.42;ray.castShadow=false}
+for(let i=0;i<16;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({color:0xe6f2e4,transparent:true,opacity:.10,depthWrite:false}));
+ s.position.set((rnd()-.5)*44,2+rnd()*7,-6-rnd()*22);s.scale.set(11+rnd()*9,3.2,1);scene.add(s);mist.push(s)}
+// bridge vertical ropes + knots
+for(let i=0;i<=16;i+=2){const t=i/16,p=bStart.clone().lerp(bEnd,t);p.y-=Math.sin(t*Math.PI)*.85;
+ for(const side of[-.62,.62]){const dir=bEnd.clone().sub(bStart).normalize();const perp=new THREE.Vector3(-dir.z,0,dir.x);
+  const q=p.clone().add(perp.clone().multiplyScalar(side));
+  mesh(new THREE.CylinderGeometry(.025,.025,1,5),M.rope,q.x,q.y+.5,q.z,bridge);
+  mesh(new THREE.SphereGeometry(.07,7,6),M.rope,q.x,q.y+1,q.z,bridge)}}
+// campfire smoke
+const smoke=[];
+for(let i=0;i<8;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({color:0xcfd8d2,transparent:true,opacity:.16,depthWrite:false}));
+ s.position.set(6.5,1.6+i*.55,7.5);s.scale.set(.8+i*.22,1,1);scene.add(s);smoke.push({s,ph:i/8})}
+// butterflies
+const butterflies=[];
+for(let i=0;i<9;i++){const b=new THREE.Group();const mat=new THREE.MeshBasicMaterial({color:[0xff9f43,0x6ec6ff,0xff7ab8][i%3],side:THREE.DoubleSide});
+ const w1=new THREE.Mesh(new THREE.PlaneGeometry(.42,.3),mat);w1.position.x=-.2;const w2=w1.clone();w2.position.x=.2;b.add(w1,w2);scene.add(b);
+ butterflies.push({b,w1,w2,cx:(rnd()-.5)*20,cz:4+rnd()*12,ph:rnd()*7})}
+window.__extra=(t,dt)=>{ripples.forEach(o=>{const k=((t*.35+o.ph)%1);o.ring.scale.setScalar(.6+k*2.6);o.ring.material.opacity=.38*(1-k)});
+ smoke.forEach(o=>{const k=((t*.14+o.ph)%1);o.s.position.y=1.5+k*4.4;o.s.position.x=6.5+Math.sin(t+o.ph*7)*.4+k*1.1;o.s.material.opacity=.17*(1-k)});
+ butterflies.forEach(o=>{o.b.position.set(o.cx+Math.sin(t*.55+o.ph)*3.2,2.4+Math.sin(t*1.6+o.ph)*.8,o.cz+Math.cos(t*.42+o.ph)*2.6);
+  o.b.rotation.y=t*.55+o.ph;const f=Math.sin(t*13+o.ph)*.95;o.w1.rotation.y=f;o.w2.rotation.y=-f});
+ inLight.intensity=26+Math.sin(t*7.3)*2+nightT*10;};
+
 // day/night + rain state
 let nightT=0,nightTarget=0,raining=false;
 const C=h=>new THREE.Color(h);
@@ -251,7 +354,7 @@ nightBtn.onclick=()=>{nightTarget=nightTarget?0:1;nightBtn.classList.toggle('on'
 rainBtn.onclick=()=>{raining=!raining;rainBtn.classList.toggle('on',raining);
  showCard(raining?'Jungle rain':'Rain stops',raining?'Warm rain on the thatch roof. The waterfall and river run faster.':'Steam rises off the leaves and the birds come back out.')};
 // camera tour
-const tour=[{p:[17,10,22],t:[0,6,0],title:'Emerald Canopy',text:'One giant tree, two huts, a rope bridge and a waterfall. Drag any time to take over.'},
+const tour=[{p:[13.5,6.6,21.5],t:[-.5,5.9,1],title:'Emerald Canopy',text:'One giant tree, two huts, a rope bridge and a waterfall. Drag any time to take over.'},
 {p:[9,9.5,13],t:[-.7,8.6,0],title:'Main treehouse',text:'Balcony, hammock and warm windows, high in the canopy.'},
 {p:[-7,10.5,6],t:[-12,8.8,-6],title:'Rope bridge',text:'Across to the round lookout hut. It bounces as you cross.'},
 {p:[19,5,-4],t:[10.5,4.5,-15],title:'Waterfall',text:'Down the rocks into the pool, then out along the river.'},
@@ -294,6 +397,6 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
  if(touring){tourT+=dt/3.4;const k=Math.min(1,tourT),e=k*k*(3-2*k);
   camera.position.lerpVectors(fromP,toP,e);controls.target.lerpVectors(fromT,toT,e);
   if(k>=1){tourI++;if(tourI>=tour.length){touring=false;exploreBtn.textContent='Explore the treehouse';exploreBtn.classList.remove('on')}else startLeg(tourI)}}
- controls.update();renderer.render(scene,camera)}
+ window.__extra&&window.__extra(t,dt);controls.update();renderer.render(scene,camera)}
 animate();
 </script></body></html>
