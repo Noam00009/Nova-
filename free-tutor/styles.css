@@ -130,3 +130,6 @@ h2.section{font-size:20px;margin:22px 0 12px}
 .nav-btn.active{color:var(--accent);background:var(--surface2)}
 .weak-list{margin:0;padding-inline-start:20px;line-height:1.8;font-size:16px}
 @media print{.bottomnav,.topbar,.btn-row,.back-btn{display:none}body{padding:0;background:#fff}.glow{display:none}}
+
+:root{--bg:#faf8f3;--border:#dedbd2;--accent:#ae391a;--muted:#655d54;--radius:12px;--shadow:0 2px 3px #43281608}.glow{opacity:0}.subject-card{border-block-start:3px solid var(--accent);text-align:start}.lesson-row{line-height:1.55}.hero h1{text-wrap:balance}.xp-pill,.stat{font-variant-numeric:tabular-nums}.lang-btn{min-height:42px}.progressbar{background:#e8e4db}
+:is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #264caa;outline-offset:3px;box-shadow:0 0 0 2px #10161c}
