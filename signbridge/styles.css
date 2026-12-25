@@ -448,3 +448,5 @@ a{color:#7dd3fc}
 
 :root{--radius:13px;--muted:#b7c5d6;--line:#314157}.brand-mark,.card,.btn.primary{box-shadow:none}.btn.primary{background:#5ee4ef;color:#041d28}.bubble{border-radius:14px;line-height:1.55;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext}.intro,.honest{line-height:1.65;text-wrap:pretty}.lang-toggle button{min-height:44px}.status{font-weight:600}
 :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #6bdafa;outline-offset:3px;box-shadow:0 0 0 2px #10161c}
+
+.topbar{background:#073e4c;border-bottom:2px solid #6ee7e0}.topbar .brand-tag{color:#c6f6f3}#talkSegments{background:#102d38;border-radius:12px;padding:6px;border-color:#467783}#talkSegments .seg-btn{border-radius:8px;min-height:48px;color:#dbf5fb;font-weight:700}#talkSegments .seg-btn.active{background:#85f1dc;color:#062f37;box-shadow:none}#quickReplies button{border-radius:9px;background:#153541;color:#edfcff;border-color:#376575}

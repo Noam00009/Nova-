@@ -701,3 +701,5 @@ input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent)
 
 .sidebar .card{box-shadow:none;border-radius:12px}.composer{box-shadow:0 3px 12px #4523090a;border-radius:16px}.composer:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}.bubble{line-height:1.65;overflow-wrap:anywhere;text-align:start;unicode-bidi:plaintext}.bubble pre{overflow:auto;max-width:100%}.brand-name{letter-spacing:-.025em}@media(max-width:640px){.composer textarea{font-size:16px}}
 :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #264caa;outline-offset:3px;box-shadow:0 0 0 2px #10161c}
+
+main .topbar{background:#392b47;color:#fff6ed;border-bottom:3px solid #ff996e}.topbar .topbar-name{font-size:21px;color:#fff6ed}.topbar .icon-btn{color:#ffefe2}.sidebar #newChatBtn{background:#422d50;color:white;box-shadow:none;border-radius:8px}main .composer{border:2px solid #ad6848;border-radius:14px}main .bubble{border-radius:14px}

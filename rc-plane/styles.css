@@ -59,3 +59,5 @@ footer{text-align:center;color:var(--muted);padding:10px;font-size:13px}
 
 :root{--bg:#070d14;--card:#0e1924;--line:#293c50;--muted:#b1c4d7}.card,.force{border-radius:9px;box-shadow:none}.stage-card{border-top:2px solid var(--cyan)}.force,.slider-row,.bat-row{font-variant-numeric:tabular-nums}.force{background:#09121b}.views button{min-height:42px}.stage-hint{line-height:1.5}.slider-row input{accent-color:var(--cyan)}
 :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid #6bdafa;outline-offset:3px;box-shadow:0 0 0 2px #10161c}
+
+body .topbar{background:#123b61;color:white;border-bottom:3px solid #64defe}.topbar .brand{letter-spacing:-.03em;font-size:20px}.topbar .sub{color:#d3eafa}.stage-card{background:#092139;border:1px solid #366385;border-radius:4px}.stage-hint{color:#d6edff;background:#102d48;padding:8px}.big-btn:not(.red):not(.ghost):not(.on){background:#a2eaff;color:#08233e}.big-btn{border-radius:5px}
