@@ -38,12 +38,12 @@ function cue(a,b,len,vol=.06,noise=false){
 }
 $('#sound').onclick=()=>{ac??=new (window.AudioContext||window.webkitAudioContext)();ac.resume();muted=!muted;$('#sound').setAttribute('aria-pressed',!muted);$('#waves').setAttribute('d',muted?'M17 10l5 5m0-5-5 5':'M16 8q4 4 0 8m3-11q6 7 0 14');cue(370,760,.2)}
 function msg(s){if(hint.textContent!==s){hint.textContent=s;play.setAttribute('aria-label',s)}}
-function start(){
+let since=0,base=0;function start(){
  if(!ready)return
- if(hatch<0){press=true;cue(64,119,.7);msg('Keep it warm…')}
- else if(now-hatch>1.6&&fly<0){fly=now;flights++;cue(320,1100,.31);msg('');play.setAttribute('aria-label','Flying')}
+ if(hatch<0){if(press)return;since=performance.now();base=heat;press=true;cue(64,119,.7);msg('Keep it warm…')}
+ else if(now-hatch>1.6&&fly<0){fly=performance.now()/1000;flights++;cue(320,1100,.31);msg('');play.setAttribute('aria-label','Flying')}
 }
-function end(){press=false;if(hatch<0&&ready)msg(heat?'Hold to keep warming':'Hold the egg to warm it')}
+function end(){if(press){heat=clamp(base+(performance.now()-since)/3350);if(heat===1)return}press=false;if(hatch<0&&ready)msg(heat?'Hold to keep warming':'Hold the egg to warm it')}
 play.onpointerdown=e=>{if(e.isPrimary&&e.button===0){play.setPointerCapture(e.pointerId);start()}}
 play.onpointerup=play.onpointercancel=play.onlostpointercapture=window.onblur=end
 play.oncontextmenu=e=>e.preventDefault()
@@ -130,7 +130,7 @@ function loop(ms){
  now=ms/1000;let dt=Math.min(.055,now-last);last=now
  let t=reduce?0:now
  if(press&&hatch<0){
- heat=clamp(heat+dt/3.35)
+ heat=clamp(base+Math.max(0,performance.now()-since)/3350)
  if(heat>.1+stage*.16){stage++;cue(0,0,.14,.79,true);cue(340,70,.1);puff(210+sin(stage*4)*62,410+cos(stage*2)*58,6)}
  if(heat===1){shell();press=false;hatch=now;puff(210,408,95);cue(0,0,.86,1.25,true);cue(75,840,.82,.11);msg('');$('#meter').style.visibility='hidden'}
  }
