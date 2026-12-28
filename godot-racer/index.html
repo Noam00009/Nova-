@@ -9,7 +9,7 @@ header,#hud{top:max(5%,env(safe-area-inset-top))}
 footer{bottom:max(5%,env(safe-area-inset-bottom));gap:18px}
 small,a,button{font:bold 11px Arial;letter-spacing:2px;text-transform:uppercase;color:white}
 a{text-underline-offset:6px}
-h1{font:italic 1000 clamp(36px,min(12vw,8vh),92px)/.97 Arial,sans-serif;letter-spacing:-.07em;margin:9px 0;transform:skew(-5deg)}
+h1{font:italic 1000 clamp(36px,min(10vw,8vh),92px)/.97 Arial,sans-serif;letter-spacing:-.07em;margin:9px 0;transform:skew(-5deg)}
 em,small{color:#ffb88c}
 button{background:#10132396;border:1px solid #fff6;border-radius:12px;height:60px;min-width:60px;cursor:pointer}
 button:active{background:#ffffff60}
@@ -79,7 +79,7 @@ function palm(){
  for(let i=0;i<55;i++){let f=i/55,u=dx*f,b=dy*f-Math.sin(f*Math.PI)*48;
  line(g,ink,3,u,b,u+dx*.025,b+1);line(g,ink,2,u,b,u+dx*.09,b+(6+35*r())*Math.sin(f*Math.PI))}}
  return a}
-resize();onresize=resize;trees=Array.from({length:4},palm);
+resize();onresize=()=>{resize();draw()};trees=Array.from({length:4},palm);
 function coupe(paint){
  let a=layer(720,440),g=a.getContext('2d');g.translate(360,338);g.scale(2.6,2.6);
  function fill(t,s){g.fillStyle=t;g.fill(new Path2D(s))}
@@ -108,7 +108,7 @@ function coupe(paint){
 const fleet=['#fa3027','#5596dc','#e0dadd','#ffc442','#585269'].map(coupe)
 function car(u,y,w,i){
  c.save();c.translate(u,y);c.scale(w,w);
- for(let s of [-1,1]){let a=grad(c,0,0,0,.98,'#ff163a6b','#ff163a00');rect(c,a,s*.33-.065,-.05,.13,.98);glow(c,s*.34,.03,.43,'#ff243331')}
+ for(let s of [-1,1]){c.save();c.scale(.21,1);glow(c,s*1.57,.06,.87,'#ff182f58');c.restore();glow(c,s*.34,.03,.43,'#ff243331')}
  c.drawImage(fleet[i],-360/520,-338/520,720/520,440/520);c.restore()}
 function reset(){cars=[{z:48,l:-1,i:2},{z:71,l:1,i:1},{z:125,l:0,i:3}];lane=x=meters=points=combo=msg=0;v=78;next=47}
 function state(s){
@@ -144,7 +144,7 @@ function draw(){
  let a=F/max(.3,z),b=F/(z+length);c.fillStyle=col;c.beginPath();c.moveTo(X(n,a),Y+3.05*a);c.lineTo(X(n+w,a),Y+3.05*a);c.lineTo(X(n+w,b),Y+3.05*b);c.lineTo(X(n,b),Y+3.05*b);c.fill()}
  c.drawImage(sky,0,0,W,Y+4);c.drawImage(road,0,0,W,H);
  for(let side of [-1,1]){
- strip(5.48*side,.13*side,.3,420,'#fcd897');strip(5.85*side,32*side,.3,380,'#292337');
+ strip(5.48*side,.13*side,.3,420,'#fcd897');strip(5.85*side,260*side,.3,380,'#292337');
  strip(5.85*side,.47*side,.3,370,'#827181');strip(6.32*side,1.9*side,.3,370,'#4a4052');
  for(let i=0;i<23;i++){let z=8*i-meters%8;if(z>0)strip(1.78*side,.12*side,z,3.7,'#eeded1bd')}
  }
@@ -153,6 +153,27 @@ function draw(){
  let s=F/z,y=Y+3.05*s,k=i+Math.floor(meters/12);
  for(let j of [-1,1]){
  let u=X(j*7.4,s);
+ // Receding waterfront shops, with panes projected onto the side walls.
+ if(z>2 && z<105){
+ let far=F/(z+12),edge=X(j*9.3,s),end=X(j*9.3,far);
+ if(end>-5&&end<W+5){
+ let height=5+((k*13+j*2)%5)*1.7;
+ function wall(lo,hi,color,start=s,stop=far){
+ c.fillStyle=color;c.beginPath();
+ c.moveTo(X(j*9.3,start),Y+(3.05-lo)*start);
+ c.lineTo(X(j*9.3,stop),Y+(3.05-lo)*stop);
+ c.lineTo(X(j*9.3,stop),Y+(3.05-hi)*stop);
+ c.lineTo(X(j*9.3,start),Y+(3.05-hi)*start);c.fill()}
+ let tone=['#f4a369','#bcd2ea','#ffce86','#ff8c66'][k%4];
+ rect(c,'#29243a',edge,y-height*s,j*s*12,height*s);
+ wall(0,height,k%2?'#262137':'#35293e');
+ wall(3.1,3.24,tone);wall(height-.2,height,'#524155');
+ for(let q=0;q<7;q++){
+ let f=F/(z+q*1.7+.18),b=F/(z+q*1.7+1.55);
+ wall(.42,2.74,grad(c,0,Y,0,y,tone+'a0','#463348'),f,b);
+ for(let m=4;m<height-1;m+=2)wall(m,m+1,(m+q+k)%3===0?tone+'aa':'#13182c',f,b)
+ }
+ }}
  if(u< -6*s||u>W+6*s)continue;
  c.globalAlpha=min(1,50/z);
  c.drawImage(trees[(k+(j+1))%4],u-3.6*s,y-12.2*s,7.2*s,12.4*s);
@@ -169,6 +190,6 @@ function draw(){
  let all=cars.concat([{z:0,l:x,i:0}]).sort((a,b)=>b.z-a.z);
  for(let a of all){if(a.z+depth<.5)continue;let s=F/(a.z+depth);car(X(a.l*3.56,s),Y+3.05*s,s*2.04,a.i)}
 }
-function loop(t){let dt=min(.05,(t-last)/1000);last=t;if(mode==='play')tick(dt);if(mode==='play'||mode==='ready'||mode==='over')draw();requestAnimationFrame(loop)}
-reset();requestAnimationFrame(loop);
+function loop(t){let dt=min(.1,(t-last)/1000);last=t;if(mode==='play'){tick(dt);draw()}requestAnimationFrame(loop)}
+reset();draw();requestAnimationFrame(loop);
 </script></html>
